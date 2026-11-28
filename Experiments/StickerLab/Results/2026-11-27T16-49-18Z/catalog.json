@@ -1,0 +1,268 @@
+[
+  {
+    "description" : "A glossy hard-candy lollipop slab with the words raised on it in flowing script, rising to the right.",
+    "feel" : "When someone's kindness or affection makes the narrator feel cared for.",
+    "flavours" : [
+      "cherry",
+      "lime",
+      "grape",
+      "blueRaspberry",
+      "lemon"
+    ],
+    "id" : "sticker1",
+    "material" : "candy",
+    "name" : "Sticker 1",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : "Script lettering."
+    }
+  },
+  {
+    "description" : "Tall, bubbly clear glass letters squeezed into an oval, each with a chrome rim.",
+    "feel" : "When the narrator has a quiet moment to themselves or feels an emotional weight lift.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker2",
+    "material" : "glass",
+    "name" : "Sticker 2",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 1,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Fat, blown-up puffy vinyl capital letters, one letter per puffed cell.",
+    "feel" : "When a win or a firm boundary brings an immediate, emphatic reaction.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker3",
+    "material" : "vinyl",
+    "name" : "Sticker 3",
+    "text" : {
+      "letterCase" : "uppercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : "Capitals only."
+    }
+  },
+  {
+    "description" : "A bold silver block word with a flowing chrome script word under it, thick black outlines.",
+    "feel" : "When an outing or conversation matters because of who shared it with the narrator.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker4",
+    "material" : "chrome",
+    "name" : "Sticker 4",
+    "secondText" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 10,
+      "maxWords" : 2,
+      "minCharacters" : 2,
+      "note" : "The script word: who with, or a short twist."
+    },
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 7,
+      "maxWords" : 1,
+      "minCharacters" : 2,
+      "note" : "The block word: the event or place."
+    }
+  },
+  {
+    "description" : "Chunky rainbow sour-gummy letters dusted in sugar, wrapping onto up to three lines.",
+    "feel" : "When an odd or funny detail makes the narrator laugh.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker5",
+    "material" : "gummy",
+    "name" : "Sticker 5",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 16,
+      "maxWords" : 3,
+      "minCharacters" : 4,
+      "note" : "A short phrase."
+    }
+  },
+  {
+    "description" : "Flat, uncoated paper with a soft grain and neat printed letters.",
+    "feel" : "When an ordinary routine feels satisfying in its simplicity.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker6",
+    "material" : "matte-paper",
+    "name" : "Sticker 6",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Deeply colored velvet lettering with a raised, light-catching nap.",
+    "feel" : "When a reminder of someone absent brings up tender longing or mixed emotions.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker7",
+    "material" : "velvet",
+    "name" : "Sticker 7",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Glossy blocks of colored enamel with thin raised edges around the letters.",
+    "feel" : "When finishing something difficult makes the narrator proud of their effort.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker8",
+    "material" : "enamel",
+    "name" : "Sticker 8",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Fine flecks of glitter catch light across bright, rounded letters.",
+    "feel" : "When a striking sight stops the narrator in their tracks.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker9",
+    "material" : "glitter",
+    "name" : "Sticker 9",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Reflective film shifts from violet to green across angled letters.",
+    "feel" : "When surprising news opens up a possibility the narrator is excited to imagine.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker10",
+    "material" : "holographic-film",
+    "name" : "Sticker 10",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Thick, flexible rubber with a matte finish and blunt raised lettering.",
+    "feel" : "When small setbacks pile up and leave the narrator irritated or worn out.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker11",
+    "material" : "rubber",
+    "name" : "Sticker 11",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "A thin layer of speckled cork with dark letters pressed into its surface.",
+    "feel" : "When a place starts feeling like the narrator's own through small, familiar details.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker12",
+    "material" : "cork",
+    "name" : "Sticker 12",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "An indigo denim patch with stitched letters and a lightly frayed edge.",
+    "feel" : "When the narrator acts despite wanting to turn back or give in.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker13",
+    "material" : "denim",
+    "name" : "Sticker 13",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Soft cutout fabric letters with fuzzy edges and warm colors.",
+    "feel" : "When physical comfort, rest, or familiar surroundings make the narrator feel cozy.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker14",
+    "material" : "felt",
+    "name" : "Sticker 14",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "A glazed tile with slightly uneven hand-painted lettering.",
+    "feel" : "When a familiar object, meal, or ritual carries affection for a particular person.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker15",
+    "material" : "ceramic",
+    "name" : "Sticker 15",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  }
+]

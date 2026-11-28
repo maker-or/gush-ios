@@ -1,0 +1,53 @@
+[
+  {
+    "description" : "Tall, bubbly clear glass letters squeezed into an oval, each with a chrome rim.",
+    "feel" : "For quiet and tender feelings, when you feel at peace, reflective, sorry, or bittersweet.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker2",
+    "material" : "glass",
+    "name" : "Sticker 2",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 1,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Fat, blown-up puffy vinyl capital letters, one letter per puffed cell.",
+    "feel" : "For a bold reaction, when you feel triumphant, excited about a win, defiant, or fed up.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker3",
+    "material" : "vinyl",
+    "name" : "Sticker 3",
+    "text" : {
+      "letterCase" : "uppercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : "Capitals only."
+    }
+  },
+  {
+    "description" : "Chunky rainbow sour-gummy letters dusted in sugar, wrapping onto up to three lines.",
+    "feel" : "For playful happiness, when you feel amused, goofy, or delighted by an unexpected little moment.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker5",
+    "material" : "gummy",
+    "name" : "Sticker 5",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 16,
+      "maxWords" : 3,
+      "minCharacters" : 4,
+      "note" : "A short phrase."
+    }
+  }
+]

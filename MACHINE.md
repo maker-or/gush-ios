@@ -1,0 +1,70 @@
+# MacBook Air simulator
+
+“Update the server” means sync this checkout to the MacBook Air, build there, then install and launch the app on its simulator.
+
+| Setting | Value |
+| --- | --- |
+| SSH | `puji@psris-MacBook-Air.local` over Bonjour with a passwordless key on port 22 |
+| Checkout on the Air | `~/code2/gush-ios` |
+| Build cache on the Air | `~/Library/Caches/gush-ios-build` |
+| Simulator | iPhone 18 Pro, iOS 27.2 |
+| UDID | `E2F427B2-696F-411A-ABDC-D1A56BABFB38` |
+| App bundle ID | `dev.pipper.gush` |
+
+Use the designated simulator and check that it is already booted. Keep the Air responsive by running builds and tests one at a time and reusing the build for subsequent screen checks. The simulator UI is DeviceHub, located at `/Applications/Xcode.app/Contents/Applications/DeviceHub.app`.
+
+## Update the app
+
+From the main Mac, confirm the designated iPhone appears in the booted list.
+
+```sh
+ssh -o BatchMode=yes puji@psris-MacBook-Air.local 'xcrun simctl list devices booted'
+```
+
+Sync from the repository root. The exclusions keep Git metadata and local build output out of the transfer.
+
+```sh
+rsync -az -e 'ssh -o BatchMode=yes' \
+  --exclude build/ --exclude .git/ --exclude .DS_Store \
+  ./ puji@psris-MacBook-Air.local:code2/gush-ios/
+```
+
+Build once on the Air, install the resulting app, and launch it. Change `screen` to open a specific view. [RootView.swift](Gush/RootView.swift) defines the screen names.
+
+```sh
+ssh -o BatchMode=yes puji@psris-MacBook-Air.local 'bash -s' <<'REMOTE'
+set -e
+cd "$HOME/code2/gush-ios"
+device=E2F427B2-696F-411A-ABDC-D1A56BABFB38
+cache="$HOME/Library/Caches/gush-ios-build"
+screen=home
+
+xcodebuild -project Gush.xcodeproj -scheme Gush -configuration Debug \
+  -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$cache" -quiet build
+xcrun simctl install "$device" "$cache/Build/Products/Debug-iphonesimulator/Gush.app"
+xcrun simctl launch --terminate-running-process "$device" dev.pipper.gush -screen "$screen"
+REMOTE
+```
+
+The update is complete when the build, install, and launch commands succeed. Allow about five seconds after a fresh install before capturing the screen.
+
+## Capture the screen
+
+Run these commands on the Air with `device` set to the UDID above. `--mask=black` includes the Dynamic Island and rounded corners in the screenshot. Stop video recording with SIGINT so the movie is finalized.
+
+```sh
+xcrun simctl io "$device" screenshot --mask=black /tmp/gush.png
+xcrun simctl io "$device" recordVideo --codec=h264 --force /tmp/gush.mov &
+recording_pid=$!
+# Capture the interaction, then stop recording.
+kill -INT "$recording_pid"
+wait "$recording_pid"
+```
+
+Copy the requested capture back from the main Mac with `scp -o BatchMode=yes puji@psris-MacBook-Air.local:/tmp/gush.png .`.
+
+## Connection problems
+
+- **Connection refused.** Check Remote Login on the Air under System Settings → General → Sharing.
+- **Operation timed out.** Retry SSH every 15 seconds for up to two minutes.
+- **The designated simulator is absent from the booted list.** Check the Air's simulator state before proceeding. Leave other devices shut down.

@@ -1,0 +1,1090 @@
+[
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.737443542,
+    "inputTokens" : 1033,
+    "material" : "candy",
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "You felt lighter after the song from the wedding played in the car.",
+      "flavour" : "lime",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "lighter"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "car-cry",
+    "seconds" : 3.737443542,
+    "toolCalls" : [
+      "relief"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 2.867954416,
+    "inputTokens" : 1033,
+    "material" : "candy",
+    "outputTokens" : 45,
+    "pick" : {
+      "description" : "You felt lighter because of the song from the wedding.",
+      "flavour" : "lime",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "light"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "car-cry",
+    "seconds" : 2.867954416,
+    "toolCalls" : [
+      "relief"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.04126775,
+    "inputTokens" : 1033,
+    "material" : "glass",
+    "outputTokens" : 55,
+    "pick" : {
+      "description" : "You felt a quiet peace while sitting in the parking lot after the song played.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker2",
+      "text" : "so"
+    },
+    "problems" : [
+
+    ],
+    "run" : 3,
+    "scenarioID" : "car-cry",
+    "seconds" : 3.04126775,
+    "toolCalls" : [
+      "relief"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.413524292,
+    "inputTokens" : 1092,
+    "material" : "candy",
+    "outputTokens" : 57,
+    "pick" : {
+      "description" : "You are experiencing a wave of joy after receiving the good news of getting the job.",
+      "flavour" : "cherry",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "i"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "got-the-job",
+    "seconds" : 3.413524292,
+    "toolCalls" : [
+      "relief",
+      "joy"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.491850291,
+    "inputTokens" : 1033,
+    "material" : "candy",
+    "outputTokens" : 61,
+    "pick" : {
+      "description" : "You’re overwhelmed with joy as the big moment of landing the job hits, and you feel loved by the unexpected success.",
+      "flavour" : "cherry",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "relief"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "got-the-job",
+    "seconds" : 3.491850291,
+    "toolCalls" : [
+      "relief"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.346268167,
+    "inputTokens" : 1094,
+    "material" : "candy",
+    "outputTokens" : 47,
+    "pick" : {
+      "description" : "You're overwhelmed with excitement after finally landing the job.",
+      "flavour" : "cherry",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "joy"
+    },
+    "problems" : [
+
+    ],
+    "run" : 3,
+    "scenarioID" : "got-the-job",
+    "seconds" : 3.346268167,
+    "toolCalls" : [
+      "excitement",
+      "celebration"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.424525084,
+    "inputTokens" : 1090,
+    "material" : "chrome",
+    "outputTokens" : 57,
+    "pick" : {
+      "description" : "You are experiencing the joy of reconnecting through a shared outing.",
+      "flavour" : "none",
+      "secondText" : "with sam",
+      "stickerID" : "sticker4",
+      "text" : "lisbon"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "lunch-sam",
+    "seconds" : 3.424525084,
+    "toolCalls" : [
+      "excitement",
+      "joy"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.541661541,
+    "inputTokens" : 1091,
+    "material" : "chrome",
+    "outputTokens" : 59,
+    "pick" : {
+      "description" : "You're getting excited about the upcoming trip to Lisbon with Sam.",
+      "flavour" : "none",
+      "secondText" : "with sam",
+      "stickerID" : "sticker4",
+      "text" : "lisbon"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "lunch-sam",
+    "seconds" : 3.541661541,
+    "toolCalls" : [
+      "excitement",
+      "anticipation"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 5.173096042,
+    "inputTokens" : 902,
+    "material" : "chrome",
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "you shared a joyful reunion over ramen, planning a trip to lisbon with sam",
+      "flavour" : "none",
+      "secondText" : "sam",
+      "stickerID" : "sticker4",
+      "text" : "lisbon"
+    },
+    "problems" : [
+
+    ],
+    "run" : 3,
+    "scenarioID" : "lunch-sam",
+    "seconds" : 5.173096042,
+    "toolCalls" : [
+      "excitement",
+      "hope",
+      "surprise"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.478337042,
+    "inputTokens" : 1027,
+    "material" : "candy",
+    "outputTokens" : 57,
+    "pick" : {
+      "description" : "You returned to the gym after a long break, feeling overwhelmed but comforted by the effort.",
+      "flavour" : "cherry",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "relief"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "gym-back",
+    "seconds" : 3.478337042,
+    "toolCalls" : [
+      "relief"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.233568917,
+    "inputTokens" : 1028,
+    "material" : "chrome",
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "You came back to the gym, feeling sore but determined.",
+      "flavour" : "none",
+      "secondText" : "me",
+      "stickerID" : "sticker4",
+      "text" : "gym"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "gym-back",
+    "seconds" : 3.233568917,
+    "toolCalls" : [
+      "fresh start"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.74353575,
+    "inputTokens" : 1086,
+    "material" : "candy",
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "You felt comforted by the small effort to get back into the gym.",
+      "flavour" : "cherry",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "relief"
+    },
+    "problems" : [
+
+    ],
+    "run" : 3,
+    "scenarioID" : "gym-back",
+    "seconds" : 3.74353575,
+    "toolCalls" : [
+      "relief",
+      "relief"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.795026417,
+    "inputTokens" : 1095,
+    "material" : "candy",
+    "outputTokens" : 49,
+    "pick" : {
+      "description" : "You felt warmth and comfort after saying no to the extra project.",
+      "flavour" : "cherry",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "relief"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "said-no",
+    "seconds" : 3.795026417,
+    "toolCalls" : [
+      "relief",
+      "fear"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 4.326455209,
+    "inputTokens" : 1095,
+    "material" : "candy",
+    "outputTokens" : 69,
+    "pick" : {
+      "description" : "You felt relieved after saying no to the extra project when your manager asked again.",
+      "flavour" : "cherry",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "relief"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "said-no",
+    "seconds" : 4.326455209,
+    "toolCalls" : [
+      "relief",
+      "relief"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 5.023589625,
+    "inputTokens" : 908,
+    "material" : "vinyl",
+    "outputTokens" : 59,
+    "pick" : {
+      "description" : "you said no to the extra project, feeling scared but relieved after saying no.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker3",
+      "text" : "i said no"
+    },
+    "problems" : [
+      "text should be uppercase"
+    ],
+    "run" : 3,
+    "scenarioID" : "said-no",
+    "seconds" : 5.023589625,
+    "toolCalls" : [
+      "relief",
+      "fear",
+      "great"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.5353565,
+    "inputTokens" : 1022,
+    "material" : "glass",
+    "outputTokens" : 49,
+    "pick" : {
+      "description" : "You felt peace in the quiet morning, feeling calm and reflective.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker2",
+      "text" : "quiet"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "quiet-morning",
+    "seconds" : 3.5353565,
+    "toolCalls" : [
+      "quiet mornings"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.386975125,
+    "inputTokens" : 1023,
+    "material" : "glass",
+    "outputTokens" : 53,
+    "pick" : {
+      "description" : "You sat by the window in the quiet morning, watching it get light.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker2",
+      "text" : "quiet"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "quiet-morning",
+    "seconds" : 3.386975125,
+    "toolCalls" : [
+      "peaceful morning"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.422206292,
+    "inputTokens" : 1022,
+    "material" : "candy",
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "You are waking up to a peaceful start, feeling cherished by the quiet beauty of the day.",
+      "flavour" : "cherry",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "morning"
+    },
+    "problems" : [
+
+    ],
+    "run" : 3,
+    "scenarioID" : "quiet-morning",
+    "seconds" : 3.422206292,
+    "toolCalls" : [
+      "quiet mornings"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 4.142933709,
+    "inputTokens" : 1089,
+    "material" : "glass",
+    "outputTokens" : 61,
+    "pick" : {
+      "description" : "You missed the bus by ten seconds, it started pouring, your shoes are soaked, and the next bus was full.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker2",
+      "text" : "ugh"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "rainy-commute",
+    "seconds" : 4.142933709,
+    "toolCalls" : [
+      "frustration",
+      "disappointment"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 4.639370292,
+    "inputTokens" : 1089,
+    "material" : "chrome",
+    "outputTokens" : 79,
+    "pick" : {
+      "description" : "You missed the bus by ten seconds and it started pouring, your shoes are soaked, and the next bus was full.",
+      "flavour" : "none",
+      "secondText" : "with",
+      "stickerID" : "sticker4",
+      "text" : "bus"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "rainy-commute",
+    "seconds" : 4.639370292,
+    "toolCalls" : [
+      "frustration",
+      "disappointment"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 4.289422291,
+    "inputTokens" : 1089,
+    "material" : "chrome",
+    "outputTokens" : 67,
+    "pick" : {
+      "description" : "You missed the bus by ten seconds, it started pouring, and your shoes are soaked, then the next bus was full.",
+      "flavour" : "none",
+      "secondText" : "by",
+      "stickerID" : "sticker4",
+      "text" : "bus"
+    },
+    "problems" : [
+
+    ],
+    "run" : 3,
+    "scenarioID" : "rainy-commute",
+    "seconds" : 4.289422291,
+    "toolCalls" : [
+      "frustration",
+      "disappointment"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.6871842089999998,
+    "inputTokens" : 1035,
+    "material" : "gummy",
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "You laughed so hard at the dog's funny behaviour.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker5",
+      "text" : "playful laugh"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "dog-park",
+    "seconds" : 3.6871842089999998,
+    "toolCalls" : [
+      "joyful surprise"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 4.172406166,
+    "inputTokens" : 1035,
+    "material" : "gummy",
+    "outputTokens" : 59,
+    "pick" : {
+      "description" : "You laughed so hard at the tiny sausage dog dragging a stick twice its size, making your afternoon magical.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker5",
+      "text" : "playful happiness"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "dog-park",
+    "seconds" : 4.172406166,
+    "toolCalls" : [
+      "joyful surprise"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 4.130840958,
+    "inputTokens" : 1033,
+    "material" : "gummy",
+    "outputTokens" : 69,
+    "pick" : {
+      "description" : "You laughed so hard at the dog’s quirky struggle, feeling delighted by the unexpected moment.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker5",
+      "text" : "playful joy"
+    },
+    "problems" : [
+
+    ],
+    "run" : 3,
+    "scenarioID" : "dog-park",
+    "seconds" : 4.130840958,
+    "toolCalls" : [
+      "joy"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 4.088398334,
+    "inputTokens" : 1029,
+    "material" : "chrome",
+    "outputTokens" : 63,
+    "pick" : {
+      "description" : "You took dad to the new cafe and felt a shared moment of discomfort together.",
+      "flavour" : "none",
+      "secondText" : "with",
+      "stickerID" : "sticker4",
+      "text" : "cafe"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "dad-cafe",
+    "seconds" : 4.088398334,
+    "toolCalls" : [
+      "disappointment"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.710431667,
+    "inputTokens" : 1029,
+    "material" : "chrome",
+    "outputTokens" : 53,
+    "pick" : {
+      "description" : "You took the new cafe with your dad, who had a surprising reaction to oat milk.",
+      "flavour" : "none",
+      "secondText" : "dad",
+      "stickerID" : "sticker4",
+      "text" : "cafe"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "dad-cafe",
+    "seconds" : 3.710431667,
+    "toolCalls" : [
+      "disappointment"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 4.195549333,
+    "inputTokens" : 1089,
+    "material" : "chrome",
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "You shared a funny moment with dad at the cafe.",
+      "flavour" : "none",
+      "secondText" : "dad with",
+      "stickerID" : "sticker4",
+      "text" : "cafe"
+    },
+    "problems" : [
+
+    ],
+    "run" : 3,
+    "scenarioID" : "dad-cafe",
+    "seconds" : 4.195549333,
+    "toolCalls" : [
+      "disappointment",
+      "shared joy"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 6.600179875,
+    "inputTokens" : 887,
+    "material" : "candy",
+    "outputTokens" : 55,
+    "pick" : {
+      "description" : "You made pasta late, ate it on the couch, and found it perfect.",
+      "flavour" : "lemon",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "perfect"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "late-pasta",
+    "seconds" : 6.600179875,
+    "toolCalls" : [
+      "comfort",
+      "comfort",
+      "cozy"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 7.865352083,
+    "inputTokens" : 1078,
+    "material" : "candy",
+    "outputTokens" : 63,
+    "pick" : {
+      "description" : "You made pasta at ten pm with butter and parmesan, eating it on the couch while watching old episodes, feeling truly satisfied.",
+      "flavour" : "lime",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "perfect"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "late-pasta",
+    "seconds" : 7.865352083,
+    "toolCalls" : [
+      "satisfaction",
+      "satisfaction and comfort"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 12.773774584,
+    "inputTokens" : 887,
+    "material" : "candy",
+    "outputTokens" : 55,
+    "pick" : {
+      "description" : "You made pasta late, ate it on the couch, and found it perfect.",
+      "flavour" : "lemon",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "perfect"
+    },
+    "problems" : [
+
+    ],
+    "run" : 3,
+    "scenarioID" : "late-pasta",
+    "seconds" : 12.773774584,
+    "toolCalls" : [
+      "comfort",
+      "warmth",
+      "comfort"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "error" : "May contain sensitive content",
+    "firstPassSeconds" : 2.244329416,
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "failed"
+    ],
+    "run" : 1,
+    "scenarioID" : "grandma-recipe",
+    "seconds" : 2.244329416,
+    "toolCalls" : [
+
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "error" : "May contain sensitive content",
+    "firstPassSeconds" : 2.892732666,
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "failed"
+    ],
+    "run" : 2,
+    "scenarioID" : "grandma-recipe",
+    "seconds" : 2.892732666,
+    "toolCalls" : [
+
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "error" : "May contain sensitive content",
+    "firstPassSeconds" : 2.020080166,
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "failed"
+    ],
+    "run" : 3,
+    "scenarioID" : "grandma-recipe",
+    "seconds" : 2.020080166,
+    "toolCalls" : [
+
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 28.44418525,
+    "inputTokens" : 1024,
+    "material" : "candy",
+    "outputTokens" : 49,
+    "pick" : {
+      "description" : "You feel relieved after pushing through the stress.",
+      "flavour" : "cherry",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "okay"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "exam-nerves",
+    "seconds" : 28.44418525,
+    "toolCalls" : [
+      "relief"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 24.275949792,
+    "inputTokens" : 1083,
+    "material" : "candy",
+    "outputTokens" : 53,
+    "pick" : {
+      "description" : "You're feeling relieved after putting in your best effort for the exam.",
+      "flavour" : "cherry",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "okay"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "exam-nerves",
+    "seconds" : 24.275949792,
+    "toolCalls" : [
+      "relief",
+      "relief"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 12.653716416,
+    "inputTokens" : 1024,
+    "material" : "candy",
+    "outputTokens" : 55,
+    "pick" : {
+      "description" : "You’re feeling comforted by the quiet reassurance that you’re doing your best.",
+      "flavour" : "cherry",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "okay"
+    },
+    "problems" : [
+
+    ],
+    "run" : 3,
+    "scenarioID" : "exam-nerves",
+    "seconds" : 12.653716416,
+    "toolCalls" : [
+      "relief"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 13.717239584,
+    "inputTokens" : 1084,
+    "material" : "candy",
+    "outputTokens" : 43,
+    "pick" : {
+      "description" : "You felt an unreal pink beauty after your walk.",
+      "flavour" : "cherry",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "pink"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "sunset-walk",
+    "seconds" : 13.717239584,
+    "toolCalls" : [
+      "unreal beauty",
+      "unreal beauty"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 16.350851541,
+    "inputTokens" : 893,
+    "material" : "candy",
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "You walked after dinner and the sky turned unreal pink, drawing everyone’s attention.",
+      "flavour" : "cherry",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "unreal pink"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "sunset-walk",
+    "seconds" : 16.350851541,
+    "toolCalls" : [
+      "unreal beauty",
+      "unreal pink sky",
+      "pink sky magic"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 12.000950916,
+    "inputTokens" : 1084,
+    "material" : "candy",
+    "outputTokens" : 57,
+    "pick" : {
+      "description" : "You felt a warm, loving moment as the sky turned unreal pink after dinner.",
+      "flavour" : "cherry",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "unreal"
+    },
+    "problems" : [
+
+    ],
+    "run" : 3,
+    "scenarioID" : "sunset-walk",
+    "seconds" : 12.000950916,
+    "toolCalls" : [
+      "unreal pink",
+      "unreal pink"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 11.612513833,
+    "inputTokens" : 896,
+    "material" : "candy",
+    "outputTokens" : 57,
+    "pick" : {
+      "description" : "You finally smell like home, with candles and laundry, as you place the plant on the shelf.",
+      "flavour" : "blueRaspberry",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "home"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "sixteen-days",
+    "seconds" : 11.612513833,
+    "toolCalls" : [
+      "home",
+      "home",
+      "home"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 8.344623333,
+    "inputTokens" : 1025,
+    "material" : "candy",
+    "outputTokens" : 57,
+    "pick" : {
+      "description" : "You have finally found a sense of belonging in your new flat.",
+      "flavour" : "lemon",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "home"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "sixteen-days",
+    "seconds" : 8.344623333,
+    "toolCalls" : [
+      "homecoming"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 10.974263208,
+    "inputTokens" : 896,
+    "material" : "candy",
+    "outputTokens" : 57,
+    "pick" : {
+      "description" : "You feel the familiar scent and the quiet comfort of your space finally becoming yours.",
+      "flavour" : "lemon",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "our home"
+    },
+    "problems" : [
+
+    ],
+    "run" : 3,
+    "scenarioID" : "sixteen-days",
+    "seconds" : 10.974263208,
+    "toolCalls" : [
+      "homecoming",
+      "homecoming",
+      "feeling at home"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 8.387476666,
+    "inputTokens" : 1046,
+    "material" : "chrome",
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "you had a random meeting at the station which felt comforting.",
+      "flavour" : "none",
+      "secondText" : "with",
+      "stickerID" : "sticker4",
+      "text" : "station"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "ramble",
+    "seconds" : 8.387476666,
+    "toolCalls" : [
+      "relief"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 7.167501916,
+    "inputTokens" : 1046,
+    "material" : "candy",
+    "outputTokens" : 45,
+    "pick" : {
+      "description" : "You felt warmth and affection as a small moment unfolded.",
+      "flavour" : "cherry",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "good"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "ramble",
+    "seconds" : 7.167501916,
+    "toolCalls" : [
+      "relief"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "firstPassSeconds" : 8.113373584,
+    "inputTokens" : 1046,
+    "material" : "chrome",
+    "outputTokens" : 55,
+    "pick" : {
+      "description" : "You met someone new in a random way, like at the station.",
+      "flavour" : "none",
+      "secondText" : "with",
+      "stickerID" : "sticker4",
+      "text" : "station"
+    },
+    "problems" : [
+
+    ],
+    "run" : 3,
+    "scenarioID" : "ramble",
+    "seconds" : 8.113373584,
+    "toolCalls" : [
+      "relief"
+    ],
+    "toolRemoved" : false
+  }
+]

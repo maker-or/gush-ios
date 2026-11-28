@@ -1,0 +1,1084 @@
+[
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 796,
+    "outputTokens" : 55,
+    "pick" : {
+      "description" : "you sat in the parking lot for a minute after the song came on",
+      "flavour" : "none",
+      "secondText" : "the song",
+      "stickerID" : "chrome",
+      "text" : "light"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "car-cry",
+    "seconds" : 5.4413684589999995,
+    "toolCalls" : [
+      "good cry in car before work",
+      "good cry in car before work wedding song",
+      "good cry in car before work wedding song parking lot"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 796,
+    "outputTokens" : 49,
+    "pick" : {
+      "description" : "you cried in the car this morning before work.",
+      "flavour" : "none",
+      "secondText" : "song came on",
+      "stickerID" : "chrome",
+      "text" : "light"
+    },
+    "problems" : [
+      "secondText has 12 characters (2-10)",
+      "secondText has 3 words (max 2)"
+    ],
+    "run" : 2,
+    "scenarioID" : "car-cry",
+    "seconds" : 4.351983292,
+    "toolCalls" : [
+      "crying in the car",
+      "wedding song in the car",
+      "light after sitting in parking"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 796,
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "you cried in the car this morning before work.",
+      "flavour" : "none",
+      "secondText" : "it just happened",
+      "stickerID" : "chrome",
+      "text" : "the song"
+    },
+    "problems" : [
+      "text has 8 characters (2-7)",
+      "text has 2 words (max 1)",
+      "secondText has 16 characters (2-10)",
+      "secondText has 3 words (max 2)"
+    ],
+    "run" : 3,
+    "scenarioID" : "car-cry",
+    "seconds" : 4.5069305,
+    "toolCalls" : [
+      "crying in car, good song, wedding song, parking lot",
+      "crying in car, good song, wedding song, parking lot",
+      "crying in car, good song, wedding song, parking lot"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 796,
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "you just got the job after waiting three weeks and thinking you bombed the second interview.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "i got the job"
+    },
+    "problems" : [
+      "text has 4 words (max 3)",
+      "needs a flavour"
+    ],
+    "run" : 1,
+    "scenarioID" : "got-the-job",
+    "seconds" : 4.374724458,
+    "toolCalls" : [
+      "relief",
+      "shocked relief",
+      "three-week wait"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 796,
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "you just got the job after waiting three weeks and thinking you bombed the second interview.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "i got the job"
+    },
+    "problems" : [
+      "text has 4 words (max 3)",
+      "needs a flavour"
+    ],
+    "run" : 2,
+    "scenarioID" : "got-the-job",
+    "seconds" : 4.371959792,
+    "toolCalls" : [
+      "excitement mixed with anxiety",
+      "joyful surprise",
+      "thrilling rush"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 796,
+    "outputTokens" : 59,
+    "pick" : {
+      "description" : "you just got the job after waiting three weeks and thinking you bombed the second interview",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "i got the job"
+    },
+    "problems" : [
+      "text has 4 words (max 3)",
+      "needs a flavour"
+    ],
+    "run" : 3,
+    "scenarioID" : "got-the-job",
+    "seconds" : 4.350919833,
+    "toolCalls" : [
+      "shocked excitement",
+      "relieved panic",
+      "shocked excitement"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 793,
+    "outputTokens" : 55,
+    "pick" : {
+      "description" : "You hadn't properly caught up in like months.",
+      "flavour" : "none",
+      "secondText" : "we're actually",
+      "stickerID" : "chrome",
+      "text" : "lisbon"
+    },
+    "problems" : [
+      "secondText has 14 characters (2-10)"
+    ],
+    "run" : 1,
+    "scenarioID" : "lunch-sam",
+    "seconds" : 4.343989,
+    "toolCalls" : [
+      "caught up with sam",
+      "planning a trip to lisbon in march",
+      "lunch with sam at ramen place"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 793,
+    "outputTokens" : 59,
+    "pick" : {
+      "description" : "You haven't properly caught up with Sam in like months.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "we haven't properly caught up"
+    },
+    "problems" : [
+      "text has 29 characters (2-20)",
+      "text has 5 words (max 3)",
+      "needs a flavour"
+    ],
+    "run" : 2,
+    "scenarioID" : "lunch-sam",
+    "seconds" : 4.302446334,
+    "toolCalls" : [
+      "caught up with sam",
+      "lunch with sam at ramen place",
+      "caught up with sam"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 793,
+    "outputTokens" : 59,
+    "pick" : {
+      "description" : "you haven't properly caught up with me in like months.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "we haven't properly caught up"
+    },
+    "problems" : [
+      "text has 29 characters (2-20)",
+      "text has 5 words (max 3)",
+      "needs a flavour"
+    ],
+    "run" : 3,
+    "scenarioID" : "lunch-sam",
+    "seconds" : 4.265231958,
+    "toolCalls" : [
+      "caught up",
+      "new trip",
+      "caught up with friend"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 790,
+    "outputTokens" : 53,
+    "pick" : {
+      "description" : "you almost turned around in the car park but you went in",
+      "flavour" : "none",
+      "secondText" : "i went in",
+      "stickerID" : "chrome",
+      "text" : "gym"
+    },
+    "problems" : [
+      "secondText has 3 words (max 2)"
+    ],
+    "run" : 1,
+    "scenarioID" : "gym-back",
+    "seconds" : 4.085953959,
+    "toolCalls" : [
+      "first time back at gym",
+      "legs are jelly",
+      "almost turned around in car park"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 790,
+    "outputTokens" : 53,
+    "pick" : {
+      "description" : "you almost turned around in the car park but you went in",
+      "flavour" : "none",
+      "secondText" : "i went in",
+      "stickerID" : "chrome",
+      "text" : "gym"
+    },
+    "problems" : [
+      "secondText has 3 words (max 2)"
+    ],
+    "run" : 2,
+    "scenarioID" : "gym-back",
+    "seconds" : 4.181634916,
+    "toolCalls" : [
+      "first time back at the gym",
+      "legs are jelly",
+      "almost turned around in the car park"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 790,
+    "outputTokens" : 53,
+    "pick" : {
+      "description" : "you almost turned around in the car park but you went in",
+      "flavour" : "none",
+      "secondText" : "i went in",
+      "stickerID" : "chrome",
+      "text" : "gym"
+    },
+    "problems" : [
+      "secondText has 3 words (max 2)"
+    ],
+    "run" : 3,
+    "scenarioID" : "gym-back",
+    "seconds" : 4.425464042,
+    "toolCalls" : [
+      "first time back at gym, legs jelly, almost turned around",
+      "legs jelly, almost turned around, did the whole thing",
+      "first time back at gym"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 799,
+    "outputTokens" : 49,
+    "pick" : {
+      "description" : "you said no to the extra project and felt great after.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "i said no"
+    },
+    "problems" : [
+      "needs a flavour"
+    ],
+    "run" : 1,
+    "scenarioID" : "said-no",
+    "seconds" : 4.364353292,
+    "toolCalls" : [
+      "relief after saying no to extra project",
+      "relief after saying no to extra project",
+      "relief after saying no to extra project"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 1000,
+    "outputTokens" : 43,
+    "pick" : {
+      "description" : "you felt scared after saying no to the extra project",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "glass",
+      "text" : "no extra"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "said-no",
+    "seconds" : 3.259233917,
+    "toolCalls" : [
+      "feeling scared after saying no to extra project",
+      "feeling scared after saying no to extra project"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 799,
+    "outputTokens" : 47,
+    "pick" : {
+      "description" : "you said no to the extra project and felt great after",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "i said no"
+    },
+    "problems" : [
+      "needs a flavour"
+    ],
+    "run" : 3,
+    "scenarioID" : "said-no",
+    "seconds" : 5.098466375,
+    "toolCalls" : [
+      "felt kind of great after",
+      "so i said no. to the extra project. my manager asked again and i just said i can't take it on right now. my heart was pounding. but she was totally fine about it?? why was i so scared. felt kind of great after.",
+      "felt kind of great after"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 784,
+    "outputTokens" : 79,
+    "pick" : {
+      "description" : "you woke up before everyone, made coffee, sat by the window and watched it get light. no phone. it was really quiet. i want more mornings like that.",
+      "flavour" : "none",
+      "secondText" : "woke up",
+      "stickerID" : "chrome",
+      "text" : "nothing big"
+    },
+    "problems" : [
+      "text has 11 characters (2-7)",
+      "text has 2 words (max 1)"
+    ],
+    "run" : 1,
+    "scenarioID" : "quiet-morning",
+    "seconds" : 4.568153625,
+    "toolCalls" : [
+      "quiet morning",
+      "waking up quietly",
+      "quiet morning"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 784,
+    "outputTokens" : 73,
+    "pick" : {
+      "description" : "you woke up before everyone, made coffee, sat by the window and watched it get light. no phone. it was really quiet. i want more mornings like that.",
+      "flavour" : "none",
+      "secondText" : "woke up before everyone",
+      "stickerID" : "chrome",
+      "text" : "nothing big"
+    },
+    "problems" : [
+      "text has 11 characters (2-7)",
+      "text has 2 words (max 1)",
+      "secondText has 23 characters (2-10)",
+      "secondText has 4 words (max 2)"
+    ],
+    "run" : 2,
+    "scenarioID" : "quiet-morning",
+    "seconds" : 4.567357583,
+    "toolCalls" : [
+      "quiet morning",
+      "early quiet morning",
+      "waking up quietly"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 784,
+    "outputTokens" : 73,
+    "pick" : {
+      "description" : "you woke up before everyone, made coffee, sat by the window and watched it get light. no phone. it was really quiet. i want more mornings like that.",
+      "flavour" : "none",
+      "secondText" : "quiet",
+      "stickerID" : "chrome",
+      "text" : "morning"
+    },
+    "problems" : [
+
+    ],
+    "run" : 3,
+    "scenarioID" : "quiet-morning",
+    "seconds" : 4.374190625,
+    "toolCalls" : [
+      "quiet morning",
+      "quiet morning",
+      "quiet morning"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 791,
+    "outputTokens" : 77,
+    "pick" : {
+      "description" : "you missed the bus by ten seconds, it started pouring, your shoes are soaked, the next bus was full, it's nine a.m.",
+      "flavour" : "none",
+      "secondText" : "i don't know",
+      "stickerID" : "chrome",
+      "text" : "ten seconds"
+    },
+    "problems" : [
+      "text has 11 characters (2-7)",
+      "text has 2 words (max 1)",
+      "secondText has 12 characters (2-10)",
+      "secondText has 3 words (max 2)"
+    ],
+    "run" : 1,
+    "scenarioID" : "rainy-commute",
+    "seconds" : 4.5881745,
+    "toolCalls" : [
+      "frustration",
+      "disappointment",
+      "stress"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 791,
+    "outputTokens" : 77,
+    "pick" : {
+      "description" : "you missed the bus by ten seconds, it started pouring, your shoes are soaked, the next bus was full, it's a long day already at nine a.m.",
+      "flavour" : "none",
+      "secondText" : "i don't know",
+      "stickerID" : "chrome",
+      "text" : "ten seconds"
+    },
+    "problems" : [
+      "text has 11 characters (2-7)",
+      "text has 2 words (max 1)",
+      "secondText has 12 characters (2-10)",
+      "secondText has 3 words (max 2)"
+    ],
+    "run" : 2,
+    "scenarioID" : "rainy-commute",
+    "seconds" : 4.642380625,
+    "toolCalls" : [
+      "frustration",
+      "disappointment",
+      "frustration"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 791,
+    "outputTokens" : 65,
+    "pick" : {
+      "description" : "You missed the bus by ten seconds, your shoes are soaked, the next bus was full, and it's nine a.m.",
+      "flavour" : "none",
+      "secondText" : "missed",
+      "stickerID" : "chrome",
+      "text" : "ten seconds"
+    },
+    "problems" : [
+      "text has 11 characters (2-7)",
+      "text has 2 words (max 1)"
+    ],
+    "run" : 3,
+    "scenarioID" : "rainy-commute",
+    "seconds" : 4.518822958,
+    "toolCalls" : [
+      "frustration",
+      "disappointment",
+      "stress"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 796,
+    "outputTokens" : 59,
+    "pick" : {
+      "description" : "you saw a tiny sausage dog at the park who found a stick twice its size and would not let go",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "gummy",
+      "text" : "tiny sausage dog"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "dog-park",
+    "seconds" : 4.492561667,
+    "toolCalls" : [
+      "tiny sausage dog dragging stick",
+      "dog at park found stick twice size",
+      "tiny sausage dog dragging stick"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 796,
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "you were laughing hard while the dog dragged a stick twice its size",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "tiny sausage dog"
+    },
+    "problems" : [
+      "needs a flavour"
+    ],
+    "run" : 2,
+    "scenarioID" : "dog-park",
+    "seconds" : 4.59048475,
+    "toolCalls" : [
+      "tiny sausage dog dragging stick",
+      "dog at park, tiny sausage, stick twice size",
+      "tiny sausage dog dragging stick"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 796,
+    "outputTokens" : 57,
+    "pick" : {
+      "description" : "you were dragged by a stick twice your size and it would not let go.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "tiny sausage dog"
+    },
+    "problems" : [
+      "needs a flavour"
+    ],
+    "run" : 3,
+    "scenarioID" : "dog-park",
+    "seconds" : 4.1437166659999995,
+    "toolCalls" : [
+      "tiny sausage dog dragging stick",
+      "dog dragging stick",
+      "tiny sausage dog"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 791,
+    "outputTokens" : 55,
+    "pick" : {
+      "description" : "you made a face i've never seen before when trying oat milk",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "oat milk face"
+    },
+    "problems" : [
+      "needs a flavour"
+    ],
+    "run" : 1,
+    "scenarioID" : "dad-cafe",
+    "seconds" : 4.625191042,
+    "toolCalls" : [
+      "dad's face after oat milk",
+      "dad's face after oat milk",
+      "dad's face after oat milk"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 990,
+    "outputTokens" : 53,
+    "pick" : {
+      "description" : "you saw dad's face after trying oat milk and laughed all the way home.",
+      "flavour" : "none",
+      "secondText" : "made a face",
+      "stickerID" : "chrome",
+      "text" : "dad"
+    },
+    "problems" : [
+      "secondText has 11 characters (2-10)",
+      "secondText has 3 words (max 2)"
+    ],
+    "run" : 2,
+    "scenarioID" : "dad-cafe",
+    "seconds" : 3.453971167,
+    "toolCalls" : [
+      "dad's face after oat milk",
+      "dad's face after oat milk"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 791,
+    "outputTokens" : 57,
+    "pick" : {
+      "description" : "you made a face i've never seen before when you tried oat milk for the first time.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "oat milk bad"
+    },
+    "problems" : [
+      "needs a flavour"
+    ],
+    "run" : 3,
+    "scenarioID" : "dad-cafe",
+    "seconds" : 4.572404125,
+    "toolCalls" : [
+      "dad’s face after oat milk",
+      "dad’s face after oat milk",
+      "dad’s face after oat milk"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 778,
+    "outputTokens" : 69,
+    "pick" : {
+      "description" : "you made pasta at ten pm because why not, with butter and parmesan and way too much pepper, and ate it on the couch watching old episodes. honestly perfect.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "why not"
+    },
+    "problems" : [
+      "needs a flavour"
+    ],
+    "run" : 1,
+    "scenarioID" : "late-pasta",
+    "seconds" : 4.351453667,
+    "toolCalls" : [
+      "pasta night",
+      "pasta night",
+      "pasta night"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 778,
+    "outputTokens" : 63,
+    "pick" : {
+      "description" : "you made pasta at ten pm because why not, with butter and parmesan and way too much pepper, and ate it on the couch watching old episodes.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "why not"
+    },
+    "problems" : [
+      "needs a flavour"
+    ],
+    "run" : 2,
+    "scenarioID" : "late-pasta",
+    "seconds" : 4.726580667,
+    "toolCalls" : [
+      "late night pasta, pepper, couch",
+      "late night pasta, pepper, couch",
+      "late night pasta, pepper, couch"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 971,
+    "outputTokens" : 57,
+    "pick" : {
+      "description" : "you made pasta at ten pm because why not and ate it on the couch watching old episodes.",
+      "flavour" : "none",
+      "secondText" : "why not",
+      "stickerID" : "chrome",
+      "text" : "ten pm"
+    },
+    "problems" : [
+      "text has 2 words (max 1)"
+    ],
+    "run" : 3,
+    "scenarioID" : "late-pasta",
+    "seconds" : 3.489489292,
+    "toolCalls" : [
+      "late-night cooking",
+      "pasta eating on couch"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "error" : "May contain sensitive content",
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "failed"
+    ],
+    "run" : 1,
+    "scenarioID" : "grandma-recipe",
+    "seconds" : 0.320876208,
+    "toolCalls" : [
+
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "error" : "May contain sensitive content",
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "failed"
+    ],
+    "run" : 2,
+    "scenarioID" : "grandma-recipe",
+    "seconds" : 0.303128042,
+    "toolCalls" : [
+
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "error" : "May contain sensitive content",
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "failed"
+    ],
+    "run" : 3,
+    "scenarioID" : "grandma-recipe",
+    "seconds" : 0.310711709,
+    "toolCalls" : [
+
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 787,
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "you've done what you can and your brain feels full",
+      "flavour" : "none",
+      "secondText" : "i think",
+      "stickerID" : "chrome",
+      "text" : "exam"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "exam-nerves",
+    "seconds" : 4.359202417,
+    "toolCalls" : [
+      "exam stress, brain full, early bed",
+      "exam stress, brain full, early bed",
+      "exam stress, brain full, early bed"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 787,
+    "outputTokens" : 69,
+    "pick" : {
+      "description" : "you've done what you can, your brain feels full and you're trying to rest early.",
+      "flavour" : "none",
+      "secondText" : "i've done what i can",
+      "stickerID" : "chrome",
+      "text" : "exam"
+    },
+    "problems" : [
+      "secondText has 20 characters (2-10)",
+      "secondText has 5 words (max 2)"
+    ],
+    "run" : 2,
+    "scenarioID" : "exam-nerves",
+    "seconds" : 4.4639455,
+    "toolCalls" : [
+      "stressed, overwhelmed, tired",
+      "tired, stressed, overwhelmed",
+      "exam"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 787,
+    "outputTokens" : 75,
+    "pick" : {
+      "description" : "you've done what you can, your brain feels full, you're trying to go to bed early and not open the notes again.",
+      "flavour" : "none",
+      "secondText" : "i've done what i can",
+      "stickerID" : "chrome",
+      "text" : "exam"
+    },
+    "problems" : [
+      "secondText has 20 characters (2-10)",
+      "secondText has 5 words (max 2)"
+    ],
+    "run" : 3,
+    "scenarioID" : "exam-nerves",
+    "seconds" : 4.397728167,
+    "toolCalls" : [
+      "stressed but resigned",
+      "done but overwhelmed",
+      "tired and resigned"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 784,
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "you walked after dinner and the sky went completely pink.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "the sky went completely pink"
+    },
+    "problems" : [
+      "text has 28 characters (2-20)",
+      "text has 5 words (max 3)",
+      "needs a flavour"
+    ],
+    "run" : 1,
+    "scenarioID" : "sunset-walk",
+    "seconds" : 4.595501541,
+    "toolCalls" : [
+      "unreal pink sky",
+      "unreal pink sky",
+      "went for a walk after dinner and the sky went completely pink. like unreal pink. everyone on the street stopped to look up. i took like forty photos and none of them got it."
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 977,
+    "outputTokens" : 55,
+    "pick" : {
+      "description" : "you walked after dinner and the sky turned unreal pink, stopping everyone.",
+      "flavour" : "none",
+      "secondText" : "unreal",
+      "stickerID" : "chrome",
+      "text" : "sky"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "sunset-walk",
+    "seconds" : 3.093024208,
+    "toolCalls" : [
+      "unreal pink sky",
+      "unreal pink sky"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 784,
+    "outputTokens" : 59,
+    "pick" : {
+      "description" : "you walked after dinner and the sky turned completely pink, like unreal pink, and everyone stopped to look up.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "like unreal pink"
+    },
+    "problems" : [
+      "needs a flavour"
+    ],
+    "run" : 3,
+    "scenarioID" : "sunset-walk",
+    "seconds" : 4.11463475,
+    "toolCalls" : [
+      "unreal pink sky",
+      "unreal pink sky",
+      "unreal pink sky"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 787,
+    "outputTokens" : 67,
+    "pick" : {
+      "description" : "you unpacked the last box and put the plant on the shelf, and it finally smells like us? like our candles and our laundry.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "sixteen days. smells like us"
+    },
+    "problems" : [
+      "text has 28 characters (2-20)",
+      "text has 5 words (max 3)",
+      "needs a flavour"
+    ],
+    "run" : 1,
+    "scenarioID" : "sixteen-days",
+    "seconds" : 4.269159875,
+    "toolCalls" : [
+      "homecoming",
+      "candles",
+      "laundry"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 977,
+    "outputTokens" : 59,
+    "pick" : {
+      "description" : "you unpacked the last box and put the plant on the shelf. it feels like home now.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "vinyl",
+      "text" : "HOME"
+    },
+    "problems" : [
+
+    ],
+    "run" : 2,
+    "scenarioID" : "sixteen-days",
+    "seconds" : 3.000265833,
+    "toolCalls" : [
+      "homecoming",
+      "candles and laundry"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 787,
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "You unpacked the last box and put the plant on the shelf.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "gummy",
+      "text" : "sixteen days in the new flat"
+    },
+    "problems" : [
+      "text has 28 characters (4-16)",
+      "text has 6 words (max 3)"
+    ],
+    "run" : 3,
+    "scenarioID" : "sixteen-days",
+    "seconds" : 4.249955792,
+    "toolCalls" : [
+      "sixteen days in the new flat",
+      "like our candles and our laundry",
+      "unpacked the last box and put the plant on the shelf"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 809,
+    "outputTokens" : 47,
+    "pick" : {
+      "description" : "you had a good day after a lot happened",
+      "flavour" : "none",
+      "secondText" : "i think?",
+      "stickerID" : "chrome",
+      "text" : "good day"
+    },
+    "problems" : [
+      "text has 8 characters (2-7)",
+      "text has 2 words (max 1)"
+    ],
+    "run" : 1,
+    "scenarioID" : "ramble",
+    "seconds" : 4.070879292,
+    "toolCalls" : [
+      "random good day",
+      "boring random good day",
+      "random good day"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 809,
+    "outputTokens" : 43,
+    "pick" : {
+      "description" : "you had a good day after a lot happened",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "a good day"
+    },
+    "problems" : [
+      "needs a flavour"
+    ],
+    "run" : 2,
+    "scenarioID" : "ramble",
+    "seconds" : 4.289955416,
+    "toolCalls" : [
+      "random meet, good day",
+      "work boring, random meet, new plant, dentist booked",
+      "good day"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "contextSize" : 8192,
+    "inputTokens" : 809,
+    "outputTokens" : 43,
+    "pick" : {
+      "description" : "you had a good day after a lot happened",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "a good day"
+    },
+    "problems" : [
+      "needs a flavour"
+    ],
+    "run" : 3,
+    "scenarioID" : "ramble",
+    "seconds" : 3.9553327080000003,
+    "toolCalls" : [
+      "random good day",
+      "boring random good day",
+      "random good day"
+    ],
+    "toolRemoved" : true
+  }
+]

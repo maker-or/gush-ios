@@ -1,0 +1,93 @@
+[
+  {
+    "description" : "A glossy hard-candy lollipop slab with the words raised on it in flowing script, rising to the right.",
+    "flavours" : [
+      "cherry",
+      "lime",
+      "grape",
+      "blueRaspberry",
+      "lemon"
+    ],
+    "id" : "sticker1",
+    "material" : "candy",
+    "name" : "Sticker 1",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : "Script lettering."
+    }
+  },
+  {
+    "description" : "Tall, bubbly clear glass letters squeezed into an oval, each with a chrome rim.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker2",
+    "material" : "glass",
+    "name" : "Sticker 2",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 1,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Fat, blown-up puffy vinyl capital letters, one letter per puffed cell.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker3",
+    "material" : "vinyl",
+    "name" : "Sticker 3",
+    "text" : {
+      "letterCase" : "uppercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : "Capitals only."
+    }
+  },
+  {
+    "description" : "A bold silver block word with a flowing chrome script word under it, thick black outlines.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker4",
+    "material" : "chrome",
+    "name" : "Sticker 4",
+    "secondText" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 10,
+      "maxWords" : 2,
+      "minCharacters" : 2,
+      "note" : "The script word: who with, or a short twist."
+    },
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 7,
+      "maxWords" : 1,
+      "minCharacters" : 2,
+      "note" : "The block word: the event or place."
+    }
+  },
+  {
+    "description" : "Chunky rainbow sour-gummy letters dusted in sugar, wrapping onto up to three lines.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker5",
+    "material" : "gummy",
+    "name" : "Sticker 5",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 16,
+      "maxWords" : 3,
+      "minCharacters" : 4,
+      "note" : "A short phrase."
+    }
+  }
+]

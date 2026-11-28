@@ -1,0 +1,268 @@
+[
+  {
+    "description" : "A glossy hard-candy lollipop slab with the words raised on it in flowing script, rising to the right.",
+    "feel" : "For warmth and affection, when you feel loved, cared for, or comforted by a small moment.",
+    "flavours" : [
+      "cherry",
+      "lime",
+      "grape",
+      "blueRaspberry",
+      "lemon"
+    ],
+    "id" : "sticker1",
+    "material" : "candy",
+    "name" : "Sticker 1",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : "Script lettering."
+    }
+  },
+  {
+    "description" : "Tall, bubbly clear glass letters squeezed into an oval, each with a chrome rim.",
+    "feel" : "For quiet and tender feelings, when you feel at peace, reflective, sorry, or bittersweet.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker2",
+    "material" : "glass",
+    "name" : "Sticker 2",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 1,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Fat, blown-up puffy vinyl capital letters, one letter per puffed cell.",
+    "feel" : "For a bold reaction, when you feel triumphant, excited about a win, defiant, or fed up.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker3",
+    "material" : "vinyl",
+    "name" : "Sticker 3",
+    "text" : {
+      "letterCase" : "uppercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : "Capitals only."
+    }
+  },
+  {
+    "description" : "A bold silver block word with a flowing chrome script word under it, thick black outlines.",
+    "feel" : "For feeling close to someone through a shared outing, a reunion, or an inside joke.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker4",
+    "material" : "chrome",
+    "name" : "Sticker 4",
+    "secondText" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 10,
+      "maxWords" : 2,
+      "minCharacters" : 2,
+      "note" : "The script word: who with, or a short twist."
+    },
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 7,
+      "maxWords" : 1,
+      "minCharacters" : 2,
+      "note" : "The block word: the event or place."
+    }
+  },
+  {
+    "description" : "Chunky rainbow sour-gummy letters dusted in sugar, wrapping onto up to three lines.",
+    "feel" : "For playful happiness, when you feel amused, goofy, or delighted by an unexpected little moment.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker5",
+    "material" : "gummy",
+    "name" : "Sticker 5",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 16,
+      "maxWords" : 3,
+      "minCharacters" : 4,
+      "note" : "A short phrase."
+    }
+  },
+  {
+    "description" : "Flat, uncoated paper with a soft grain and neat printed letters.",
+    "feel" : "For quiet satisfaction with an ordinary day or a small routine.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker6",
+    "material" : "matte-paper",
+    "name" : "Sticker 6",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Deeply colored velvet lettering with a raised, light-catching nap.",
+    "feel" : "For tenderness, nostalgia, or missing someone.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker7",
+    "material" : "velvet",
+    "name" : "Sticker 7",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Glossy blocks of colored enamel with thin raised edges around the letters.",
+    "feel" : "For earned pride when hard work finally pays off.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker8",
+    "material" : "enamel",
+    "name" : "Sticker 8",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Fine flecks of glitter catch light across bright, rounded letters.",
+    "feel" : "For a sudden feeling of wonder at something beautiful.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker9",
+    "material" : "glitter",
+    "name" : "Sticker 9",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Reflective film shifts from violet to green across angled letters.",
+    "feel" : "For the thrill of unexpected news or an adventure taking shape.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker10",
+    "material" : "holographic-film",
+    "name" : "Sticker 10",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Thick, flexible rubber with a matte finish and blunt raised lettering.",
+    "feel" : "For irritation, exhaustion, or the humor of a day going wrong.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker11",
+    "material" : "rubber",
+    "name" : "Sticker 11",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "A thin layer of speckled cork with dark letters pressed into its surface.",
+    "feel" : "For belonging, settling in, or feeling at home.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker12",
+    "material" : "cork",
+    "name" : "Sticker 12",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "An indigo denim patch with stitched letters and a lightly frayed edge.",
+    "feel" : "For resolve when you show up, push through doubt, or stand your ground.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker13",
+    "material" : "denim",
+    "name" : "Sticker 13",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Soft cutout fabric letters with fuzzy edges and warm colors.",
+    "feel" : "For feeling cozy or safe in a small moment of comfort.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker14",
+    "material" : "felt",
+    "name" : "Sticker 14",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "A glazed tile with slightly uneven hand-painted lettering.",
+    "feel" : "For affection tied to a familiar person, place, or shared ritual.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker15",
+    "material" : "ceramic",
+    "name" : "Sticker 15",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : ""
+    }
+  }
+]

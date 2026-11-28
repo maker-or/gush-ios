@@ -1,0 +1,170 @@
+[
+  {
+    "avoid" : [
+      "big loud news",
+      "a single shouted word"
+    ],
+    "bestFor" : [
+      "small joys",
+      "food and treats",
+      "sweet or tender moments",
+      "little rituals",
+      "a person's name"
+    ],
+    "examples" : [
+      "car cry",
+      "late pasta",
+      "first try",
+      "maya"
+    ],
+    "flavours" : [
+      "cherry",
+      "lime",
+      "grape",
+      "blueRaspberry",
+      "lemon"
+    ],
+    "id" : "candy",
+    "look" : "A glossy hard-candy lollipop slab with the words raised on it in flowing script, rising to the right.",
+    "name" : "Hard Candy",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : "Script lettering; reads best at 4 to 14 characters."
+    }
+  },
+  {
+    "avoid" : [
+      "anything loud or busy",
+      "more than one word"
+    ],
+    "bestFor" : [
+      "calm",
+      "quiet",
+      "rest",
+      "reflection",
+      "a number that matters (days, years)"
+    ],
+    "examples" : [
+      "calm",
+      "breathe",
+      "16",
+      "home"
+    ],
+    "flavours" : [
+
+    ],
+    "id" : "glass",
+    "look" : "Tall, bubbly clear glass letters squeezed into an oval, each with a chrome rim.",
+    "name" : "Glass Bubble",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 8,
+      "maxWords" : 1,
+      "minCharacters" : 1,
+      "note" : "One word or a number."
+    }
+  },
+  {
+    "avoid" : [
+      "soft or sad moments",
+      "anything longer than a word"
+    ],
+    "bestFor" : [
+      "a loud reaction",
+      "a decision",
+      "a win in one word",
+      "big energy"
+    ],
+    "examples" : [
+      "YES",
+      "NO",
+      "GYM",
+      "OMG",
+      "WOW"
+    ],
+    "flavours" : [
+
+    ],
+    "id" : "vinyl",
+    "look" : "Fat, blown-up puffy vinyl capital letters, one letter per puffed cell.",
+    "name" : "Puffy Vinyl",
+    "text" : {
+      "letterCase" : "uppercase",
+      "maxCharacters" : 9,
+      "maxLettersPerRow" : 4,
+      "maxRows" : 2,
+      "maxWords" : 2,
+      "minCharacters" : 2,
+      "note" : "Capitals only, at most 4 letters per row; use | for a second row (e.g. OK|OK)."
+    }
+  },
+  {
+    "avoid" : [
+      "a feeling on its own",
+      "long phrases"
+    ],
+    "bestFor" : [
+      "an event with someone (lunch with sam)",
+      "a place or occasion",
+      "a milestone with a name"
+    ],
+    "examples" : [
+      "lunch \/ with sam",
+      "cafe \/ with dad",
+      "meeting \/ nailed it"
+    ],
+    "flavours" : [
+
+    ],
+    "id" : "chrome",
+    "look" : "A bold silver block word with a flowing chrome script word under it, thick black outlines.",
+    "name" : "Chrome Foil",
+    "secondText" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 10,
+      "maxWords" : 2,
+      "minCharacters" : 2,
+      "note" : "The script word: who with, or a short twist."
+    },
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 7,
+      "maxWords" : 1,
+      "minCharacters" : 2,
+      "note" : "The block word: the event or place."
+    }
+  },
+  {
+    "avoid" : [
+      "sad or heavy moments",
+      "quiet moments"
+    ],
+    "bestFor" : [
+      "big joy",
+      "celebration",
+      "a whole great day",
+      "something worth shouting about"
+    ],
+    "examples" : [
+      "best day ever",
+      "so much sun",
+      "good day"
+    ],
+    "flavours" : [
+
+    ],
+    "id" : "gummy",
+    "look" : "Chunky rainbow sour-gummy letters dusted in sugar, wrapping onto up to three lines.",
+    "name" : "Sour Gummy",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 16,
+      "maxWords" : 3,
+      "minCharacters" : 4,
+      "note" : "A short phrase."
+    }
+  }
+]

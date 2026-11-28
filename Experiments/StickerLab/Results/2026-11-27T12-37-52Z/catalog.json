@@ -1,0 +1,50 @@
+[
+  {
+    "description" : "Tall, bubbly clear glass letters squeezed into an oval, each with a chrome rim.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker2",
+    "material" : "glass",
+    "name" : "Sticker 2",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 1,
+      "note" : ""
+    }
+  },
+  {
+    "description" : "Fat, blown-up puffy vinyl capital letters, one letter per puffed cell.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker3",
+    "material" : "vinyl",
+    "name" : "Sticker 3",
+    "text" : {
+      "letterCase" : "uppercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : "Capitals only."
+    }
+  },
+  {
+    "description" : "Chunky rainbow sour-gummy letters dusted in sugar, wrapping onto up to three lines.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker5",
+    "material" : "gummy",
+    "name" : "Sticker 5",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 16,
+      "maxWords" : 3,
+      "minCharacters" : 4,
+      "note" : "A short phrase."
+    }
+  }
+]
