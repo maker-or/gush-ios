@@ -1,0 +1,44 @@
+{
+  "daysByMaterial" : {
+    "badge" : [
+      {
+        "day" : 12,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ],
+    "candy" : [
+      {
+        "day" : 4,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ],
+    "chrome" : [
+      {
+        "day" : 8,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ],
+    "texts" : [
+      {
+        "day" : 13,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ]
+  },
+  "recentMaterials" : [
+    "badge",
+    "texts"
+  ]
+}

@@ -1,0 +1,214 @@
+[
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 998,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 53,
+        "pick" : {
+          "description" : "You finally agreed to the trip to lisbon in march.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker1",
+          "text" : "lisbon in march"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 3.65659075
+      }
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.65659075,
+    "inputTokens" : 998,
+    "material" : "candy",
+    "outputTokens" : 53,
+    "pick" : {
+      "description" : "You finally agreed to the trip to lisbon in march.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "lisbon in march"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "lunch-sam",
+    "seconds" : 3.656634833,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 995,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 53,
+        "pick" : {
+          "description" : "You returned to the gym after six weeks, feeling weak but pushing through the entire session.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker1",
+          "text" : "first time back"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 2.9995297499999998
+      }
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 2.9995297499999998,
+    "inputTokens" : 995,
+    "material" : "candy",
+    "outputTokens" : 53,
+    "pick" : {
+      "description" : "You returned to the gym after six weeks, feeling weak but pushing through the entire session.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "first time back"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "gym-back",
+    "seconds" : 2.999555042,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 996,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 63,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, and you both laughed on the walk home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker4",
+          "text" : "oat milk face"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 3.390683334
+      }
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.390683334,
+    "inputTokens" : 996,
+    "material" : "diecut",
+    "outputTokens" : 63,
+    "pick" : {
+      "description" : "You saw your dad make a strange face after trying oat milk, and you both laughed on the walk home.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker4",
+      "text" : "oat milk face"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "dad-cafe",
+    "seconds" : 3.390711625,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "May contain sensitive content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 0.294841625
+      }
+    ],
+    "contextSize" : 8192,
+    "error" : "May contain sensitive content",
+    "firstPassSeconds" : 0.294841625,
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "model guardrail"
+    ],
+    "run" : 1,
+    "scenarioID" : "grandma-recipe",
+    "seconds" : 0.294872375,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 992,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 53,
+        "pick" : {
+          "description" : "You let go of the pressure, knowing you've done your best for tomorrow.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker4",
+          "text" : "it's fine"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 3.19455475
+      }
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.19455475,
+    "inputTokens" : 992,
+    "material" : "diecut",
+    "outputTokens" : 53,
+    "pick" : {
+      "description" : "You let go of the pressure, knowing you've done your best for tomorrow.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker4",
+      "text" : "it's fine"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "exam-nerves",
+    "seconds" : 3.194589917,
+    "toolCalls" : [
+
+    ]
+  }
+]

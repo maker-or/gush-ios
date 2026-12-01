@@ -104,7 +104,7 @@ struct ProfileScreen: View {
             .tint(Gush.orange)
         }
         .scrollContentBackground(.hidden)
-        .background(Gush.page.ignoresSafeArea())
+        .background(GushBackground())
         .navigationTitle("profile")
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: nudges)
@@ -112,7 +112,7 @@ struct ProfileScreen: View {
 
     private var header: some View {
         VStack(spacing: 6) {
-            StickerView(kind: .candy(store.name.lowercased(), .grape), width: 230)
+            StickerView(kind: .candy(store.name.lowercased()), width: 230)
                 .frame(height: 120)
             Text(store.name)
                 .font(.system(size: 30, weight: .bold, design: .rounded))

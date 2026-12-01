@@ -1,11 +1,9 @@
 /**
- * The website's sticker shaders (website/src/components/candy.wgsl, glass.wgsl, puff.wgsl,
- * coming-soon.wgsl, jelly.wgsl) in Metal, as SwiftUI colour effects, so the iPhone's stickers are
- * lit exactly like the site's and the Expo app's. Each one reads its height map (StickerMaps.swift)
- * from the `maps` texture, works out the surface's slope and lights it: hard candy, glass with a
- * chrome rim, blown-up vinyl, chrome foil with black ink, or sugar-dusted rainbow sour gummy. BLANK
- * draws a sticker not earned yet. JELLY is the site's pink gummy microphone, drawn in 3D by
- * marching each pixel's ray into it.
+ * The website's sticker shaders (website/src/components/candy.wgsl, coming-soon.wgsl, jelly.wgsl)
+ * in Metal, as SwiftUI colour effects, in the colours of the app's theme (StickerTheme.swift). Each
+ * one reads its height map (StickerMaps.swift) from the `maps` texture, works out the surface's
+ * slope and lights it: hard candy, or chrome foil with its ink. BLANK draws a sticker not earned
+ * yet. JELLY is the site's pink gummy microphone, drawn in 3D by marching each pixel's ray into it.
  *
  * Shared arguments (after SwiftUI's own position and colour):
  *   size   the sticker's size in points (it's drawn exactly over its map)
@@ -41,27 +39,6 @@ float candySoftbox(float3 d) {
     return exp(-a * a) + exp(-b * b) * 0.55 + exp(-c * c) * 0.7 + exp(-e * e) * 0.35;
 }
 
-float glassStudio(float3 d) {
-    float up = -d.y;
-    float c = mix(0.38, 0.8, smoothstep(-0.6, 0.9, up));
-    float h = (up + 0.2) / 0.16;
-    c -= exp(-h * h) * 0.45;
-    float s1 = (d.x * 0.8 + up * 0.6 - 0.1) / 0.07;
-    float s2 = (d.x * 0.7 - up * 0.7 + 0.42) / 0.05;
-    float s3 = (up - 0.6) / 0.13;
-    c += exp(-s1 * s1) * 0.8 + exp(-s2 * s2) * 0.55 + exp(-s3 * s3) * 0.4;
-    return c;
-}
-
-float vinylStudio(float3 d) {
-    float up = -d.y;
-    float c = 0.35 + 0.45 * smoothstep(-0.5, 0.9, up);
-    float s1 = (d.x * 0.7 + up * 0.7 - 0.25) / 0.09;
-    float s2 = (d.x * 0.8 - up * 0.5 + 0.45) / 0.07;
-    c += exp(-s1 * s1) * 0.9 + exp(-s2 * s2) * 0.5;
-    return c;
-}
-
 float chromeStudio(float3 d) {
     float up = -d.y;
     float c = mix(0.42, 0.82, smoothstep(-0.6, 0.9, up));
@@ -73,22 +50,6 @@ float chromeStudio(float3 d) {
     float s4 = (up - 0.62) / 0.14;
     c += exp(-s1 * s1) * 0.75 + exp(-s2 * s2) * 0.55 + exp(-s3 * s3) * 0.4 + exp(-s4 * s4) * 0.3;
     return c;
-}
-
-// the rainbow across a sour gummy: grape, raspberry, orange, lemon, lime, then a cool teal
-float3 gummyRainbow(float t) {
-    t = clamp(t, 0.0, 1.0) * 5.0;
-    float3 c0 = float3(0.5, 0.18, 1.0);
-    float3 c1 = float3(1.0, 0.16, 0.72);
-    float3 c2 = float3(1.0, 0.42, 0.1);
-    float3 c3 = float3(1.0, 0.86, 0.14);
-    float3 c4 = float3(0.45, 1.0, 0.18);
-    float3 c5 = float3(0.08, 0.86, 0.66);
-    if (t < 1.0) return mix(c0, c1, t);
-    if (t < 2.0) return mix(c1, c2, t - 1.0);
-    if (t < 3.0) return mix(c2, c3, t - 2.0);
-    if (t < 4.0) return mix(c3, c4, t - 3.0);
-    return mix(c4, c5, t - 4.0);
 }
 
 } // namespace
@@ -123,66 +84,9 @@ float3 gummyRainbow(float t) {
     return half4(half3(min(col, float3(1.0)) * alpha), half(alpha));
 }
 
-// MARK: - glass and chrome
-
-[[ stitchable ]] half4 glass(float2 position, half4 color, float2 size, texture2d<half> maps, float2 tilt) {
-    float2 uv = position / size;
-    half4 m = maps.sample(mapSampler, uv);
-    if (m.g < 0.004) return half4(0);
-    float2 g = slope(maps, uv, 1.5);
-    float3 n = normalize(float3(-g.x * 12.0 * bump, -g.y * 12.0 * bump, 1.0));
-
-    float2 p = (uv - 0.5) * float2(size.x / size.y, 1.0);
-    float3 eye = normalize(float3(p * 0.9, -1.0));
-    float3 r = reflect(eye, n);
-    float3 d = normalize(r + float3(tilt * 0.95, 0.0));
-    float env = glassStudio(d);
-    float fres = 0.1 + 0.9 * pow(1.0 - clamp(n.z, 0.0, 1.0), 2.0);
-
-    float3 toLight = normalize(float3(-tilt.x * 0.8 - 0.3, -tilt.y * 0.8 - 0.55, 0.75));
-    float facing = clamp(dot(n, toLight), 0.0, 1.0);
-    float3 body = mix(float3(0.1, 0.34, 0.9), float3(0.6, 0.84, 1.0), clamp(facing * 0.85 + (1.0 - float(m.r)) * 0.3 - 0.1, 0.0, 1.0));
-    body += float3(0.85, 0.94, 1.0) * pow(max(env - 0.5, 0.0) * 1.25, 2.0) * (0.35 + 0.65 * fres);
-
-    float3 rim = float3(0.84, 0.9, 1.0) * env;
-    rim += float3(1.0) * smoothstep(1.05, 1.5, env) * 0.3;
-
-    float3 col = mix(body, rim, float(m.b));
-    float alpha = float(m.g) * mix(0.9, 1.0, float(m.b));
-    return half4(half3(min(col, float3(1.0)) * alpha), half(alpha));
-}
-
-// MARK: - puffy vinyl
-
-[[ stitchable ]] half4 vinyl(float2 position, half4 color, float2 size, texture2d<half> maps, float2 tilt) {
-    float2 uv = position / size;
-    half4 m = maps.sample(mapSampler, uv);
-    if (m.g < 0.004) return half4(0);
-    float2 g = slope(maps, uv, 2.0);
-    float h = m.r;
-    float3 n = normalize(float3(-g.x * 9.0 * bump, -g.y * 9.0 * bump, 1.0));
-
-    float2 p = uv - 0.5;
-    float3 eye = normalize(float3(p * 0.8, -1.0));
-    float3 r = reflect(eye, n);
-    float3 d = normalize(r + float3(tilt * 0.9, 0.0));
-    float env = vinylStudio(d);
-    float facing = clamp(dot(n, normalize(float3(-0.35 - tilt.x * 0.5, -0.55 - tilt.y * 0.5, 0.75))), 0.0, 1.0);
-    float grazing = pow(1.0 - clamp(n.z, 0.0, 1.0), 1.6);
-
-    float3 col = mix(float3(0.7, 0.16, 0.0), float3(1.0, 0.5, 0.1), facing * 0.9);
-    col *= 0.55 + 0.45 * smoothstep(0.0, 0.35, h);
-    col = mix(col, float3(1.0, 0.78, 0.5), grazing * 0.4 * smoothstep(0.05, 0.4, h));
-    col += float3(1.0, 0.95, 0.88) * max(env - 0.7, 0.0) * 0.75;
-    float spec = pow(max(dot(r, normalize(float3(-0.45, -0.6, 0.65))), 0.0), 40.0);
-    col += float3(1.0) * spec * 1.1;
-
-    return half4(half3(min(col, float3(1.0)) * float(m.g)), m.g);
-}
-
 // MARK: - chrome foil
 
-[[ stitchable ]] half4 chrome(float2 position, half4 color, float2 size, texture2d<half> maps, float2 tilt) {
+[[ stitchable ]] half4 chrome(float2 position, half4 color, float2 size, texture2d<half> maps, float2 tilt, float3 tint, float3 inkColor) {
     float2 uv = position / size;
     half4 m = maps.sample(mapSampler, uv);
     if (m.g < 0.004) return half4(0);
@@ -198,49 +102,13 @@ float3 gummyRainbow(float t) {
     // silver foil with a thin rainbow that shifts with the angle, glints past white
     float hue = dot(d.xy, float2(1.6, -1.1)) + dot(uv, float2(1.4, 0.8)) + tilt.x * 0.4;
     float3 rainbow = 0.5 + 0.5 * cos(6.28318 * (hue + float3(0.0, 0.33, 0.67)));
-    float3 foil = float3(0.94, 0.95, 0.98) * env;
+    float3 foil = tint * env;
     foil = mix(foil, foil * (0.55 + 0.75 * rainbow), 0.12 * smoothstep(0.55, 1.0, env));
     foil += float3(1.0) * smoothstep(1.05, 1.5, env) * 0.3;
     // glossy black ink that still catches the strip lights
-    float3 ink = float3(0.035) + float3(0.4) * smoothstep(1.0, 1.5, env);
+    float3 ink = inkColor + float3(0.4) * smoothstep(1.0, 1.5, env);
 
     float3 col = mix(foil, ink, float(m.b));
-    return half4(half3(min(col, float3(1.0)) * float(m.g)), m.g);
-}
-
-// MARK: - sour gummy
-
-[[ stitchable ]] half4 gummy(float2 position, half4 color, float2 size, texture2d<half> maps, float2 tilt) {
-    float2 uv = position / size;
-    half4 m = maps.sample(mapSampler, uv);
-    if (m.g < 0.004) return half4(0);
-    float2 g = slope(maps, uv, 1.5);
-    float h = m.r;
-    float sugar = m.b;
-    // the tube is round: its height is the normal's z, and it leans away from the middle line
-    float2 away = length(g) > 0.0001 ? -normalize(g) : float2(0.0);
-    float3 n = normalize(float3(away * sqrt(max(1.0 - h * h, 0.0)), max(h, 0.02)));
-
-    float3 base = gummyRainbow(uv.x * 0.95 + uv.y * 0.25 - 0.2 + tilt.x * 0.05);
-
-    // light from the top left: deep and saturated where the tube turns away, glowing where it faces
-    float3 toLight = normalize(float3(-0.45 - tilt.x * 0.6, -0.6 - tilt.y * 0.6, 0.65));
-    float lit = pow(clamp(dot(n, toLight) * 0.5 + 0.5, 0.0, 1.0), 1.7);
-    float3 deep = base * base * 0.22;
-    float3 bright = mix(base, float3(1.0), 0.3);
-    float3 col = lit < 0.5 ? mix(deep, base, lit * 2.0) : mix(base, bright, (lit - 0.5) * 2.0);
-    // light caught inside the gummy shows as a glow along its edges, strongest on the shaded side
-    float rim = pow(1.0 - h, 3.0);
-    col += base * rim * 0.45 * smoothstep(0.15, 0.6, lit);
-    // a broad soft sheen (the sugar keeps it from going glassy)
-    float3 halfway = normalize(toLight + float3(0.0, 0.0, 1.0));
-    col += mix(base, float3(1.0), 0.6) * pow(max(dot(n, halfway), 0.0), 18.0) * 0.28;
-
-    // the sugar crust: fine grit everywhere, and white grains that sparkle even in the shade
-    col *= 0.88 + 0.24 * sugar;
-    float sparkle = smoothstep(0.8, 0.95, sugar) * (0.45 + 0.55 * lit);
-    col = mix(col, float3(1.0, 0.98, 0.95), sparkle * 0.8);
-
     return half4(half3(min(col, float3(1.0)) * float(m.g)), m.g);
 }
 

@@ -1,0 +1,44 @@
+{
+  "daysByMaterial" : {
+    "candy" : [
+      {
+        "day" : 30,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 11,
+        "year" : 2026
+      }
+    ],
+    "chrome" : [
+      {
+        "day" : 3,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ],
+    "diecut" : [
+      {
+        "day" : 1,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ],
+    "label" : [
+      {
+        "day" : 29,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 11,
+        "year" : 2026
+      }
+    ]
+  },
+  "recentMaterials" : [
+    "diecut",
+    "chrome"
+  ]
+}

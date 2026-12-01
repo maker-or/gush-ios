@@ -57,13 +57,14 @@ final class RecordingLibrary {
         try? FileManager.default.removeItem(at: draft.url)
         recordings = updated
     }
+}
 
-    func anniversaries(on date: Date, calendar: Calendar) -> [VoiceRecording] {
-        let today = calendar.dateComponents([.year, .month, .day], from: date)
-        return recordings.filter { recording in
-            let then = calendar.dateComponents([.year, .month, .day], from: recording.recordedAt)
-            return then.month == today.month && then.day == today.day && (then.year ?? 0) < (today.year ?? 0)
-        }
+/** Hand the audio back after recording or playback, so music or a podcast that was paused picks up again. */
+enum AudioSession {
+    static func restore() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        try? session.setCategory(.ambient, options: .mixWithOthers)
     }
 }
 
@@ -84,6 +85,13 @@ final class RecordingCapture {
     private var recorder: AVAudioRecorder?
     private var id: UUID?
     private(set) var startedAt: Date?
+    private(set) var isPaused = false
+    private var accumulated: TimeInterval = 0
+    private var resumedAt: Date?
+
+    func elapsed(at date: Date = .now) -> TimeInterval {
+        accumulated + (resumedAt.map { max(0, date.timeIntervalSince($0)) } ?? 0)
+    }
 
     func start() throws {
         let id = UUID()
@@ -100,20 +108,49 @@ final class RecordingCapture {
             ])
             recorder.isMeteringEnabled = true
             guard recorder.record() else { throw VoiceAudioError.capture }
+            let now = Date.now
             self.recorder = recorder
             self.id = id
-            startedAt = .now
+            startedAt = now
+            accumulated = 0
+            resumedAt = now
+            isPaused = false
         } catch {
             try? FileManager.default.removeItem(at: url)
-            Sound.restoreAmbientSession()
+            AudioSession.restore()
             throw error
         }
     }
 
+    func togglePause() {
+        if isPaused { resume() } else { pause() }
+    }
+
+    func pause() {
+        guard let recorder, !isPaused else { return }
+        if let resumedAt {
+            accumulated += max(0, Date.now.timeIntervalSince(resumedAt))
+        }
+        resumedAt = nil
+        recorder.pause()
+        isPaused = true
+    }
+
+    func resume() {
+        guard let recorder, isPaused else { return }
+        guard recorder.record() else { return }
+        resumedAt = .now
+        isPaused = false
+    }
+
     func level() -> Double {
-        guard let recorder, recorder.isRecording else { return 0 }
+        guard let recorder, recorder.isRecording, !isPaused else { return 0 }
         recorder.updateMeters()
-        return min(1, max(0, (Double(recorder.averagePower(forChannel: 0)) + 55) / 55))
+        let avg = Double(recorder.averagePower(forChannel: 0))
+        let peak = Double(recorder.peakPower(forChannel: 0))
+        let db = avg * 0.6 + peak * 0.4
+        let linear = min(1, max(0, (db + 48) / 42))
+        return pow(linear, 0.75)
     }
 
     func finish() throws -> RecordingDraft {
@@ -122,7 +159,10 @@ final class RecordingCapture {
         self.recorder = nil
         self.id = nil
         self.startedAt = nil
-        Sound.restoreAmbientSession()
+        isPaused = false
+        accumulated = 0
+        resumedAt = nil
+        AudioSession.restore()
         do {
             let duration = try AVAudioPlayer(contentsOf: recorder.url).duration
             guard duration.isFinite && duration > 0 else { throw VoiceAudioError.capture }
@@ -140,7 +180,10 @@ final class RecordingCapture {
         self.recorder = nil
         id = nil
         startedAt = nil
-        Sound.restoreAmbientSession()
+        isPaused = false
+        accumulated = 0
+        resumedAt = nil
+        AudioSession.restore()
     }
 }
 
@@ -180,7 +223,7 @@ final class RecordingPlayer {
         audio.pause()
         elapsed = audio.currentTime
         isPlaying = false
-        Sound.restoreAmbientSession()
+        AudioSession.restore()
     }
 
     func seek(to seconds: TimeInterval) {
@@ -192,7 +235,7 @@ final class RecordingPlayer {
     func stop() {
         if let audio {
             audio.stop()
-            Sound.restoreAmbientSession()
+            AudioSession.restore()
         }
         audio = nil
         activeID = nil

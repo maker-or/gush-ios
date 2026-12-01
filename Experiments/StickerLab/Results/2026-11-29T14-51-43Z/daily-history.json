@@ -1,0 +1,60 @@
+{
+  "daysByMaterial" : {
+    "candy" : [
+      {
+        "day" : 8,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ],
+    "chrome" : [
+      {
+        "day" : 1,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      },
+      {
+        "day" : 9,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ],
+    "diecut" : [
+      {
+        "day" : 2,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ],
+    "disc" : [
+      {
+        "day" : 7,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ],
+    "label" : [
+      {
+        "day" : 13,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ]
+  },
+  "recentMaterials" : [
+    "chrome",
+    "label"
+  ]
+}

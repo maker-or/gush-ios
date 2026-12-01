@@ -1,0 +1,188 @@
+[
+  {
+    "description" : "Glossy, rounded slab with raised cursive lettering.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker1",
+    "material" : "candy",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "rows" : [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "description" : "Silver block lettering with a smaller cursive line underneath.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker2",
+    "material" : "chrome",
+    "secondText" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 10,
+      "maxWords" : 2,
+      "minCharacters" : 2,
+      "rows" : [
+        1,
+        1
+      ]
+    },
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 7,
+      "maxWords" : 1,
+      "minCharacters" : 2,
+      "rows" : [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "description" : "Heavy white capitals with an orange outline on a yellow block.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker3",
+    "material" : "label",
+    "text" : {
+      "maxCharacters" : 20,
+      "maxCharactersPerRow" : 12,
+      "maxWords" : 4,
+      "minCharacters" : 2,
+      "rows" : [
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "description" : "Bold slab-serif capitals with a thick white cut border and optional red heart.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker4",
+    "material" : "diecut",
+    "text" : {
+      "maxCharacters" : 14,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "rows" : [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "description" : "Chunky pixel capitals with a dark drop shadow and teal border.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker5",
+    "material" : "pixel",
+    "text" : {
+      "maxCharacters" : 12,
+      "maxWords" : 2,
+      "minCharacters" : 2,
+      "rows" : [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "description" : "Capitals fanned around a hole in a yellow paper disc.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker6",
+    "material" : "disc",
+    "text" : {
+      "maxCharacters" : 14,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "rows" : [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "description" : "Heavy italic capitals in a slanted banner across a globe.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker7",
+    "material" : "badge",
+    "text" : {
+      "maxCharacters" : 12,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "rows" : [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "description" : "Mixed-case magazine letters on colourful torn scraps.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker8",
+    "material" : "collage",
+    "text" : {
+      "maxCharacters" : 20,
+      "maxCharactersPerRow" : 12,
+      "maxWords" : 4,
+      "minCharacters" : 2,
+      "rows" : [
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "description" : "Two messages in grey and blue chat bubbles.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker9",
+    "material" : "texts",
+    "text" : {
+      "maxCharacters" : 40,
+      "maxCharactersPerRow" : 20,
+      "maxWords" : 10,
+      "minCharacters" : 2,
+      "rows" : [
+        2,
+        2
+      ]
+    }
+  },
+  {
+    "description" : "Yellow and orange 5 × 5 pixel lettering on a striped block.",
+    "flavours" : [
+
+    ],
+    "id" : "sticker10",
+    "material" : "arcade",
+    "text" : {
+      "maxCharacters" : 16,
+      "maxCharactersPerRow" : 8,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "rows" : [
+        1,
+        2
+      ]
+    }
+  }
+]

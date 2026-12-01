@@ -1,66 +1,43 @@
-import AVFoundation
 import SwiftUI
 
 /**
- * The look: native iOS on a dark page. SF Rounded for headlines, the system font for everything
- * else, Liquid Glass for controls, orange for the one thing to press. The shiny Metal stickers
- * bring all the colour.
+ * The look: native iOS, always light, on one dusk-blue gradient (GushBackground) everywhere. SF
+ * Rounded for headlines, the system font for everything else, Liquid Glass for controls, orange
+ * for the one thing to press, deep night navy for words. The shiny Metal stickers bring the colour.
  */
 enum Gush {
-    static let page = Color(white: 0.085)
-    static let card = Color(white: 0.13)
+    /** the gradient's middle, for anywhere that needs one flat colour */
+    static let page = Color(red: 155 / 255, green: 181 / 255, blue: 206 / 255)
+    /** a card on the gradient: frosted white */
+    static let card = Color.white.opacity(0.42)
+    /** words: deep night navy */
+    static let text = Color(red: 0x04 / 255, green: 0x1A / 255, blue: 0x2E / 255)
+    /** the gradient's stops, top to bottom */
+    static let skyTop = Color(red: 93 / 255, green: 131 / 255, blue: 164 / 255)
+    static let skyMiddle = Color(red: 155 / 255, green: 181 / 255, blue: 206 / 255)
+    static let skyBottom = Color(red: 217 / 255, green: 233 / 255, blue: 243 / 255)
     static let yellow = Color(red: 1, green: 0.949, blue: 0)
     static let orange = Color(red: 1, green: 0.416, blue: 0.141)
     static let ink = Color(red: 0.078, green: 0.078, blue: 0.078)
 }
 
-
-/**
- * The little sounds: a pop when a sticker is stuck down, a tick for small steps, a chime when a
- * sticker opens, a soft thump when one is sealed. They follow the silent switch.
- */
-enum Sound: String {
-    case pop, tick, chime, seal
-
-    private static var players: [Sound: AVAudioPlayer] = [:]
-    private static var ready = false
-
-    func play(volume: Float = 0.7) {
-        load()
-        guard let player = Self.players[self] else { return }
-        player.volume = volume
-        player.currentTime = 0
-        player.play()
-    }
-
-    /**
-     * Load these ahead of time. The first play of each sound otherwise sets up audio and reads its
-     * file right then, which stalls drawing for a moment: call this before an animation that plays them.
-     */
-    static func prepare(_ sounds: [Sound]) {
-        sounds.forEach { $0.load() }
-    }
-
-    static func restoreAmbientSession() {
-        let session = AVAudioSession.sharedInstance()
-        try? session.setActive(false, options: .notifyOthersOnDeactivation)
-        try? session.setCategory(.ambient, options: .mixWithOthers)
-    }
-
-    private func load() {
-        if !Self.ready {
-            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
-            Self.ready = true
-        }
-        if Self.players[self] == nil, let url = Bundle.main.url(forResource: rawValue, withExtension: "wav") {
-            Self.players[self] = try? AVAudioPlayer(contentsOf: url)
-            Self.players[self]?.prepareToPlay()
-        }
+/** The one background: dusk blue at the top falling to nearly white at the bottom, edge to edge. */
+struct GushBackground: View {
+    var body: some View {
+        LinearGradient(
+            stops: [
+                .init(color: Gush.skyTop, location: 0),
+                .init(color: Gush.skyMiddle, location: 0.5),
+                .init(color: Gush.skyBottom, location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .ignoresSafeArea()
     }
 }
 
-
-/** A screen's headline: SF Rounded, bold, white. */
+/** A screen's headline: SF Rounded, bold, navy. */
 struct Headline: View {
     let text: String
     var size: CGFloat = 34
@@ -68,7 +45,7 @@ struct Headline: View {
     var body: some View {
         Text(text)
             .font(.system(size: size, weight: .bold, design: .rounded))
-            .foregroundStyle(.white)
+            .foregroundStyle(Gush.text)
             .multilineTextAlignment(.center)
             .accessibilityAddTraits(.isHeader)
     }
@@ -82,7 +59,6 @@ struct PrimaryButton: View {
 
     var body: some View {
         Button {
-            Sound.tick.play(volume: 0.4)
             action()
         } label: {
             Group {
@@ -111,7 +87,7 @@ struct QuietButton: View {
     var body: some View {
         Button(title, action: action)
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.white.opacity(0.85))
+            .foregroundStyle(Gush.text.opacity(0.75))
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity)
             .contentShape(.rect)

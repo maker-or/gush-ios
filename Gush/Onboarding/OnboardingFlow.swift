@@ -36,11 +36,7 @@ struct OnboardingFlow: View {
 
     var body: some View {
         ZStack {
-            if step.isLight {
-                Light.page.ignoresSafeArea()
-            } else {
-                Gush.page.ignoresSafeArea()
-            }
+            GushBackground()
             Group {
                 switch step {
                 case .name: NameSplash { go(.promise) }
@@ -83,7 +79,7 @@ struct OnboardingFlow: View {
             choosingNudgeTimes = startAt == .nudges && startAtNudgeTimes
         }
         .sensoryFeedback(.selection, trigger: step)
-        .preferredColorScheme(step.isLight ? .light : .dark)
+        .preferredColorScheme(.light)
     }
 
     private var pageTransition: AnyTransition {
@@ -107,7 +103,6 @@ struct OnboardingFlow: View {
 
     private func back() {
         guard let previous = Step(rawValue: step.rawValue - 1) else { return }
-        Sound.tick.play(volume: 0.35)
         if step == .nudges && choosingNudgeTimes {
             withAnimation(.smooth) { choosingNudgeTimes = false }
             return
@@ -134,8 +129,7 @@ extension GushStore {
 
 /** The light steps' page and ink. */
 private enum Light {
-    static let page = Color.white
-    static let ink = Gush.ink
+    static let ink = Gush.text
 }
 
 /** A light step's question: SF Pro, like the welcome's line, in ink. */
@@ -151,7 +145,7 @@ private struct LightHeadline: View {
 private struct OnboardingHeadline: View {
     let text: String
     var size: CGFloat = 34
-    var ink: Color = .white
+    var ink: Color = Gush.text
 
     var body: some View {
         Text(text)
@@ -170,7 +164,6 @@ private struct InkButton: View {
 
     var body: some View {
         Button {
-            Sound.tick.play(volume: 0.4)
             action()
         } label: {
             Text(title)
@@ -197,11 +190,7 @@ private struct NameSplash: View {
             let logoWidth = min(geometry.size.width * 0.76, 330)
 
             ZStack {
-                RadialGradient(
-                    colors: [Color(red: 0.40, green: 0.15, blue: 0.09), Gush.page],
-                    center: .center, startRadius: 0, endRadius: logoWidth * 0.87
-                )
-                .ignoresSafeArea()
+                GushBackground()
 
                 if !reduceMotion {
                     Ellipse()
@@ -213,7 +202,7 @@ private struct NameSplash: View {
                         .accessibilityHidden(true)
                 }
 
-                StickerView(kind: .vinyl("GUSH"), width: logoWidth)
+                StickerView(kind: .label("GUSH"), width: logoWidth)
                     .scaleEffect(landed || reduceMotion ? 1 : 0.80)
                     .rotationEffect(.degrees(landed || reduceMotion ? -7 : 14))
                     .offset(y: landed || reduceMotion ? 0 : -120)
@@ -228,7 +217,6 @@ private struct NameSplash: View {
                 if reduceMotion {
                     withAnimation(.easeIn(duration: 0.20)) { landed = true }
                 } else {
-                    Sound.pop.play()
                     withAnimation(.spring(duration: 0.66, bounce: 0.46)) { landed = true }
                     withAnimation(.easeOut(duration: 0.72).delay(0.12)) { rippled = true }
                 }
@@ -377,28 +365,29 @@ private struct SignInSheet: View {
             Text("yours, and only yours.")
                 .font(.system(size: 28, weight: .semibold))
                 .tracking(-0.7)
-                .foregroundStyle(.white)
+                .foregroundStyle(Gush.text)
                 .padding(.top, 36)
             Text("so nothing's lost, even on a new phone.")
                 .font(.system(size: 16))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(Gush.text.opacity(0.6))
                 .padding(.top, 8)
             Spacer(minLength: 0)
             SignInWithAppleButton(.continue) { _ in } onCompletion: { _ in onSignedIn() }
-                .signInWithAppleButtonStyle(.white)
+                .signInWithAppleButtonStyle(.black)
                 .frame(height: 56)
                 .clipShape(.capsule)
                 .simultaneousGesture(TapGesture().onEnded { onSignedIn() })
-            Text("by continuing, you agree to our\n\(Text("terms").fontWeight(.semibold).underline().foregroundStyle(.white.opacity(0.9))) and \(Text("privacy policy").fontWeight(.semibold).underline().foregroundStyle(.white.opacity(0.9)))")
+            Text("by continuing, you agree to our\n\(Text("terms").fontWeight(.semibold).underline().foregroundStyle(Gush.text.opacity(0.9))) and \(Text("privacy policy").fontWeight(.semibold).underline().foregroundStyle(Gush.text.opacity(0.9)))")
                 .font(.system(size: 13))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(Gush.text.opacity(0.6))
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
                 .padding(.top, 20)
                 .padding(.bottom, 14)
         }
         .padding(.horizontal, 28)
-        .preferredColorScheme(.dark)
+        .presentationBackground { GushBackground() }
+        .preferredColorScheme(.light)
     }
 }
 
@@ -508,7 +497,7 @@ private struct Hello: View {
     @Environment(GushStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let onNext: () -> Void
-    /** when the animation's clock started: nil until the sounds and the curl are ready */
+    /** when the animation's clock started: nil until the curl is ready */
     @State private var start: Date?
     @State private var rolling = 0
     @State private var pressedFlat = 0
@@ -526,9 +515,9 @@ private struct Hello: View {
     private static let words = (from: shine.from + 0.45, over: 0.9)
     private static let confetti = words.from + 0.3
     private static let button = words.from + 1.2
-    /** the confetti: their sticker's own purples, deep to pale, the last for the sparkles */
+    /** the confetti: their candy sticker's own colours, deep to pale, the last for the sparkles */
     private static let grape: [Color] = {
-        let deep = Flavour.grape.deep, bright = Flavour.grape.bright
+        let deep = StickerTheme.current.candy.deep, bright = StickerTheme.current.candy.bright
         let mix = { (u: Float) in Color(red: Double(deep.x + (bright.x - deep.x) * u),
                                         green: Double(deep.y + (bright.y - deep.y) * u),
                                         blue: Double(deep.z + (bright.z - deep.z) * u)) }
@@ -560,9 +549,7 @@ private struct Hello: View {
     }
 
     private func play() async {
-        // everything that would cost a frame the first time it's used is done before anything
-        // moves: the curl's shader and the sounds (each first play used to stall drawing)
-        Sound.prepare([.tick, .seal])
+        // the curl's shader is compiled before anything moves (its first use would cost a frame)
         try? await Self.peel(line: 0, radius: 1, dir: 1, flap: 0).compile(as: .layerEffect)
         let began = Date.now
         start = began
@@ -571,19 +558,13 @@ private struct Hello: View {
             let left = second - Date.now.timeIntervalSince(began)
             if left > 0 { try? await Task.sleep(for: .seconds(left)) }
         }
-        await wait(until: Self.layOn.from + Self.layOn.over)
-        Sound.tick.play(volume: 0.5)
+        // a tap of haptics as the roller passes, and a heavy one each time it presses the sticker flat
         for roll in [Self.rollUp, Self.rollDown] {
             for step in 0..<4 {
                 await wait(until: roll.from + roll.over * Double(step) / 4)
                 rolling += 1
             }
-            if roll.from == Self.rollUp.from {
-                await wait(until: Self.letGo)
-                Sound.tick.play(volume: 0.4)
-            }
             await wait(until: roll.from + roll.over)
-            Sound.seal.play()
             pressedFlat += 1
         }
         // the confetti and the button are drawn from the scene's own clock: no state changes once
@@ -593,7 +574,7 @@ private struct Hello: View {
     private func scene(t: Double, size: CGSize) -> some View {
         let w = size.width
         let h = size.height
-        let kind = StickerKind.candy(name, .grape)
+        let kind = StickerKind.candy(name)
         let sw = min(w * 0.8, h * 0.19 * StickerArt.shared.aspect(kind))
         let sh = sw / StickerArt.shared.aspect(kind)
         let mid = sh / 2
@@ -1181,7 +1162,6 @@ private struct Gift: View {
                 do { try await Task.sleep(for: .milliseconds(180)) }
                 catch { return }
             }
-            Sound.chime.play()
             withAnimation(reduceMotion ? nil : .spring(duration: 0.55, bounce: 0.34)) { shown = true }
         }
     }
@@ -1233,7 +1213,6 @@ private struct PickSurface: View {
         _ name: String, selected: Bool, @ViewBuilder fill: () -> Fill, action: @escaping () -> Void
     ) -> some View {
         Button {
-            Sound.tick.play(volume: 0.35)
             withAnimation(.smooth(duration: 0.35)) { action() }
         } label: {
             fill()
@@ -1312,7 +1291,7 @@ private struct PhoneMockup: View {
             .foregroundStyle(ink)
             .padding(.leading, 22)
             .padding(.top, 66)
-            StickerView(kind: .candy(name.isEmpty ? "you" : name, .grape), width: 236)
+            StickerView(kind: .candy(name.isEmpty ? "you" : name), width: 236)
                 .rotationEffect(.degrees(-8))
                 .position(x: 266, y: 250)
             StickerView(kind: FirstMoment.kind, width: 168)
@@ -1350,7 +1329,7 @@ struct GushIcon: View {
     var body: some View {
         ZStack {
             background
-            StickerView(kind: .vinyl("GUSH"), width: size * 0.8)
+            StickerView(kind: .label("GUSH"), width: size * 0.8)
                 .rotationEffect(.degrees(-7))
         }
         .frame(width: size, height: size)
@@ -1365,7 +1344,7 @@ struct GushIcon: View {
     private var background: some View {
         switch style {
         case .night:
-            RadialGradient(colors: [Color(red: 0.40, green: 0.15, blue: 0.09), Gush.page],
+            RadialGradient(colors: [Color(red: 0.40, green: 0.15, blue: 0.09), Color(white: 0.085)],
                            center: .center, startRadius: 0, endRadius: size * 0.7)
         case .orange: Gush.orange
         case .lemon: Gush.yellow
@@ -1406,7 +1385,6 @@ private struct PickIcon: View {
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(AppIconStyle.allCases) { style in
                         Button {
-                            Sound.tick.play(volume: 0.35)
                             withAnimation(.spring(duration: 0.35, bounce: 0.3)) { icon = style }
                         } label: {
                             VStack(spacing: 6) {
@@ -1517,7 +1495,6 @@ private struct Paywall: View {
     private func plan(_ plan: Plan) -> some View {
         let isSelected = selected == plan
         return Button {
-            Sound.tick.play(volume: 0.4)
             selected = plan
         } label: {
             HStack(spacing: 12) {
@@ -1587,7 +1564,6 @@ private struct YoureIn: View {
         .overlay { Confetti(trigger: burst, origin: UnitPoint(x: 0.5, y: 0.38)) }
         .task {
             try? await Task.sleep(for: .seconds(0.35))
-            Sound.chime.play()
             burst += 1
             withAnimation(.spring(duration: 0.7, bounce: 0.5)) { shown = true }
         }

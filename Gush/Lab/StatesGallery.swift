@@ -2,8 +2,8 @@ import SwiftUI
 
 /**
  * Every screen and state in one list, for looking around the exploration: tap one and it opens
- * there. Includes the ones that are hard to reach by using the app (the microphone off, an empty
- * sticker book, the first day, each welcome step).
+ * there. Includes the ones that are hard to reach by using the app (the microphone off, the first
+ * day, each welcome step).
  */
 struct StatesGallery: View {
     let onPick: (String) -> Void
@@ -16,16 +16,13 @@ struct StatesGallery: View {
             ("keeping it (after talking)", "hand.draw.fill", "keep"),
             ("opening a sticker", "sparkles", "reveal"),
         ]),
-        ("your stickers", [
-            ("sticker book", "star.square.on.square.fill", "book"),
-            ("previously", "clock.arrow.circlepath", "previously"),
-            ("one sticker", "rectangle.portrait.fill", "detail"),
+        ("you", [
+            ("your life (pinch home together)", "square.grid.3x3.fill", "life"),
             ("profile", "person.crop.circle.fill", "profile"),
         ]),
         ("when things aren't there yet", [
             ("microphone off", "mic.slash.fill", "micoff"),
             ("first day: nothing kept yet", "sun.max.fill", "relaunch:firstday"),
-            ("empty sticker book", "tray.fill", "relaunch:emptybook"),
         ]),
         ("the welcome", OnboardingFlow.Step.allCases.map { step in
             (Self.title(step), "\(step.rawValue + 1).circle.fill", "\(step)")

@@ -2,16 +2,13 @@ import CoreText
 import Foundation
 
 /**
- * The stickers' own faces, the same as the website's: Yellowtail (candy script), Chicle (glass),
- * Bagel Fat One (vinyl), Anton (chrome's block word) and Damion (sour gummy). They're loaded
+ * The stickers' own faces, the same as the website's: Yellowtail (candy script) and Anton (chrome's
+ * block word and the printed label). They're loaded
  * straight from the bundled files, so the map builders can use them off the main thread.
  */
 nonisolated enum StickerFace: String, CaseIterable, Sendable {
     case candy = "Yellowtail-Regular"
-    case glass = "Chicle-Regular"
-    case vinyl = "BagelFatOne-Regular"
     case block = "Anton-Regular"
-    case gummy = "Damion-Regular"
 }
 
 nonisolated enum StickerFonts {

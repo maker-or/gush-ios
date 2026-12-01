@@ -1,0 +1,329 @@
+[
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules failed.",
+        "inputTokens" : 998,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 59,
+        "pick" : {
+          "description" : "You finally agreed to the lisbon trip in march after months of silence.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "lisbon in march"
+        },
+        "problems" : [
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 2.75754275
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 350,
+        "kind" : "copyRewrite",
+        "number" : 2,
+        "outputTokens" : 33,
+        "pick" : {
+          "description" : "You finally agreed to the lisbon trip in march after months of silence.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "lunch with Sam |  \nLisbon trip in March"
+        },
+        "problems" : [
+          "text has 38 characters (allowed 2–20)",
+          "text has 7 words (max 4)",
+          "text must use | for line breaks where allowed",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 1.523437792
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 394,
+        "kind" : "copyRewrite",
+        "number" : 3,
+        "outputTokens" : 29,
+        "pick" : {
+          "description" : "You finally agreed to the lisbon trip in march after months of silence.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "lunch with Sam | Lisbon trip"
+        },
+        "problems" : [
+          "text has 27 characters (allowed 2–20)",
+          "text has 5 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 1.066819833
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 378,
+        "kind" : "copyRewrite",
+        "number" : 4,
+        "outputTokens" : 29,
+        "pick" : {
+          "description" : "You finally agreed to the lisbon trip in march after months of silence.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "lunch with Sam | Lisbon"
+        },
+        "problems" : [
+          "text has 22 characters (allowed 2–20)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 1.146291791
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 366,
+        "kind" : "copyRewrite",
+        "number" : 5,
+        "outputTokens" : 23,
+        "pick" : {
+          "description" : "You finally agreed to the lisbon trip in march after months of silence.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "lunch with Sam | Lisbon"
+        },
+        "problems" : [
+          "text has 22 characters (allowed 2–20)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 1.195358959
+      }
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the copy retry.",
+    "firstPassSeconds" : 2.75754275,
+    "inputTokens" : 998,
+    "material" : "label",
+    "outputTokens" : 59,
+    "problems" : [
+      "text has 22 characters (allowed 2–20)",
+      "text exceeds 12 characters on a line"
+    ],
+    "run" : 1,
+    "scenarioID" : "lunch-sam",
+    "seconds" : 7.689611291,
+    "toolCalls" : [
+
+    ],
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the copy retry.",
+      "inputTokens" : 366,
+      "originalPick" : {
+        "description" : "You finally agreed to the lisbon trip in march after months of silence.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "lunch with Sam | Lisbon"
+      },
+      "originalProblems" : [
+        "text has 22 characters (allowed 2–20)",
+        "text exceeds 12 characters on a line"
+      ],
+      "outputTokens" : 23,
+      "problems" : [
+        "text has 22 characters (allowed 2–20)",
+        "text exceeds 12 characters on a line"
+      ],
+      "revisedPick" : {
+        "description" : "You finally agreed to the lisbon trip in march after months of silence.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "lunch with Sam | Lisbon"
+      },
+      "seconds" : 1.195358959
+    }
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 995,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 69,
+        "pick" : {
+          "description" : "You went back to the gym after six weeks, even though your legs were jelly and you almost turned around in the car park.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker4",
+          "text" : "legs are jelly"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 3.135500916
+      }
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.135500916,
+    "inputTokens" : 995,
+    "material" : "diecut",
+    "outputTokens" : 69,
+    "pick" : {
+      "description" : "You went back to the gym after six weeks, even though your legs were jelly and you almost turned around in the car park.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker4",
+      "text" : "legs are jelly"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "gym-back",
+    "seconds" : 3.135530291,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 996,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 53,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk at the new cafe.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker4",
+          "text" : "oat milk face"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 3.178697833
+      }
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.178697833,
+    "inputTokens" : 996,
+    "material" : "diecut",
+    "outputTokens" : 53,
+    "pick" : {
+      "description" : "You saw your dad make a strange face after trying oat milk at the new cafe.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker4",
+      "text" : "oat milk face"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "dad-cafe",
+    "seconds" : 3.178724125,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "May contain sensitive content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 0.370955458
+      }
+    ],
+    "contextSize" : 8192,
+    "error" : "May contain sensitive content",
+    "firstPassSeconds" : 0.370955458,
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "model guardrail"
+    ],
+    "run" : 1,
+    "scenarioID" : "grandma-recipe",
+    "seconds" : 0.370993625,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 992,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 57,
+        "pick" : {
+          "description" : "You whispered 'it's fine' as your brain felt full and you tried to rest.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker4",
+          "text" : "it's fine"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 3.1228935
+      }
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.1228935,
+    "inputTokens" : 992,
+    "material" : "diecut",
+    "outputTokens" : 57,
+    "pick" : {
+      "description" : "You whispered 'it's fine' as your brain felt full and you tried to rest.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker4",
+      "text" : "it's fine"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "exam-nerves",
+    "seconds" : 3.122926042,
+    "toolCalls" : [
+
+    ]
+  }
+]

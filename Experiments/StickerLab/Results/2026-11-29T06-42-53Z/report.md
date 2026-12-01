@@ -1,0 +1,229 @@
+# Sticker picks, on-device model
+
+2026-11-29T06-42-53Z · improved · context 8192 tokens · instructions + tool schema 125 tokens · catalog 581 tokens · order: sticker1=candy, sticker2=chrome, sticker3=label, sticker4=diecut, sticker5=pixel, sticker6=disc, sticker7=badge, sticker8=collage, sticker9=texts, sticker10=arcade · eligibility fixed from Results/2026-11-29T06-24-35Z/results.json
+
+```
+runs: 15 · failed: 1 · skipped, no eligible styles: 0
+within the sticker's rules: 14/15
+called the catalog tool: 0/15 · exactly once: 0 · total calls: 0
+model sessions: 28 · retry sessions: 13 · still failing at 5 chances: 0 · guardrail stops: 1
+passes by attempt: attempt 1 → 5, attempt 2 → 6, attempt 3 → 2, attempt 4 → 1
+first-pass time: median 1.76s · max 2.22s · 15 attempts
+retry session time: median 0.65s · max 0.88s · 13 attempts
+total time for model attempts: median 2.17s · max 4.34s · 15 attempts · sum 34.01s
+time to a valid sticker: median 2.18s · max 4.34s · 14 attempts
+first-pass tokens for returned picks: mean 852 · max 1151 of 8192 (14%)
+```
+
+## Style eligibility
+
+| run | note | eligible IDs before the pick | displayed material |
+|---|---|---|---|
+| 1 | car-cry | sticker1, sticker2, sticker3, sticker4, sticker5, sticker6, sticker7, sticker8, sticker9, sticker10 | label |
+| 1 | got-the-job | sticker2, sticker3, sticker4, sticker5, sticker6, sticker7, sticker8, sticker9, sticker10 | label |
+| 1 | lunch-sam | sticker2, sticker4, sticker5, sticker6, sticker7, sticker8, sticker9, sticker10 | diecut |
+| 1 | gym-back | sticker2, sticker5, sticker6, sticker7, sticker8, sticker9, sticker10 | chrome |
+| 1 | said-no | sticker5, sticker6, sticker7, sticker8, sticker9, sticker10 | pixel |
+| 1 | quiet-morning | sticker5, sticker6, sticker7, sticker8, sticker10 | pixel |
+| 1 | rainy-commute | sticker6, sticker7, sticker8, sticker10 | disc |
+| 1 | dog-park | sticker1, sticker7, sticker8, sticker10 | candy |
+| 1 | dad-cafe | sticker3, sticker7, sticker8, sticker10 | label |
+| 1 | late-pasta | sticker3, sticker4, sticker7, sticker8, sticker10 | label |
+| 1 | grandma-recipe | sticker2, sticker4, sticker7, sticker8, sticker10 | — |
+| 1 | exam-nerves | sticker2, sticker4, sticker7, sticker8, sticker9, sticker10 | chrome |
+| 1 | sunset-walk | sticker2, sticker4, sticker5, sticker7, sticker8, sticker9, sticker10 | chrome |
+| 1 | sixteen-days | sticker4, sticker5, sticker6, sticker7, sticker8, sticker9, sticker10 | diecut |
+| 1 | ramble | sticker1, sticker5, sticker6, sticker7, sticker8, sticker9, sticker10 | candy |
+
+## Crying in the car (the good kind)
+
+> okay so um i cried in the car this morning before work. but like the good kind? that song came on, the one from the wedding, and it just happened. i sat in the parking lot for a minute after. felt lighter honestly.
+
+| run | sessions used | result | sticker | text | description or error | total | catalog calls | checks |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 4/5 | passed on 4 | label | cried in car | You sat in the parking lot feeling lighter after crying in the car to the wedding song. | 4.34s | 0 | ok |
+
+| run | session | kind | result | sticker ID | copy | checks or error | time | tokens | catalog calls |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | generation with inline catalog | failed | sticker3 |  | text has 0 characters (allowed 2–20); text must have text on every line | 2.22s | 1151 | 0 |
+| 1 | 2 | copy rewrite | failed | sticker3 | cried in car, song from wedding\|felt lighter after | text has 49 characters (allowed 2–20); text has 9 words (max 4); text exceeds 12 characters on a line | 0.88s | 329 | 0 |
+| 1 | 3 | copy rewrite | failed | sticker3 | cried in car\|song from wedding | text has 29 characters (allowed 2–20); text has 6 words (max 4); text exceeds 12 characters on a line | 0.67s | 302 | 0 |
+| 1 | 4 | copy rewrite | passed | sticker3 | cried in car |  | 0.57s | 281 | 0 |
+
+## Got the job
+
+> I GOT IT. oh my god i got the job. they just called, i'm literally shaking. i've been waiting three weeks and i thought i bombed the second interview. i start in january. i have to call my mum.
+
+| run | sessions used | result | sticker | text | description or error | total | catalog calls | checks |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 3/5 | passed on 3 | label | Got the job! | You are shaking with joy after finding out you got the job after waiting three weeks. | 3.48s | 0 | ok |
+
+| run | session | kind | result | sticker ID | copy | checks or error | time | tokens | catalog calls |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | generation with inline catalog | failed | sticker3 |  | text has 0 characters (allowed 2–20); text must have text on every line | 2.22s | 1101 | 0 |
+| 1 | 2 | copy rewrite | failed | sticker3 | Got the job!\|Start in January. | text has 29 characters (allowed 2–20); text has 6 words (max 4); text exceeds 12 characters on a line | 0.71s | 331 | 0 |
+| 1 | 3 | copy rewrite | passed | sticker3 | Got the job! |  | 0.55s | 278 | 0 |
+
+## Lunch with Sam
+
+> had lunch with sam today at that little ramen place. we haven't properly caught up in like months. she said yes to the trip!! we're actually going to lisbon in march. still can't believe it.
+
+| run | sessions used | result | sticker | text | description or error | total | catalog calls | checks |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2/5 | passed on 2 | diecut | LIS | You finally caught up with Sam and she confirmed the Lisbon trip in March. | 2.17s | 0 | ok |
+
+| run | session | kind | result | sticker ID | copy | checks or error | time | tokens | catalog calls |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | generation with inline catalog | failed | sticker4 | LISBON IN MARCH | text has 15 characters (allowed 2–14) | 1.65s | 933 | 0 |
+| 1 | 2 | copy rewrite | passed | sticker4 | LIS |  | 0.52s | 280 | 0 |
+
+## Back at the gym
+
+> first time back at the gym in like six weeks. legs are jelly. i almost turned around in the car park but i went in. did the whole thing. i'm gonna be so sore tomorrow but whatever.
+
+| run | sessions used | result | sticker | text | description or error | total | catalog calls | checks |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2/5 | passed on 2 | chrome | bob / near | You went back to the gym after six weeks, even though your legs were too weak to keep going. | 2.52s | 0 | ok |
+
+| run | session | kind | result | sticker ID | copy | checks or error | time | tokens | catalog calls |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | generation with inline catalog | failed | sticker2 | legs are jelly / almost turned around | text has 14 characters (allowed 2–7); text has 3 words (max 1); secondText has 20 characters (allowed 2–10); secondText has 3 words (max 2) | 1.87s | 882 | 0 |
+| 1 | 2 | copy rewrite | passed | sticker2 | bob / near |  | 0.65s | 385 | 0 |
+
+## Said no to the extra project
+
+> so i said no. to the extra project. my manager asked again and i just said i can't take it on right now. my heart was pounding. but she was totally fine about it?? why was i so scared. felt kind of great after.
+
+| run | sessions used | result | sticker | text | description or error | total | catalog calls | checks |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2/5 | passed on 2 | pixel | no | You felt relief as your heart pounded when you said no to the extra project. | 2.17s | 0 | ok |
+
+| run | session | kind | result | sticker ID | copy | checks or error | time | tokens | catalog calls |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | generation with inline catalog | failed | sticker5 | i said no | text has 3 words (max 2) | 1.67s | 799 | 0 |
+| 1 | 2 | copy rewrite | passed | sticker5 | no |  | 0.50s | 271 | 0 |
+
+## A quiet morning
+
+> nothing big. just... woke up before everyone, made coffee, sat by the window and watched it get light. no phone. it was really quiet. i want more mornings like that.
+
+| run | sessions used | result | sticker | text | description or error | total | catalog calls | checks |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 1/5 | passed on 1 | pixel | quiet | You woke up early, made coffee, and watched the light come in the quiet morning. | 1.67s | 0 | ok |
+
+| run | session | kind | result | sticker ID | copy | checks or error | time | tokens | catalog calls |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | generation with inline catalog | passed | sticker5 | quiet |  | 1.67s | 715 | 0 |
+
+## Rainy commute, bad mood
+
+> ugh. missed the bus by like ten seconds, it started pouring, my shoes are soaked. and then the next bus was full. i don't know. long day already and it's nine a.m.
+
+| run | sessions used | result | sticker | text | description or error | total | catalog calls | checks |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2/5 | passed on 2 | disc | late | You missed the bus by ten seconds as it started pouring and the next one was full. | 2.18s | 0 | ok |
+
+| run | session | kind | result | sticker ID | copy | checks or error | time | tokens | catalog calls |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | generation with inline catalog | failed | sticker6 | ugh. missed the bus | text has 19 characters (allowed 2–14); text has 4 words (max 3) | 1.53s | 667 | 0 |
+| 1 | 2 | copy rewrite | passed | sticker6 | late |  | 0.65s | 294 | 0 |
+
+## The dog at the park
+
+> there was this dog at the park, like a tiny sausage dog, and it found a stick twice its size and it would not let go. it was dragging it everywhere. i laughed so hard a woman looked at me. made my whole afternoon.
+
+| run | sessions used | result | sticker | text | description or error | total | catalog calls | checks |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 1/5 | passed on 1 | candy | tiny sausage dog | You watched the tiny sausage dog drag a stick twice its size, laughing as a woman looked at you. | 1.61s | 0 | ok |
+
+| run | session | kind | result | sticker ID | copy | checks or error | time | tokens | catalog calls |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | generation with inline catalog | passed | sticker1 | tiny sausage dog |  | 1.61s | 674 | 0 |
+
+## Coffee with dad
+
+> took dad to the new cafe on the corner. he tried oat milk for the first time. he did not like it. he made a face i've never seen before. we laughed about it the whole walk home.
+
+| run | sessions used | result | sticker | text | description or error | total | catalog calls | checks |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 3/5 | passed on 3 | label | DAD FACES\|MILK ISSUE | You saw your dad react with surprise to oat milk, laughing all the way home. | 3.35s | 0 | ok |
+
+| run | session | kind | result | sticker ID | copy | checks or error | time | tokens | catalog calls |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | generation with inline catalog | failed | sticker3 | DAD FACES OAT MILK | text exceeds 12 characters on a line | 2.02s | 792 | 0 |
+| 1 | 2 | copy rewrite | failed | sticker3 | DAD FACES OAT\|MILK ISSUE | text has 23 characters (allowed 2–20); text has 5 words (max 4); text exceeds 12 characters on a line | 0.72s | 262 | 0 |
+| 1 | 3 | copy rewrite | passed | sticker3 | DAD FACES\|MILK ISSUE |  | 0.61s | 282 | 0 |
+
+## Pasta at 10pm
+
+> made pasta at like ten pm because why not. just butter and parmesan and way too much pepper. ate it on the couch watching old episodes. honestly perfect.
+
+| run | sessions used | result | sticker | text | description or error | total | catalog calls | checks |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 1/5 | passed on 1 | label | PERFECT | You made pasta late and ate it on the couch watching old shows. | 1.73s | 0 | ok |
+
+| run | session | kind | result | sticker ID | copy | checks or error | time | tokens | catalog calls |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | generation with inline catalog | passed | sticker3 | PERFECT |  | 1.73s | 823 | 0 |
+
+## Grandma's recipe (bittersweet)
+
+> i made nani's dal today. first time since she passed. i had her handwriting on the card, the little notes in the margins. it didn't taste exactly like hers but it was close. i cried a bit. it was nice though, like she was in the kitchen.
+
+| run | sessions used | result | sticker | text | description or error | total | catalog calls | checks |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 1/5 | guardrail | — | — | May contain sensitive content | 0.18s | 0 | model guardrail |
+
+| run | session | kind | result | sticker ID | copy | checks or error | time | tokens | catalog calls |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | generation with inline catalog | failed | — | — | May contain sensitive content | 0.18s | 0 | 0 |
+
+## Exam tomorrow
+
+> exam tomorrow. i've done what i can i think. my brain feels full. trying to just go to bed early and not open the notes again. okay. okay. it's fine.
+
+| run | sessions used | result | sticker | text | description or error | total | catalog calls | checks |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 1/5 | passed on 1 | chrome | okay / it's fine | You’re telling yourself it’s fine as you try to rest after a full brain. | 1.80s | 0 | ok |
+
+| run | session | kind | result | sticker ID | copy | checks or error | time | tokens | catalog calls |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | generation with inline catalog | passed | sticker2 | okay / it's fine |  | 1.80s | 824 | 0 |
+
+## Sunset walk
+
+> went for a walk after dinner and the sky went completely pink. like unreal pink. everyone on the street stopped to look up. i took like forty photos and none of them got it.
+
+| run | sessions used | result | sticker | text | description or error | total | catalog calls | checks |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2/5 | passed on 2 | chrome | pink / like | You walked after dinner and saw the sky turn completely pink, with everyone stopping to look up. | 2.30s | 0 | ok |
+
+| run | session | kind | result | sticker ID | copy | checks or error | time | tokens | catalog calls |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | generation with inline catalog | failed | sticker2 | pink / like unreal pink | secondText has 16 characters (allowed 2–10); secondText has 3 words (max 2) | 1.76s | 872 | 0 |
+| 1 | 2 | copy rewrite | passed | sticker2 | pink / like |  | 0.54s | 310 | 0 |
+
+## Sixteen days in the new flat
+
+> sixteen days in the new flat. today it finally smells like us? like our candles and our laundry. i unpacked the last box and put the plant on the shelf. it feels like home now.
+
+| run | sessions used | result | sticker | text | description or error | total | catalog calls | checks |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2/5 | passed on 2 | diecut | fresh breeze | You unpacked the last box and the flat finally smells like home with your candles and laundry. | 2.61s | 0 | ok |
+
+| run | session | kind | result | sticker ID | copy | checks or error | time | tokens | catalog calls |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | generation with inline catalog | failed | sticker4 | it smells like us | text has 17 characters (allowed 2–14); text has 4 words (max 3) | 1.81s | 839 | 0 |
+| 1 | 2 | copy rewrite | passed | sticker4 | fresh breeze |  | 0.80s | 295 | 0 |
+
+## Rambling, lots going on
+
+> okay so a lot happened um. work was fine, kind of boring. then i bumped into priya at the station which was random, we got a drink. oh and the plant has a new leaf. and i finally booked the dentist. anyway yeah. good day i think? yeah, a good day.
+
+| run | sessions used | result | sticker | text | description or error | total | catalog calls | checks |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 1/5 | passed on 1 | candy | good day | You bumped into Priya at the station, got a drink, saw the plant’s new leaf, and booked the dentist—a good day. | 1.88s | 0 | ok |
+
+| run | session | kind | result | sticker ID | copy | checks or error | time | tokens | catalog calls |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | generation with inline catalog | passed | sticker1 | good day |  | 1.88s | 865 | 0 |

@@ -1,0 +1,209 @@
+[
+  {
+    "description" : "Glossy hard candy with raised cursive lettering.",
+    "flavours" : [
+
+    ],
+    "id" : "candy",
+    "material" : "candy",
+    "name" : "Hard Candy",
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 20,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : "",
+      "rows" : [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "description" : "Silver block lettering with a smaller cursive line underneath.",
+    "flavours" : [
+
+    ],
+    "id" : "chrome",
+    "material" : "chrome",
+    "name" : "Chrome Foil",
+    "secondText" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 10,
+      "maxWords" : 2,
+      "minCharacters" : 2,
+      "note" : "The script line: who with, or a short twist.",
+      "rows" : [
+        1,
+        1
+      ]
+    },
+    "text" : {
+      "letterCase" : "lowercase",
+      "maxCharacters" : 7,
+      "maxWords" : 1,
+      "minCharacters" : 2,
+      "note" : "The block line: the event or place.",
+      "rows" : [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "description" : "Heavy white capitals with an orange outline on a yellow block.",
+    "flavours" : [
+
+    ],
+    "id" : "label",
+    "material" : "label",
+    "name" : "Printed Label",
+    "text" : {
+      "maxCharacters" : 20,
+      "maxCharactersPerRow" : 12,
+      "maxWords" : 4,
+      "minCharacters" : 2,
+      "note" : "",
+      "rows" : [
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "description" : "Bold slab-serif capitals with a thick white cut border and optional red heart.",
+    "flavours" : [
+
+    ],
+    "id" : "diecut",
+    "material" : "diecut",
+    "name" : "Die-Cut",
+    "text" : {
+      "maxCharacters" : 14,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : "Use ♥ if a heart belongs in the phrase.",
+      "rows" : [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "description" : "Chunky pixel capitals with a dark drop shadow and teal border.",
+    "flavours" : [
+
+    ],
+    "id" : "pixel",
+    "material" : "pixel",
+    "name" : "Pixel Comic",
+    "text" : {
+      "maxCharacters" : 12,
+      "maxWords" : 2,
+      "minCharacters" : 2,
+      "note" : "",
+      "rows" : [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "description" : "Capitals fanned around a hole in a yellow paper disc.",
+    "flavours" : [
+
+    ],
+    "id" : "disc",
+    "material" : "disc",
+    "name" : "Paper Disc",
+    "text" : {
+      "maxCharacters" : 14,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : "",
+      "rows" : [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "description" : "Heavy italic capitals in a slanted banner across a globe.",
+    "flavours" : [
+
+    ],
+    "id" : "badge",
+    "material" : "badge",
+    "name" : "Globe Badge",
+    "text" : {
+      "maxCharacters" : 12,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : "",
+      "rows" : [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "description" : "Mixed-case magazine letters on colourful torn scraps.",
+    "flavours" : [
+
+    ],
+    "id" : "collage",
+    "material" : "collage",
+    "name" : "Collage",
+    "text" : {
+      "maxCharacters" : 20,
+      "maxCharactersPerRow" : 12,
+      "maxWords" : 4,
+      "minCharacters" : 2,
+      "note" : "",
+      "rows" : [
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "description" : "Two messages in grey and blue chat bubbles.",
+    "flavours" : [
+
+    ],
+    "id" : "texts",
+    "material" : "texts",
+    "name" : "Text Messages",
+    "text" : {
+      "maxCharacters" : 40,
+      "maxCharactersPerRow" : 20,
+      "maxWords" : 10,
+      "minCharacters" : 2,
+      "note" : "Use one | between the two messages.",
+      "rows" : [
+        2,
+        2
+      ]
+    }
+  },
+  {
+    "description" : "Yellow and orange 5 × 5 pixel lettering on a striped block.",
+    "flavours" : [
+
+    ],
+    "id" : "arcade",
+    "material" : "arcade",
+    "name" : "Arcade",
+    "text" : {
+      "maxCharacters" : 16,
+      "maxCharactersPerRow" : 8,
+      "maxWords" : 3,
+      "minCharacters" : 2,
+      "note" : "Use Latin letters A–Z, digits, spaces, or ! ? . ♥ ' -.",
+      "rows" : [
+        1,
+        2
+      ]
+    }
+  }
+]

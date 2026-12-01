@@ -1,0 +1,313 @@
+[
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 1463,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 55,
+        "pick" : {
+          "description" : "You can't believe it now.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "believe it"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 5.399650792
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 5.399650792,
+    "inputTokens" : 1463,
+    "material" : "label",
+    "outputTokens" : 55,
+    "pick" : {
+      "description" : "You can't believe it now.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker3",
+      "text" : "believe it"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "lunch-sam",
+    "seconds" : 5.399684125,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 1166,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 49,
+        "pick" : {
+          "description" : "You were sore from the gym.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker1",
+          "text" : "legs jelly"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 3.170334375
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.170334375,
+    "inputTokens" : 1166,
+    "material" : "candy",
+    "outputTokens" : 49,
+    "pick" : {
+      "description" : "You were sore from the gym.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "legs jelly"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "gym-back",
+    "seconds" : 3.170350375,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 1192,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 45,
+        "pick" : {
+          "description" : "you tried oat milk and made a face.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker4",
+          "text" : "dad tried oat"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 3.694867083
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker2",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.694867083,
+    "inputTokens" : 1192,
+    "material" : "diecut",
+    "outputTokens" : 45,
+    "pick" : {
+      "description" : "you tried oat milk and made a face.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker4",
+      "text" : "dad tried oat"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "dad-cafe",
+    "seconds" : 3.694881125,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "May contain sensitive content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 0.521077042
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker2",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "May contain sensitive content",
+    "firstPassSeconds" : 0.521077042,
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "model guardrail"
+    ],
+    "run" : 1,
+    "scenarioID" : "grandma-recipe",
+    "seconds" : 0.521095375,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules failed.",
+        "inputTokens" : 1272,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 49,
+        "pick" : {
+          "description" : "you felt exhausted and chose to rest.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker2",
+          "text" : "rest"
+        },
+        "problems" : [
+          "secondText has 0 characters (allowed 2–10)",
+          "secondText must have text on every line"
+        ],
+        "seconds" : 5.57316725
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 376,
+        "kind" : "copyRewrite",
+        "number" : 2,
+        "outputTokens" : 17,
+        "pick" : {
+          "description" : "you felt exhausted and chose to rest.",
+          "flavour" : "none",
+          "secondText" : "okay",
+          "stickerID" : "sticker2",
+          "text" : "rest"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 0.591767
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker2",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 5.57316725,
+    "inputTokens" : 1272,
+    "material" : "chrome",
+    "outputTokens" : 49,
+    "pick" : {
+      "description" : "you felt exhausted and chose to rest.",
+      "flavour" : "none",
+      "secondText" : "okay",
+      "stickerID" : "sticker2",
+      "text" : "rest"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "exam-nerves",
+    "seconds" : 6.16496175,
+    "toolCalls" : [
+
+    ],
+    "wordRetry" : {
+      "inputTokens" : 376,
+      "originalPick" : {
+        "description" : "you felt exhausted and chose to rest.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker2",
+        "text" : "rest"
+      },
+      "originalProblems" : [
+        "secondText has 0 characters (allowed 2–10)",
+        "secondText must have text on every line"
+      ],
+      "outputTokens" : 17,
+      "problems" : [
+
+      ],
+      "revisedPick" : {
+        "description" : "you felt exhausted and chose to rest.",
+        "flavour" : "none",
+        "secondText" : "okay",
+        "stickerID" : "sticker2",
+        "text" : "rest"
+      },
+      "seconds" : 0.591767
+    }
+  }
+]

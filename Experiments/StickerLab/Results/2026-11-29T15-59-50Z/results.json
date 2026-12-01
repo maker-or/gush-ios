@@ -1,0 +1,325 @@
+[
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 1405,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 65,
+        "pick" : {
+          "description" : "You couldn't believe it when Sam announced the Lisbon trip.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker1",
+          "text" : "can't believe it"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 4.4487545
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 4.4487545,
+    "inputTokens" : 1405,
+    "material" : "candy",
+    "outputTokens" : 65,
+    "pick" : {
+      "description" : "You couldn't believe it when Sam announced the Lisbon trip.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "can't believe it"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "lunch-sam",
+    "seconds" : 4.448789375,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules failed.",
+        "inputTokens" : 1342,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 61,
+        "pick" : {
+          "description" : "You turned around in the car park, but didn’t go back.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker2",
+          "text" : "legs?"
+        },
+        "problems" : [
+          "secondText has 0 characters (allowed 2–10)",
+          "secondText must have text on every line"
+        ],
+        "seconds" : 4.048931292
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 379,
+        "kind" : "copyRewrite",
+        "number" : 2,
+        "outputTokens" : 19,
+        "pick" : {
+          "description" : "You turned around in the car park, but didn’t go back.",
+          "flavour" : "none",
+          "secondText" : "jelly",
+          "stickerID" : "sticker2",
+          "text" : "legs?"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 0.618487833
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 4.048931292,
+    "inputTokens" : 1342,
+    "material" : "chrome",
+    "outputTokens" : 61,
+    "pick" : {
+      "description" : "You turned around in the car park, but didn’t go back.",
+      "flavour" : "none",
+      "secondText" : "jelly",
+      "stickerID" : "sticker2",
+      "text" : "legs?"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "gym-back",
+    "seconds" : 4.667448708,
+    "toolCalls" : [
+
+    ],
+    "wordRetry" : {
+      "inputTokens" : 379,
+      "originalPick" : {
+        "description" : "You turned around in the car park, but didn’t go back.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker2",
+        "text" : "legs?"
+      },
+      "originalProblems" : [
+        "secondText has 0 characters (allowed 2–10)",
+        "secondText must have text on every line"
+      ],
+      "outputTokens" : 19,
+      "problems" : [
+
+      ],
+      "revisedPick" : {
+        "description" : "You turned around in the car park, but didn’t go back.",
+        "flavour" : "none",
+        "secondText" : "jelly",
+        "stickerID" : "sticker2",
+        "text" : "legs?"
+      },
+      "seconds" : 0.618487833
+    }
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 1186,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 53,
+        "pick" : {
+          "description" : "you saw dad make a face after oat milk.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker4",
+          "text" : "dad face"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 3.497716375
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.497716375,
+    "inputTokens" : 1186,
+    "material" : "diecut",
+    "outputTokens" : 53,
+    "pick" : {
+      "description" : "you saw dad make a face after oat milk.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker4",
+      "text" : "dad face"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "dad-cafe",
+    "seconds" : 3.4977305,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 1207,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 55,
+        "pick" : {
+          "description" : "You cried while making nani's dal today.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker5",
+          "text" : "cried"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 4.0404125
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker3",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 4.0404125,
+    "inputTokens" : 1207,
+    "material" : "pixel",
+    "outputTokens" : 55,
+    "pick" : {
+      "description" : "You cried while making nani's dal today.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker5",
+      "text" : "cried"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "grandma-recipe",
+    "seconds" : 4.040427333,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 1073,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 63,
+        "pick" : {
+          "description" : "You felt your brain was full after the exam prep.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "brain full"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 3.529895583
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker3",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.529895583,
+    "inputTokens" : 1073,
+    "material" : "label",
+    "outputTokens" : 63,
+    "pick" : {
+      "description" : "You felt your brain was full after the exam prep.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker3",
+      "text" : "brain full"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "exam-nerves",
+    "seconds" : 3.529908583,
+    "toolCalls" : [
+
+    ]
+  }
+]

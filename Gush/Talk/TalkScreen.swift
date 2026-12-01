@@ -24,11 +24,17 @@ struct TalkScreen: View {
     /** start straight at keeping it (for the states gallery) */
     var startKeeping = false
     var isPreview = false
+    var surface: HomeSurface = .wall
+    var matColor: Int = MatColor.green
 
     enum Phase: Equatable { case talking, words, feel, pressed }
 
     @State private var phase: Phase = .talking
     @State private var started = Date.now
+    @State private var previewPaused = false
+    @State private var previewAccumulated: TimeInterval = 0
+    @State private var ripple = VoiceRipple()
+    @State private var touchFocal: CGPoint?
     @State private var feeling: String?
     @State private var stuck = false
     @State private var capture = RecordingCapture()
@@ -37,7 +43,7 @@ struct TalkScreen: View {
     @State private var permissionDenied = false
     @State private var recordingError: String?
 
-    private var sticker: StickerKind { isPreview ? Self.sticker : .candy(feeling.flatMap { $0.isEmpty ? nil : $0 } ?? "today", .grape) }
+    private var sticker: StickerKind { isPreview ? Self.sticker : .candy(feeling.flatMap { $0.isEmpty ? nil : $0 } ?? "today") }
 
     /** what this pretend talk was, and what the phone made of it */
     static let script = [
@@ -51,34 +57,56 @@ struct TalkScreen: View {
     static let sticker = StickerKind.chrome(block: "meeting", script: "nailed it")
     static let followUp = "how's the rest of the day after that meeting?"
 
+    private var talkInk: Color {
+        switch surface {
+        case .wall:
+            Color(red: 0.14, green: 0.14, blue: 0.15)
+        case .dusk, .sky:
+            Gush.text
+        case .mat:
+            surface.colorScheme(matColor: matColor) == .dark
+                ? Color(red: 1, green: 0.97, blue: 0.83)
+                : Gush.text
+        }
+    }
+
     var body: some View {
         ZStack {
-            Gush.page.ignoresSafeArea()
+            HomeSurfaceBackground(surface: surface, matColor: matColor)
+                .overlay {
+                    if surface == .wall {
+                        Color(red: 0.955, green: 0.945, blue: 0.922).opacity(0.45)
+                            .ignoresSafeArea()
+                    }
+                }
+                .ignoresSafeArea()
             switch phase {
             case .talking:
-                if micOff || permissionDenied { MicOff(onBack: { dismiss() }) } else { talking }
+                if micOff || permissionDenied { MicOff(ink: talkInk, onBack: { dismiss() }) } else { talking }
             case .words:
                 Group {
                     if isPreview {
-                        WordsBack(lines: Self.script, lit: Self.litLine) { advance(to: .feel) }
+                        WordsBack(lines: Self.script, lit: Self.litLine, ink: talkInk) { advance(to: .feel) }
                     } else if let draft {
                         recordingReview(draft)
                     }
                 }
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             case .feel:
-                Feel { choice in
+                Feel(ink: talkInk) { choice in
                     feeling = choice
                     advance(to: .pressed)
                 }
                 .transition(.opacity.combined(with: .move(edge: .trailing)))
             case .pressed:
-                Pressed(kind: sticker, stuck: $stuck) { stick() }
+                Pressed(kind: sticker, stuck: $stuck, ink: talkInk) { stick() }
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
         }
+        .preferredColorScheme(surface.colorScheme(matColor: matColor))
+        .tint(Gush.orange)
         .overlay(alignment: .topLeading) {
-            if !stuck {
+            if !stuck && (phase != .talking || micOff || permissionDenied) {
                 CloseButton { dismiss() }
                     .padding(.leading, 18)
                     .padding(.top, 8)
@@ -117,51 +145,101 @@ struct TalkScreen: View {
         .statusBarHidden(phase != .talking)
     }
 
+    private var isPaused: Bool { isPreview ? previewPaused : capture.isPaused }
+
+    private func elapsedTalkTime(at date: Date) -> TimeInterval {
+        if isPreview {
+            return previewAccumulated + (previewPaused ? 0 : max(0, date.timeIntervalSince(started)))
+        }
+        return capture.elapsed(at: date)
+    }
+
+    private func togglePause() {
+        if isPreview {
+            if previewPaused {
+                started = .now
+                previewPaused = false
+            } else {
+                previewAccumulated += max(0, Date.now.timeIntervalSince(started))
+                previewPaused = true
+            }
+        } else {
+            capture.togglePause()
+        }
+    }
+
     private var talking: some View {
-        TimelineView(.animation) { timeline in
-            let t = max(0, (isPreview ? started : capture.startedAt).map { timeline.date.timeIntervalSince($0) } ?? 0)
-            let level = isPreview ? Self.voice(t) : capture.level()
+        TimelineView(.animation(paused: isPaused)) { timeline in
+            let t = elapsedTalkTime(at: timeline.date)
+            let rawLevel = isPaused ? 0 : (isPreview ? Self.voice(t) : capture.level())
             VStack(spacing: 0) {
-                Headline(text: store.question, size: 30)
-                    .padding(.horizontal, 28)
-                    .padding(.top, 70)
-                Spacer(minLength: 0)
-                ZStack {
-                    ForEach(0..<3) { i in Ring(t: t, index: i, level: level) }
-                    Image(systemName: "waveform")
-                        .font(.system(size: 58, weight: .medium))
-                        .foregroundStyle(.white)
-                        .accessibilityHidden(true)
-                }
-                .frame(height: 260)
-                Text(Self.clock(t))
-                    .font(.system(size: 26, weight: .semibold, design: .rounded))
+                Text(isPaused ? "\(Self.clock(t)) · paused" : Self.clock(t))
+                    .font(.system(size: 20, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(.white)
-                    .padding(.top, 6)
-                Group {
-                    if isPreview {
-                        LiveWords(lines: Self.script, t: t)
-                    } else {
-                        Text(capture.startedAt == nil ? "starting microphone…" : "recording…")
-                            .foregroundStyle(.secondary)
+                    .foregroundStyle(talkInk.opacity(0.62))
+                    .padding(.top, 18)
+
+                Spacer(minLength: 16)
+
+                VectorField(t: t, ripple: ripple, touchFocal: touchFocal, ink: talkInk)
+                    .frame(maxWidth: 340, maxHeight: 340)
+                    .padding(.horizontal, 20)
+                    .contentShape(.rect)
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { touchFocal = $0.location }
+                            .onEnded { _ in
+                                withAnimation(.spring(duration: 0.5, bounce: 0.3)) { touchFocal = nil }
+                            }
+                    )
+                    .onChange(of: timeline.date) {
+                        ripple.step(raw: rawLevel, at: t)
                     }
-                }
-                    .frame(height: 70)
-                    .padding(.horizontal, 30)
-                    .padding(.top, 10)
-                Spacer(minLength: 0)
-                PrimaryButton(title: "done", systemImage: "checkmark") {
-                    if isPreview {
-                        Sound.seal.play(volume: 0.5)
-                        advance(to: .words)
-                    } else {
-                        finishCapture()
+
+                Spacer(minLength: 16)
+
+                Text(store.question)
+                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .foregroundStyle(talkInk)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(-2)
+                    .padding(.horizontal, 32)
+                    .accessibilityAddTraits(.isHeader)
+
+                Spacer(minLength: 20)
+
+                HStack {
+                    TalkCircleButton(systemImage: "xmark", label: "Close", size: 58, symbolColor: talkInk) {
+                        dismiss()
                     }
+                    Spacer()
+                    TalkCircleButton(
+                        systemImage: "checkmark",
+                        label: "Done",
+                        size: 66,
+                        symbolColor: Color(red: 0.04, green: 0.38, blue: 0.16),
+                        glassTint: Color(red: 0.30, green: 0.86, blue: 0.50).opacity(0.45)
+                    ) {
+                        if isPreview {
+                            advance(to: .words)
+                        } else {
+                            finishCapture()
+                        }
+                    }
+                    .disabled(!isPreview && capture.startedAt == nil)
+                    Spacer()
+                    TalkCircleButton(
+                        systemImage: isPaused ? "play.fill" : "pause.fill",
+                        label: isPaused ? "Resume recording" : "Pause recording",
+                        size: 58,
+                        symbolColor: talkInk
+                    ) {
+                        togglePause()
+                    }
+                    .disabled(!isPreview && capture.startedAt == nil)
                 }
-                .disabled(!isPreview && capture.startedAt == nil)
-                .padding(.horizontal, 40)
-                .padding(.bottom, 20)
+                .padding(.horizontal, 44)
+                .padding(.bottom, 8)
             }
         }
         .transition(.opacity)
@@ -174,7 +252,6 @@ struct TalkScreen: View {
         }
         guard !Task.isCancelled, capture.startedAt == nil else { return }
         do {
-            Sound.prepare([.tick, .seal, .pop])
             try capture.start()
         } catch {
             recordingError = VoiceAudioError.capture.localizedDescription
@@ -193,10 +270,16 @@ struct TalkScreen: View {
     private func recordingReview(_ draft: RecordingDraft) -> some View {
         VStack(spacing: 22) {
             Spacer()
-            Headline(text: "your recording")
+            Text("your recording")
+                .font(.system(size: 32, weight: .bold, design: .rounded))
+                .foregroundStyle(talkInk)
+                .accessibilityAddTraits(.isHeader)
             RecordingPlaybackRow(recording: draft.recording, url: draft.url, player: player, title: "Voice note")
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                .background(Gush.card, in: .rect(cornerRadius: 20, style: .continuous))
             Spacer()
-            PrimaryButton(title: "continue", systemImage: "arrow.right") {
+            TalkActionButton(title: "continue", systemImage: "arrow.right", ink: talkInk) {
                 player.stop()
                 advance(to: .feel)
             }
@@ -224,7 +307,6 @@ struct TalkScreen: View {
                 return
             }
         }
-        Sound.pop.play()
         store.keep(sticker, said: isPreview ? Self.script.joined(separator: " ") : "", followUp: isPreview ? Self.followUp : store.question)
         Task {
             try? await Task.sleep(for: .seconds(0.55))
@@ -245,41 +327,171 @@ struct TalkScreen: View {
     }
 }
 
-/** One ring on the water: it keeps spreading while you talk, brighter the louder you are. */
-private struct Ring: View {
-    let t: Double
-    let index: Int
-    let level: Double
+/** Smoothed voice envelope and short radial wave history for driving the dash field. */
+@Observable
+private final class VoiceRipple {
+    private(set) var level: Double = 0
+    private var history: [(t: Double, amp: Double)] = []
+    private var lastSampleT: Double = -1
 
-    var body: some View {
-        let grow = ((t + Double(index) * 0.8) / 2.4).truncatingRemainder(dividingBy: 1)
-        Ellipse()
-            .stroke(.white, lineWidth: 3)
-            .frame(width: 420, height: 420)
-            .scaleEffect(x: 0.15 + grow, y: (0.15 + grow) * 0.35)
-            .opacity((1 - grow) * (0.12 + level * 0.6))
-            .offset(y: 90)
-            .allowsHitTesting(false)
+    func step(raw: Double, at t: Double) {
+        let clamped = min(1, max(0, raw))
+        let rate = clamped > level ? 0.42 : 0.14
+        level += (clamped - level) * rate
+        if t < lastSampleT {
+            history.removeAll()
+            lastSampleT = -1
+        }
+        if lastSampleT < 0 || t - lastSampleT >= 1.0 / 30.0 {
+            history.append((t, level))
+            lastSampleT = t
+            let cutoff = t - 1.2
+            if let keepFrom = history.firstIndex(where: { $0.t >= cutoff }), keepFrom > 0 {
+                history.removeFirst(keepFrom)
+            }
+        }
+    }
+
+    /** Amplitude traveling outward from center (`norm = 0`) to edge (`norm = 1`). */
+    func wave(at norm: Double, t: Double) -> Double {
+        let targetT = t - norm * 0.65
+        guard let first = history.first else { return level }
+        if targetT <= first.t { return first.amp }
+        for i in stride(from: history.count - 1, through: 1, by: -1) {
+            let b = history[i]
+            let a = history[i - 1]
+            if targetT >= a.t {
+                let span = max(0.0001, b.t - a.t)
+                let f = min(1, max(0, (targetT - a.t) / span))
+                return a.amp + (b.amp - a.amp) * f
+            }
+        }
+        return level
     }
 }
 
-/** Your words as you say them: the script appears word by word, the newest line brightest. */
-private struct LiveWords: View {
-    let lines: [String]
+/** Voice-reactive radial matrix of crisp dashes converging toward the center (or touch focal point). */
+private struct VectorField: View {
     let t: Double
+    let ripple: VoiceRipple
+    var touchFocal: CGPoint?
+    var ink: Color = Gush.text
 
     var body: some View {
-        let words = lines.joined(separator: " ").split(separator: " ")
-        let shown = min(words.count, Int(max(0, t - 0.6) * 2.6))
-        let text = words.prefix(shown).joined(separator: " ")
-        Text(text.isEmpty ? "listening…" : text)
-            .font(.system(size: 17, weight: .medium))
-            .foregroundStyle(.white.opacity(text.isEmpty ? 0.6 : 0.9))
-            .multilineTextAlignment(.center)
-            .lineLimit(3, reservesSpace: true)
-            .truncationMode(.head)
-            .animation(.smooth(duration: 0.2), value: shown)
-            .accessibilityLabel("What you're saying")
+        Canvas { gc, size in
+            let cols = 12
+            let rows = 12
+            let padX = size.width * 0.06
+            let padY = size.height * 0.06
+            let stepX = (size.width - padX * 2) / CGFloat(cols - 1)
+            let stepY = (size.height - padY * 2) / CGFloat(rows - 1)
+            let cx = touchFocal?.x ?? (size.width / 2)
+            let cy = touchFocal?.y ?? (size.height / 2)
+            let maxDist = hypot(size.width / 2 - padX, size.height / 2 - padY)
+
+            for r in 0..<rows {
+                for c in 0..<cols {
+                    let gx = padX + CGFloat(c) * stepX
+                    let gy = padY + CGFloat(r) * stepY
+                    let dx = gx - cx
+                    let dy = gy - cy
+                    let dist = hypot(dx, dy)
+                    let norm = min(1.2, dist / max(1, maxDist))
+                    let normD = Double(norm)
+
+                    let localAmp: Double = ripple.wave(at: normD, t: t)
+                    let liveAmp: Double = ripple.level
+                    let wave: Double = sin(normD * 8.5 - t * 5.2)
+                    let posWave: Double = max(0, wave)
+                    let proximity: Double = max(0, 1.0 - normD * 0.85)
+
+                    // Outward push + swirl + length kick when speaking
+                    let radialAngle: Double = Double(atan2(dy, dx))
+                    let twist: Double = wave * 0.42 * localAmp + (1.0 - normD * 0.6) * liveAmp * 0.35
+                    let angle: CGFloat = CGFloat(radialAngle + twist)
+
+                    let push: CGFloat = CGFloat(posWave * localAmp * 6.5)
+                    let px = gx + cos(CGFloat(radialAngle)) * push
+                    let py = gy + sin(CGFloat(radialAngle)) * push
+
+                    let restLen: Double = 2.0 + proximity * 8.5
+                    let voiceLen: Double = localAmp * (6.0 + proximity * 10.5 + posWave * 6.5)
+                    let length: CGFloat = CGFloat(restLen + voiceLen)
+
+                    let baseAlpha: Double = 0.16 + proximity * 0.42
+                    let voiceAlpha: Double = localAmp * (0.34 + posWave * 0.16)
+                    let alpha: Double = min(0.95, baseAlpha + voiceAlpha)
+                    let strokeWidth: CGFloat = CGFloat(1.45 + localAmp * 1.15)
+
+                    let half = length / 2
+                    let ux = cos(angle) * half
+                    let uy = sin(angle) * half
+                    var path = Path()
+                    path.move(to: CGPoint(x: px - ux, y: py - uy))
+                    path.addLine(to: CGPoint(x: px + ux, y: py + uy))
+                    gc.stroke(
+                        path,
+                        with: .color(ink.opacity(alpha)),
+                        style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round)
+                    )
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/** Circular Liquid Glass control button for the talking controls bar. */
+private struct TalkCircleButton: View {
+    let systemImage: String
+    let label: String
+    var size: CGFloat = 58
+    var symbolColor: Color = Gush.text
+    var glassTint: Color? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: size * 0.36, weight: .semibold))
+                .foregroundStyle(symbolColor)
+                .frame(width: size, height: size)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(
+            glassTint.map { .regular.tint($0).interactive() } ?? .regular.interactive(),
+            in: .circle
+        )
+        .accessibilityLabel(label)
+        .sensoryFeedback(.impact(weight: .light), trigger: systemImage)
+    }
+}
+
+/** Sleek Liquid Glass capsule action button for the talk flow. */
+private struct TalkActionButton: View {
+    let title: String
+    var systemImage: String?
+    var ink: Color = Gush.text
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if let systemImage {
+                    Label(title, systemImage: systemImage)
+                } else {
+                    Text(title)
+                }
+            }
+            .font(.headline)
+            .foregroundStyle(ink)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+        }
+        .buttonStyle(.glass)
+        .controlSize(.large)
+        .sensoryFeedback(.impact(weight: .light), trigger: title)
     }
 }
 
@@ -287,6 +499,7 @@ private struct LiveWords: View {
 private struct WordsBack: View {
     let lines: [String]
     let lit: Int
+    var ink: Color = Gush.text
     let onDone: () -> Void
     @State private var shown = 0
 
@@ -294,18 +507,18 @@ private struct WordsBack: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("you said")
                 .font(.system(size: 13, weight: .bold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(ink.opacity(0.65))
                 .textCase(.uppercase)
                 .tracking(1.5)
             ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
                 Text(line)
                     .font(.system(size: 24, weight: i == lit ? .bold : .medium))
-                    .foregroundStyle(.white.opacity(i == lit ? 1 : 0.92))
-                    .padding(.horizontal, i == lit ? 8 : 0)
-                    .padding(.vertical, i == lit ? 2 : 0)
+                    .foregroundStyle(i == lit ? .white : ink.opacity(0.9))
+                    .padding(.horizontal, i == lit ? 10 : 0)
+                    .padding(.vertical, i == lit ? 3 : 0)
                     .background {
                         if i == lit && shown > i {
-                            RoundedRectangle(cornerRadius: 6).fill(Gush.orange)
+                            RoundedRectangle(cornerRadius: 8).fill(Gush.orange)
                         }
                     }
                     .opacity(shown > i ? 1 : 0)
@@ -318,7 +531,6 @@ private struct WordsBack: View {
             for i in 0..<lines.count {
                 try? await Task.sleep(for: .seconds(i == 0 ? 0.35 : 0.55))
                 withAnimation(.smooth(duration: 0.45)) { shown = i + 1 }
-                if i == lit { Sound.tick.play(volume: 0.4) }
             }
             try? await Task.sleep(for: .seconds(1.4))
             onDone()
@@ -329,6 +541,7 @@ private struct WordsBack: View {
 
 /** 2. One tap: how did that feel? */
 private struct Feel: View {
+    var ink: Color = Gush.text
     let onPick: (String) -> Void
     private let feelings: [(String, Color)] = [
         ("proud", Gush.orange), ("light", Color(red: 0.4, green: 0.8, blue: 1)),
@@ -340,10 +553,13 @@ private struct Feel: View {
     var body: some View {
         VStack(spacing: 28) {
             Spacer()
-            Headline(text: "how did that feel?", size: 34)
-            FlowChips(items: feelings, picked: picked) { name in
+            Text("how did that feel?")
+                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .foregroundStyle(ink)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            FlowChips(items: feelings, picked: picked, ink: ink) { name in
                 picked = name
-                Sound.tick.play(volume: 0.5)
                 Task {
                     try? await Task.sleep(for: .seconds(0.35))
                     onPick(name)
@@ -351,7 +567,10 @@ private struct Feel: View {
             }
             .padding(.horizontal, 24)
             Spacer()
-            QuietButton(title: "skip") { onPick("") }
+            Button("skip") { onPick("") }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(ink.opacity(0.65))
+                .padding(.vertical, 10)
                 .padding(.bottom, 24)
         }
         .sensoryFeedback(.impact(weight: .light), trigger: picked)
@@ -362,6 +581,7 @@ private struct Feel: View {
 private struct FlowChips: View {
     let items: [(String, Color)]
     let picked: String?
+    var ink: Color = Gush.text
     let onPick: (String) -> Void
 
     var body: some View {
@@ -374,7 +594,9 @@ private struct FlowChips: View {
                             Button { onPick(name) } label: {
                                 HStack(spacing: 8) {
                                     Circle().fill(colour).frame(width: 12, height: 12)
-                                    Text(name).font(.system(size: 19, weight: .semibold))
+                                    Text(name)
+                                        .font(.system(size: 19, weight: .semibold))
+                                        .foregroundStyle(ink)
                                 }
                                 .padding(.horizontal, 18)
                                 .padding(.vertical, 12)
@@ -391,10 +613,11 @@ private struct FlowChips: View {
     }
 }
 
-/** 3 and 4. The blank gets pressed (its shape, never its words), then stick it on your sheet. */
+/** 3 and 4. Your sticker lands, then drops onto your sheet. */
 private struct Pressed: View {
     let kind: StickerKind
     @Binding var stuck: Bool
+    var ink: Color = Gush.text
     let onStick: () -> Void
     @State private var pressed = false
     @State private var drag: CGSize = .zero
@@ -403,21 +626,20 @@ private struct Pressed: View {
         GeometryReader { geo in
             VStack(spacing: 0) {
                 Spacer()
-                Headline(text: pressed ? "it's being made" : "pressing your sticker…", size: 32)
+                Text(pressed ? "your sticker is ready" : "making your sticker…")
+                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .foregroundStyle(ink)
+                    .multilineTextAlignment(.center)
                     .contentTransition(.opacity)
-                Text("ready at \(GushStore.inTwoHours). we'll let you know.")
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .padding(.top, 8)
-                    .opacity(pressed ? 1 : 0)
-                StickerView(kind: kind, width: geo.size.width * 0.72, blank: BlankLook(fill: pressed ? 0.06 : 0))
+                    .accessibilityAddTraits(.isHeader)
+                StickerView(kind: kind, width: min(geo.size.width * 0.68, 260))
                     .scaleEffect(pressed ? 1 : 0.4)
                     .opacity(pressed ? 1 : 0)
-                    .rotationEffect(.degrees(pressed ? -6 : -20))
+                    .rotationEffect(.degrees(pressed ? -5 : -18))
                     .offset(drag)
                     .offset(y: stuck ? geo.size.height : 0)
                     .scaleEffect(stuck ? 0.4 : 1)
-                    .padding(.vertical, 36)
+                    .padding(.vertical, 34)
                     .gesture(
                         DragGesture()
                             .onChanged { drag = $0.translation }
@@ -427,23 +649,22 @@ private struct Pressed: View {
                                 }
                             }
                     )
-                    .accessibilityLabel("Your sticker, being made")
+                    .accessibilityLabel("Your new sticker")
                 Spacer()
-                PrimaryButton(title: "stick it on my sheet", systemImage: "arrow.down") { stickIt() }
-                    .padding(.horizontal, 40)
+                TalkActionButton(title: "stick it on my sheet", systemImage: "arrow.down", ink: ink) { stickIt() }
+                    .padding(.horizontal, 44)
                     .opacity(pressed ? 1 : 0)
                 Text("or drag it down")
                     .font(.footnote.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .padding(.top, 8)
-                    .padding(.bottom, 16)
+                    .foregroundStyle(ink.opacity(0.58))
+                    .padding(.top, 10)
+                    .padding(.bottom, 18)
                     .opacity(pressed ? 1 : 0)
             }
             .frame(maxWidth: .infinity)
         }
         .task {
             try? await Task.sleep(for: .seconds(0.4))
-            Sound.seal.play()
             withAnimation(.spring(duration: 0.7, bounce: 0.45)) { pressed = true }
         }
         .sensoryFeedback(.impact(weight: .heavy), trigger: pressed)
@@ -459,6 +680,7 @@ private struct Pressed: View {
 
 /** The microphone is off: say so, give the way to turn it on, and the way back. */
 private struct MicOff: View {
+    var ink: Color = Gush.text
     let onBack: () -> Void
 
     var body: some View {
@@ -466,21 +688,28 @@ private struct MicOff: View {
             Spacer()
             Image(systemName: "mic.slash")
                 .font(.system(size: 56, weight: .medium))
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(ink.opacity(0.8))
                 .frame(height: 100)
                 .accessibilityHidden(true)
-            Headline(text: "gush can't hear you yet", size: 30)
+            Text("gush can't hear you yet")
+                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .foregroundStyle(ink)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
             Text("the microphone is off for gush. turn it on in settings and you can say it out loud.")
                 .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(ink.opacity(0.8))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 36)
             Spacer()
-            PrimaryButton(title: "turn on the microphone", systemImage: "mic.fill") {
+            TalkActionButton(title: "turn on the microphone", systemImage: "mic.fill", ink: ink) {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
             .padding(.horizontal, 40)
-            QuietButton(title: "back to my sheet", action: onBack)
+            Button("back to my sheet", action: onBack)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(ink.opacity(0.65))
+                .padding(.vertical, 10)
                 .padding(.bottom, 16)
         }
     }
