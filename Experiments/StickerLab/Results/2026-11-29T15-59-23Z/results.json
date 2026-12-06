@@ -1,0 +1,252 @@
+[
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 1469,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 55,
+        "pick" : {
+          "description" : "you can't believe the trip",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker7",
+          "text" : "believe it"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 5.468759125
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 5.468759125,
+    "inputTokens" : 1469,
+    "material" : "badge",
+    "outputTokens" : 55,
+    "pick" : {
+      "description" : "you can't believe the trip",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker7",
+      "text" : "believe it"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "lunch-sam",
+    "seconds" : 5.468793708,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 1270,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 51,
+        "pick" : {
+          "description" : "You were sore after your first gym session.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker1",
+          "text" : "legs jelly"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 3.63076325
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.63076325,
+    "inputTokens" : 1270,
+    "material" : "candy",
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "You were sore after your first gym session.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "legs jelly"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "gym-back",
+    "seconds" : 3.630780208,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 1280,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 57,
+        "pick" : {
+          "description" : "you tried oat milk and made a face",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "dad tried"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 3.958206167
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.958206167,
+    "inputTokens" : 1280,
+    "material" : "label",
+    "outputTokens" : 57,
+    "pick" : {
+      "description" : "you tried oat milk and made a face",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker3",
+      "text" : "dad tried"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "dad-cafe",
+    "seconds" : 3.958221208,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "May contain sensitive content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 0.519037458
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker2",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "May contain sensitive content",
+    "firstPassSeconds" : 0.519037458,
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "model guardrail"
+    ],
+    "run" : 1,
+    "scenarioID" : "grandma-recipe",
+    "seconds" : 0.519054542,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Response may contain sensitive or unsafe content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 8.608594125
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker2",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "Response may contain sensitive or unsafe content",
+    "firstPassSeconds" : 8.608594125,
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "model guardrail"
+    ],
+    "run" : 1,
+    "scenarioID" : "exam-nerves",
+    "seconds" : 8.60860925,
+    "toolCalls" : [
+
+    ]
+  }
+]

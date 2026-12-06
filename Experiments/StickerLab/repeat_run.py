@@ -1,4 +1,4 @@
-"""Run the current word-limit retry experiment three times and collect the raw results."""
+"""Run three independent StickerLab batches and collect the raw results."""
 
 import json
 import os
@@ -10,13 +10,8 @@ from pathlib import Path
 
 BATCH_COUNT = 3
 RUNS_PER_SCENARIO = 3
-ATTEMPTS_PER_BATCH = 45
-COMMAND = ["xcrun", "swift", "run", "-c", "release", "stickerlab", str(RUNS_PER_SCENARIO)]
-SETTINGS = {
-    "STICKERLAB_WIDE_LIMITS": "1",
-    "STICKERLAB_ANON": "1",
-    "STICKERLAB_WORD_LIMITS_ONLY": "1",
-}
+ATTEMPTS_PER_BATCH = 5 * RUNS_PER_SCENARIO
+COMMAND = ["xcrun", "swift", "run", "-c", "release", "stickerlab", str(RUNS_PER_SCENARIO), "--independent"]
 
 
 def run_batch(lab: Path, env: dict[str, str]) -> Path:
@@ -51,7 +46,7 @@ def write_json(path: Path, data: dict) -> None:
 
 def main(lab: Path) -> int:
     lab = lab.resolve()
-    env = os.environ | SETTINGS
+    env = os.environ.copy()
     env.pop("STICKERLAB_ORDER", None)
 
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H-%M-%S-%fZ")
@@ -62,7 +57,7 @@ def main(lab: Path) -> int:
     aggregate = {
         "status": "running",
         "command": COMMAND,
-        "environment": {**SETTINGS, "STICKERLAB_ORDER": None},
+        "environment": {"STICKERLAB_ORDER": None},
         "expectedBatches": BATCH_COUNT,
         "runsPerScenario": RUNS_PER_SCENARIO,
         "batches": batches,

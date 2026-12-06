@@ -3,7 +3,7 @@ import SwiftUI
 
 /**
  * The welcome, in the playbook's order:
- *   1. the name: the GUSH sticker drops and lands
+ *   1. the splash: the app icon as a whole screen, then it scales up into the welcome
  *   2. a woman leaning out of a car window at dusk and the line “for the days you'll want back.”;
  *      either button raises a sheet over her to sign in with Apple
  *   3. your name
@@ -17,7 +17,7 @@ import SwiftUI
  *  11. their app icon
  *  12. the plans: weekly first, then monthly
  *  13. you're in: a sticker with your name, to share
- * Steps 3 to 13 share a white backdrop.
+ * Every step sits on plain cream paper, Home's wall colour, with black ink and black buttons.
  * Sign-in and purchases are simulated.
  */
 struct OnboardingFlow: View {
@@ -36,11 +36,7 @@ struct OnboardingFlow: View {
 
     var body: some View {
         ZStack {
-            if step.isLight {
-                Light.page.ignoresSafeArea()
-            } else {
-                Gush.page.ignoresSafeArea()
-            }
+            OnboardingPaper.color.ignoresSafeArea()
             Group {
                 switch step {
                 case .name: NameSplash { go(.promise) }
@@ -60,7 +56,8 @@ struct OnboardingFlow: View {
             }
             .id(step)
             .transition(pageTransition)
-            .zIndex(step == .name ? 0 : 1)
+            // the splash stays on top as it scales away, so the welcome shows through it
+            .zIndex(step == .name ? 2 : 1)
         }
         .overlay(alignment: .top) {
             // Temporary for previewing the full flow, including the splash.
@@ -83,31 +80,33 @@ struct OnboardingFlow: View {
             choosingNudgeTimes = startAt == .nudges && startAtNudgeTimes
         }
         .sensoryFeedback(.selection, trigger: step)
-        .preferredColorScheme(step.isLight ? .light : .dark)
+        .preferredColorScheme(.light)
     }
 
     private var pageTransition: AnyTransition {
-        if reduceMotion || step == .name { return .opacity }
+        // the splash leaves by scaling up and fading, as if you're moving through it
+        if step == .name {
+            return .asymmetric(insertion: .opacity,
+                               removal: reduceMotion ? .opacity : .scale(scale: 2.4).combined(with: .opacity))
+        }
+        if reduceMotion { return .opacity }
+        // the welcome simply appears underneath the splash as it goes
+        if step == .promise && fromSplash { return .asymmetric(insertion: .opacity, removal: .opacity) }
 
         let insertion = AnyTransition.move(edge: forward ? .trailing : .leading).combined(with: .opacity)
         let removal = AnyTransition.move(edge: forward ? .leading : .trailing).combined(with: .opacity)
-        let sweep = AnyTransition.modifier(
-            active: WelcomeLightSweep(progress: 0),
-            identity: WelcomeLightSweep(progress: 1)
-        )
-        return .asymmetric(insertion: step == .promise && fromSplash ? sweep : insertion, removal: removal)
+        return .asymmetric(insertion: insertion, removal: removal)
     }
 
     private func go(_ next: Step) {
         forward = true
         fromSplash = step == .name && next == .promise
-        let duration = fromSplash && !reduceMotion ? 0.78 : 0.5
+        let duration = fromSplash && !reduceMotion ? 0.6 : 0.5
         withAnimation(.easeInOut(duration: duration)) { step = next }
     }
 
     private func back() {
         guard let previous = Step(rawValue: step.rawValue - 1) else { return }
-        Sound.tick.play(volume: 0.35)
         if step == .nudges && choosingNudgeTimes {
             withAnimation(.smooth) { choosingNudgeTimes = false }
             return
@@ -132,10 +131,14 @@ extension GushStore {
     var callName: String { name.trimmingCharacters(in: .whitespaces).lowercased() }
 }
 
-/** The light steps' page and ink. */
+/** The light steps' page and ink: black, never navy. */
 private enum Light {
-    static let page = Color.white
     static let ink = Gush.ink
+}
+
+/** The paper every onboarding step sits on: the cream of Home's wall, plain, no posters. */
+enum OnboardingPaper {
+    static let color = Color(red: 0.955, green: 0.945, blue: 0.922)
 }
 
 /** A light step's question: SF Pro, like the welcome's line, in ink. */
@@ -151,7 +154,7 @@ private struct LightHeadline: View {
 private struct OnboardingHeadline: View {
     let text: String
     var size: CGFloat = 34
-    var ink: Color = .white
+    var ink: Color = Gush.ink
 
     var body: some View {
         Text(text)
@@ -170,7 +173,6 @@ private struct InkButton: View {
 
     var body: some View {
         Button {
-            Sound.tick.play(volume: 0.4)
             action()
         } label: {
             Text(title)
@@ -185,115 +187,26 @@ private struct InkButton: View {
 
 // MARK: - 1. the name
 
+/**
+ * 1. The splash: the app icon as a whole screen, its deep green edge to edge and the "gush"
+ * glyph in the middle, exactly where the launch screen put them, so nothing jumps. It rests for
+ * a moment, then scales up and fades into the welcome.
+ */
 private struct NameSplash: View {
     let onDone: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var landed = false
-    @State private var rippled = false
-
     var body: some View {
-        GeometryReader { geometry in
-            let logoWidth = min(geometry.size.width * 0.76, 330)
-
-            ZStack {
-                RadialGradient(
-                    colors: [Color(red: 0.40, green: 0.15, blue: 0.09), Gush.page],
-                    center: .center, startRadius: 0, endRadius: logoWidth * 0.87
-                )
-                .ignoresSafeArea()
-
-                if !reduceMotion {
-                    Ellipse()
-                        .strokeBorder(Gush.orange, lineWidth: 2)
-                        .frame(width: logoWidth * 0.87, height: logoWidth * 0.34)
-                        .scaleEffect(rippled ? 1.62 : 0.68)
-                        .opacity(rippled ? 0 : 0.55)
-                        .opacity(landed ? 1 : 0)
-                        .accessibilityHidden(true)
-                }
-
-                StickerView(kind: .vinyl("GUSH"), width: logoWidth)
-                    .scaleEffect(landed || reduceMotion ? 1 : 0.80)
-                    .rotationEffect(.degrees(landed || reduceMotion ? -7 : 14))
-                    .offset(y: landed || reduceMotion ? 0 : -120)
-                    .opacity(landed ? 1 : 0)
-                    .accessibilityLabel("Gush")
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        ZStack {
+            Color(.splashGreen)
+            Image(.splashGlyph)
+                .accessibilityLabel("Gush")
         }
+        .ignoresSafeArea()
         .task {
-            do {
-                try await Task.sleep(for: .milliseconds(260))
-                if reduceMotion {
-                    withAnimation(.easeIn(duration: 0.20)) { landed = true }
-                } else {
-                    Sound.pop.play()
-                    withAnimation(.spring(duration: 0.66, bounce: 0.46)) { landed = true }
-                    withAnimation(.easeOut(duration: 0.72).delay(0.12)) { rippled = true }
-                }
-                try await Task.sleep(for: .milliseconds(1350))
-                onDone()
-            } catch is CancellationError {
-                return
-            } catch {
-                onDone()
-            }
+            try? await Task.sleep(for: .milliseconds(900))
+            guard !Task.isCancelled else { return }
+            onDone()
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: landed) { _, _ in !reduceMotion }
-    }
-}
-
-/// The bright edge tracks the diagonal cut as the welcome screen comes into view.
-private struct WelcomeLightSweep: ViewModifier, Animatable {
-    var progress: Double
-
-    var animatableData: Double {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .mask {
-                GeometryReader { geometry in
-                    let width = geometry.size.width
-                    let skew = width * 0.43
-                    let edge = -skew + (width + 2 * skew) * progress
-
-                    Path { path in
-                        path.move(to: CGPoint(x: 0, y: 0))
-                        path.addLine(to: CGPoint(x: max(0, edge + skew / 2), y: 0))
-                        path.addLine(to: CGPoint(x: max(0, edge - skew / 2), y: geometry.size.height))
-                        path.addLine(to: CGPoint(x: 0, y: geometry.size.height))
-                        path.closeSubpath()
-                    }
-                    .fill(.white)
-                }
-                .ignoresSafeArea()
-            }
-            .overlay {
-                GeometryReader { geometry in
-                    let width = geometry.size.width
-                    let height = geometry.size.height
-                    let skew = width * 0.43
-                    let edge = -skew + (width + 2 * skew) * progress
-                    let angle = atan2(skew, max(height, 1))
-
-                    LinearGradient(
-                        colors: [.clear, Gush.orange.opacity(0.18), .white.opacity(0.83), .clear],
-                        startPoint: .leading, endPoint: .trailing
-                    )
-                    .frame(width: width * 0.20, height: hypot(width, height))
-                    .rotationEffect(.radians(angle))
-                    .position(x: edge - width * 0.015, y: height / 2)
-                    .opacity(sin(.pi * min(1, max(0, progress))))
-                }
-                .ignoresSafeArea()
-                .clipped()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            }
     }
 }
 
@@ -320,7 +233,7 @@ private struct Promise: View {
             Button { signingIn = true } label: {
                 Text("let's begin")
                     .font(.headline)
-                    .foregroundStyle(navy)
+                    .foregroundStyle(Gush.ink)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 17)
                     .background(.white, in: Capsule())
@@ -377,28 +290,29 @@ private struct SignInSheet: View {
             Text("yours, and only yours.")
                 .font(.system(size: 28, weight: .semibold))
                 .tracking(-0.7)
-                .foregroundStyle(.white)
+                .foregroundStyle(Gush.ink)
                 .padding(.top, 36)
             Text("so nothing's lost, even on a new phone.")
                 .font(.system(size: 16))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(Gush.ink.opacity(0.6))
                 .padding(.top, 8)
             Spacer(minLength: 0)
             SignInWithAppleButton(.continue) { _ in } onCompletion: { _ in onSignedIn() }
-                .signInWithAppleButtonStyle(.white)
+                .signInWithAppleButtonStyle(.black)
                 .frame(height: 56)
                 .clipShape(.capsule)
                 .simultaneousGesture(TapGesture().onEnded { onSignedIn() })
-            Text("by continuing, you agree to our\n\(Text("terms").fontWeight(.semibold).underline().foregroundStyle(.white.opacity(0.9))) and \(Text("privacy policy").fontWeight(.semibold).underline().foregroundStyle(.white.opacity(0.9)))")
+            Text("by continuing, you agree to our\n\(Text("terms").fontWeight(.semibold).underline().foregroundStyle(Gush.ink.opacity(0.9))) and \(Text("privacy policy").fontWeight(.semibold).underline().foregroundStyle(Gush.ink.opacity(0.9)))")
                 .font(.system(size: 13))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(Gush.ink.opacity(0.6))
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
                 .padding(.top, 20)
                 .padding(.bottom, 14)
         }
         .padding(.horizontal, 28)
-        .preferredColorScheme(.dark)
+        .presentationBackground { OnboardingPaper.color }
+        .preferredColorScheme(.light)
     }
 }
 
@@ -508,7 +422,7 @@ private struct Hello: View {
     @Environment(GushStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let onNext: () -> Void
-    /** when the animation's clock started: nil until the sounds and the curl are ready */
+    /** when the animation's clock started: nil until the curl is ready */
     @State private var start: Date?
     @State private var rolling = 0
     @State private var pressedFlat = 0
@@ -526,9 +440,9 @@ private struct Hello: View {
     private static let words = (from: shine.from + 0.45, over: 0.9)
     private static let confetti = words.from + 0.3
     private static let button = words.from + 1.2
-    /** the confetti: their sticker's own purples, deep to pale, the last for the sparkles */
+    /** the confetti: their candy sticker's own colours, deep to pale, the last for the sparkles */
     private static let grape: [Color] = {
-        let deep = Flavour.grape.deep, bright = Flavour.grape.bright
+        let deep = StickerTheme.current.candy.deep, bright = StickerTheme.current.candy.bright
         let mix = { (u: Float) in Color(red: Double(deep.x + (bright.x - deep.x) * u),
                                         green: Double(deep.y + (bright.y - deep.y) * u),
                                         blue: Double(deep.z + (bright.z - deep.z) * u)) }
@@ -560,9 +474,7 @@ private struct Hello: View {
     }
 
     private func play() async {
-        // everything that would cost a frame the first time it's used is done before anything
-        // moves: the curl's shader and the sounds (each first play used to stall drawing)
-        Sound.prepare([.tick, .seal])
+        // the curl's shader is compiled before anything moves (its first use would cost a frame)
         try? await Self.peel(line: 0, radius: 1, dir: 1, flap: 0).compile(as: .layerEffect)
         let began = Date.now
         start = began
@@ -571,19 +483,13 @@ private struct Hello: View {
             let left = second - Date.now.timeIntervalSince(began)
             if left > 0 { try? await Task.sleep(for: .seconds(left)) }
         }
-        await wait(until: Self.layOn.from + Self.layOn.over)
-        Sound.tick.play(volume: 0.5)
+        // a tap of haptics as the roller passes, and a heavy one each time it presses the sticker flat
         for roll in [Self.rollUp, Self.rollDown] {
             for step in 0..<4 {
                 await wait(until: roll.from + roll.over * Double(step) / 4)
                 rolling += 1
             }
-            if roll.from == Self.rollUp.from {
-                await wait(until: Self.letGo)
-                Sound.tick.play(volume: 0.4)
-            }
             await wait(until: roll.from + roll.over)
-            Sound.seal.play()
             pressedFlat += 1
         }
         // the confetti and the button are drawn from the scene's own clock: no state changes once
@@ -593,7 +499,7 @@ private struct Hello: View {
     private func scene(t: Double, size: CGSize) -> some View {
         let w = size.width
         let h = size.height
-        let kind = StickerKind.candy(name, .grape)
+        let kind = StickerKind.candy(name)
         let sw = min(w * 0.8, h * 0.19 * StickerArt.shared.aspect(kind))
         let sh = sw / StickerArt.shared.aspect(kind)
         let mid = sh / 2
@@ -927,43 +833,69 @@ private struct NudgeFrequency: View {
             }
         }
         .onAppear {
-            selection = (1...4).contains(savedFrequency) ? savedFrequency : (choosingTimes ? 2 : nil)
+            selection = (1...Self.most).contains(savedFrequency) ? savedFrequency : 2
             times = (try? JSONDecoder().decode([String: Int].self, from: savedTimes)) ?? [:]
         }
         .sensoryFeedback(.selection, trigger: selection)
-    }
-
-    private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 12), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)
     }
 
     private var chosenRoutines: [Routine] {
         Routine.allCases.filter { times[$0.id] != nil }
     }
 
+    /** 7a: one big number, Home's date type, and the five choices under it */
     private var frequency: some View {
         StoryPage(
             title: "how often do you want to talk about your day?",
             highlightedName: store.callName
         ) {
-            LazyVGrid(columns: columns, spacing: 12) {
-                ForEach(1...4, id: \.self) { count in
-                    let label = count == 1 ? "once a day" : "\(count) times a day"
-                    option(label, selected: selection == count, checkIns: count) {
-                        selection = count
+            let count = selection ?? 2
+            VStack(spacing: 28) {
+                VStack(spacing: -18) {
+                    Text(count, format: .number)
+                        .font(.system(size: 150, weight: .regular))
+                        .monospacedDigit()
+                        .tracking(-6)
+                        .contentTransition(.numericText(value: Double(count)))
+                    Text(count == 1 ? "time a day" : "times a day")
+                        .font(.system(size: 30, weight: .medium))
+                        .tracking(-1)
+                }
+                .foregroundStyle(Gush.ink.opacity(0.5))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(count == 1 ? "once a day" : "\(count) times a day")
+
+                HStack(spacing: 12) {
+                    ForEach(1...Self.most, id: \.self) { n in
+                        let on = n == count
+                        Button {
+                            withAnimation(.snappy) { selection = n }
+                        } label: {
+                            Text("\(n)")
+                                .font(.system(size: 22, weight: .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(on ? .white : Gush.ink)
+                                .frame(width: 54, height: 54)
+                                .background(on ? Gush.ink : Gush.ink.opacity(0.06), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(n == 1 ? "once a day" : "\(n) times a day")
+                        .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
             }
+            .frame(maxWidth: .infinity)
         } footer: {
             VStack(spacing: 4) {
                 InkButton(title: "continue") {
-                    guard let selection else { return }
-                    let keep = Set(chosenRoutines.prefix(selection).map(\.id))
+                    let count = selection ?? 2
+                    selection = count
+                    let keep = Set(chosenRoutines.prefix(count).map(\.id))
                     times = times.filter { keep.contains($0.key) }
                     withAnimation(.smooth) { choosingTimes = true }
                 }
-                .disabled(selection == nil)
-                .opacity(selection == nil ? 0.4 : 1)
 
                 Button("skip reminders") { save(0) }
                     .font(.subheadline.weight(.semibold))
@@ -973,36 +905,26 @@ private struct NudgeFrequency: View {
         }
     }
 
+    /** the most moments a day: five */
+    static let most = 5
+
+    /** 7b: the moments of a day as a list; pick one and its reminder time shows beside it */
     private func schedule(count: Int) -> some View {
         StoryPage(
             title: count == 1
                 ? "pick a moment in your day to talk."
                 : "pick \(Self.spelled(count)) moments in your day to talk.",
-            highlightedName: store.callName
+            highlightedName: store.callName,
+            artNearTop: true
         ) {
-            VStack(spacing: 14) {
-                LazyVGrid(columns: columns, spacing: 12) {
-                    ForEach(Routine.allCases) { routine in
-                        let selected = times[routine.id] != nil
-                        let available = selected || chosenRoutines.count < count
-                        option(routine.title, selected: selected) {
-                            times[routine.id] = selected ? nil : routine.suggestedHour * 60
-                        }
-                        .disabled(!available)
-                        .opacity(available ? 1 : 0.45)
-                    }
-                }
-                if !chosenRoutines.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("reminder times")
-                            .font(.subheadline.weight(.semibold))
-                        ForEach(chosenRoutines) { routine in
-                            DatePicker(routine.title, selection: time(for: routine), displayedComponents: .hourAndMinute)
-                                .font(.subheadline)
-                        }
-                    }
-                    .padding(14)
-                    .background(Color(white: 0.97), in: .rect(cornerRadius: 16))
+            VStack(alignment: .leading, spacing: 10) {
+                Text("\(chosenRoutines.count) of \(count) picked")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Gush.ink.opacity(0.5))
+                    .contentTransition(.numericText(value: Double(chosenRoutines.count)))
+                    .padding(.leading, 4)
+                ForEach(Routine.allCases) { routine in
+                    momentRow(routine, count: count)
                 }
             }
         } footer: {
@@ -1012,35 +934,42 @@ private struct NudgeFrequency: View {
         }
     }
 
-    private func option(
-        _ label: String,
-        selected: Bool,
-        checkIns: Int? = nil,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            VStack(spacing: 8) {
-                if let checkIns {
-                    HStack(spacing: 4) {
-                        ForEach(0..<checkIns, id: \.self) { _ in
-                            Image(systemName: "bubble.left")
-                        }
-                    }
-                    .font(.system(size: 19, weight: .semibold))
-                    .accessibilityHidden(true)
+    private func momentRow(_ routine: Routine, count: Int) -> some View {
+        let selected = times[routine.id] != nil
+        let available = selected || chosenRoutines.count < count
+        return HStack(spacing: 12) {
+            Button {
+                withAnimation(.snappy) { times[routine.id] = selected ? nil : routine.suggestedHour * 60 }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 22, weight: .medium))
+                        .foregroundStyle(selected ? Gush.ink : Gush.ink.opacity(0.3))
+                        .contentTransition(.symbolEffect(.replace))
+                    Text(routine.title)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Gush.ink)
+                    Spacer(minLength: 0)
                 }
-                Text(label)
-                    .font(.body.weight(.semibold))
+                .frame(minHeight: 60)
+                .contentShape(.rect)
             }
-            .foregroundStyle(selected ? .white : Gush.ink)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 16)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .background(selected ? Gush.ink : Color(white: 0.95), in: .rect(cornerRadius: 22))
+            .buttonStyle(.plain)
+            .disabled(!available)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            if selected {
+                DatePicker("\(routine.title) reminder", selection: time(for: routine), displayedComponents: .hourAndMinute)
+                    .labelsHidden()
+                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .padding(.horizontal, 16)
+        .background(selected ? Color.white : Gush.ink.opacity(0.05), in: .rect(cornerRadius: 18))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .strokeBorder(Gush.ink.opacity(selected ? 0.9 : 0), lineWidth: 1.5)
+        }
+        .opacity(available ? 1 : 0.4)
     }
 
     /** 2 → "two": the headline says the number the way you'd say it */
@@ -1075,61 +1004,105 @@ private struct Moment: View {
     @Environment(GushStore.self) private var store
     let onNext: () -> Void
 
-    /** 8a: hold to talk. 8b: listening, for as long as they like, until "done". */
-    private enum Stage { case prompt, listening }
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var stage = Stage.prompt
+    /**
+     * 8: the same as Home. Hold the talk pill until the orange fills, and the app's own recording
+     * screen opens. Keep what they said and the welcome carries on; close it without keeping and
+     * they're back here to try again.
+     */
     @State private var pressing = false
-    @State private var started: Date?
+    @State private var talking = false
+    @State private var keptBefore = 0
 
     var body: some View {
         StoryPage(
             title: "spill it. what just happened?",
             highlightedName: store.callName
         ) {
-            if stage == .listening { listening }
+            EmptyView()
         } footer: {
-            switch stage {
-            case .prompt:
-                TalkButton(pressing: $pressing) { listen() }
-                    .background(TalkArch().fill(Gush.ink.opacity(0.05)))
-                    .accessibilityAction { listen() }
-            case .listening:
-                InkButton(title: "done", action: onNext)
+            VStack(spacing: 0) {
+                HoldHint()
+                TalkPill(pressing: $pressing, surface: .wall) {
+                    keptBefore = store.moments
+                    talking = true
+                }
             }
-        }
-    }
-
-    /** No words on screen: whatever they say is theirs. Just that it's listening, and for how long. */
-    private var listening: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let seconds = started.map { context.date.timeIntervalSince($0) } ?? 0
-            VStack(spacing: 14) {
-                Image(systemName: "waveform")
-                    .font(.system(size: 56, weight: .medium))
-                    .symbolEffect(.variableColor.iterative, isActive: !reduceMotion)
-                    .accessibilityHidden(true)
-                Text(TalkScreen.clock(seconds))
-                    .font(.title2.weight(.semibold))
-                    .monospacedDigit()
-                    .accessibilityLabel("Listening")
-                Text("say as much as you like.")
-                    .font(.body)
-                    .foregroundStyle(Gush.ink.opacity(StoryHeadline.restOpacity))
-            }
-            .foregroundStyle(Gush.ink)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 28)
-            .background(Gush.ink.opacity(0.05), in: .rect(cornerRadius: 20))
         }
-        .transition(.opacity)
+        .fullScreenCover(isPresented: $talking, onDismiss: {
+            if store.moments > keptBefore { onNext() }
+        }) {
+            TalkScreen(plainPaper: true)
+        }
     }
+}
 
-    private func listen() {
-        guard stage == .prompt else { return }
-        started = .now
-        withAnimation(reduceMotion ? nil : .smooth) { stage = .listening }
+/**
+ * A note in pen beside the talk pill, the one place the welcome teaches the hold: "press and hold
+ * it to talk", and a hand-drawn arrow curling down to the pill. The arrow draws itself in once
+ * (or just appears, with Reduce Motion). Home never shows this; by then they know.
+ */
+private struct HoldHint: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drawn: CGFloat = 0
+
+    private let ink = Gush.ink.opacity(0.78)
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            // the pill is centred under this, TalkPill.width wide
+            let pillLeft = w / 2 - TalkPill.width / 2
+            ZStack(alignment: .topLeading) {
+                Text("press and hold\nit to talk")
+                    .font(.custom("BradleyHandITCTT-Bold", size: 25, relativeTo: .title3))
+                    .foregroundStyle(ink)
+                    .rotationEffect(.degrees(-6))
+                    .fixedSize()
+                    .position(x: max(70, pillLeft - 38), y: h * 0.28)
+
+                HandArrow(
+                    start: CGPoint(x: max(40, pillLeft - 66), y: h * 0.62),
+                    end: CGPoint(x: pillLeft + 6, y: h + 22)
+                )
+                .trim(from: 0, to: drawn)
+                .stroke(ink, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+                .frame(width: w, height: h)
+            }
+        }
+        .frame(height: 120)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Press and hold the button below to talk")
+        .onAppear {
+            if reduceMotion { drawn = 1 } else {
+                withAnimation(.easeInOut(duration: 0.9).delay(0.5)) { drawn = 1 }
+            }
+        }
+    }
+}
+
+/** A pen arrow: a loose curve that dips and swings down to its end, with a two-stroke head. */
+private struct HandArrow: Shape {
+    let start: CGPoint
+    let end: CGPoint
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let s = start
+        let e = end
+        p.move(to: s)
+        // a little hook first, like a pen starting, then a long swing round to the pill
+        p.addCurve(
+            to: e,
+            control1: CGPoint(x: s.x - 10, y: s.y + (e.y - s.y) * 0.9),
+            control2: CGPoint(x: e.x - (e.x - s.x) * 0.55, y: e.y + 6)
+        )
+        // the head: two short strokes back from the tip, a touch uneven
+        p.move(to: CGPoint(x: e.x - 15, y: e.y - 11))
+        p.addLine(to: e)
+        p.addLine(to: CGPoint(x: e.x - 16, y: e.y + 9))
+        return p
     }
 }
 
@@ -1181,7 +1154,6 @@ private struct Gift: View {
                 do { try await Task.sleep(for: .milliseconds(180)) }
                 catch { return }
             }
-            Sound.chime.play()
             withAnimation(reduceMotion ? nil : .spring(duration: 0.55, bounce: 0.34)) { shown = true }
         }
     }
@@ -1233,7 +1205,6 @@ private struct PickSurface: View {
         _ name: String, selected: Bool, @ViewBuilder fill: () -> Fill, action: @escaping () -> Void
     ) -> some View {
         Button {
-            Sound.tick.play(volume: 0.35)
             withAnimation(.smooth(duration: 0.35)) { action() }
         } label: {
             fill()
@@ -1312,7 +1283,7 @@ private struct PhoneMockup: View {
             .foregroundStyle(ink)
             .padding(.leading, 22)
             .padding(.top, 66)
-            StickerView(kind: .candy(name.isEmpty ? "you" : name, .grape), width: 236)
+            StickerView(kind: .candy(name.isEmpty ? "you" : name), width: 236)
                 .rotationEffect(.degrees(-8))
                 .position(x: 266, y: 250)
             StickerView(kind: FirstMoment.kind, width: 168)
@@ -1346,15 +1317,17 @@ enum AppIconStyle: String, CaseIterable, Identifiable {
 struct GushIcon: View {
     let style: AppIconStyle
     let size: CGFloat
+    /** off for the asset catalog's square artwork; iOS rounds it itself */
+    var rounded = true
 
     var body: some View {
         ZStack {
             background
-            StickerView(kind: .vinyl("GUSH"), width: size * 0.8)
+            StickerView(kind: .label("GUSH"), width: size * 0.8)
                 .rotationEffect(.degrees(-7))
         }
         .frame(width: size, height: size)
-        .clipShape(.rect(cornerRadius: size * 0.225, style: .continuous))
+        .clipShape(.rect(cornerRadius: rounded ? size * 0.225 : 0, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
                 .strokeBorder(Gush.ink.opacity(style == .paper ? 0.12 : 0), lineWidth: 1)
@@ -1365,7 +1338,7 @@ struct GushIcon: View {
     private var background: some View {
         switch style {
         case .night:
-            RadialGradient(colors: [Color(red: 0.40, green: 0.15, blue: 0.09), Gush.page],
+            RadialGradient(colors: [Color(red: 0.40, green: 0.15, blue: 0.09), Color(white: 0.085)],
                            center: .center, startRadius: 0, endRadius: size * 0.7)
         case .orange: Gush.orange
         case .lemon: Gush.yellow
@@ -1406,7 +1379,6 @@ private struct PickIcon: View {
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(AppIconStyle.allCases) { style in
                         Button {
-                            Sound.tick.play(volume: 0.35)
                             withAnimation(.spring(duration: 0.35, bounce: 0.3)) { icon = style }
                         } label: {
                             VStack(spacing: 6) {
@@ -1517,7 +1489,6 @@ private struct Paywall: View {
     private func plan(_ plan: Plan) -> some View {
         let isSelected = selected == plan
         return Button {
-            Sound.tick.play(volume: 0.4)
             selected = plan
         } label: {
             HStack(spacing: 12) {
@@ -1580,14 +1551,13 @@ private struct YoureIn: View {
             .buttonStyle(.glass)
             .controlSize(.large)
             .padding(.horizontal, 40)
-            PrimaryButton(title: "go to my sheet", action: onDone)
+            InkButton(title: "go to my sheet", action: onDone)
                 .padding(.horizontal, 40)
                 .padding(.bottom, 20)
         }
         .overlay { Confetti(trigger: burst, origin: UnitPoint(x: 0.5, y: 0.38)) }
         .task {
             try? await Task.sleep(for: .seconds(0.35))
-            Sound.chime.play()
             burst += 1
             withAnimation(.spring(duration: 0.7, bounce: 0.5)) { shown = true }
         }

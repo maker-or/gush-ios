@@ -1,0 +1,820 @@
+[
+  {
+    "availableStickerIDs" : [
+      "candy",
+      "chrome",
+      "label",
+      "diecut",
+      "pixel",
+      "disc",
+      "badge",
+      "collage",
+      "texts",
+      "arcade"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 16.369867792,
+    "inputTokens" : 1133,
+    "material" : "chrome",
+    "outputTokens" : 63,
+    "problems" : [
+      "text has 8 characters (allowed 2–7)",
+      "text has 2 words (max 1)",
+      "secondText has 0 characters (allowed 2–10)",
+      "secondText must have text on every line"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "car-cry",
+    "seconds" : 16.894816667,
+    "toolCalls" : [
+      "happy tear in car",
+      "happy tear in car",
+      "happy tear in car"
+    ],
+    "toolRemoved" : true,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 175,
+      "originalPick" : {
+        "description" : "You sat in the parking lot, feeling lighter as the good kind of tears came after the wedding song.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "chrome",
+        "text" : "the event: the song\nthe twist: you"
+      },
+      "originalProblems" : [
+        "text has 34 characters (allowed 2–7)",
+        "text has 7 words (max 1)",
+        "text must use | for line breaks where allowed",
+        "secondText has 0 characters (allowed 2–10)",
+        "secondText must have text on every line"
+      ],
+      "outputTokens" : 15,
+      "problems" : [
+        "text has 8 characters (allowed 2–7)",
+        "text has 2 words (max 1)",
+        "secondText has 0 characters (allowed 2–10)",
+        "secondText must have text on every line"
+      ],
+      "revisedPick" : {
+        "description" : "You sat in the parking lot, feeling lighter as the good kind of tears came after the wedding song.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "chrome",
+        "text" : "the song"
+      },
+      "seconds" : 0.524896375
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "candy",
+      "chrome",
+      "label",
+      "diecut",
+      "pixel",
+      "disc",
+      "badge",
+      "collage",
+      "texts",
+      "arcade"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 17.031519292,
+    "inputTokens" : 1133,
+    "material" : "diecut",
+    "outputTokens" : 55,
+    "problems" : [
+      "text has 4 words (max 3)"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "got-the-job",
+    "seconds" : 17.571476792,
+    "toolCalls" : [
+      "excitement",
+      "shaken excitement",
+      "overwhelmed joy"
+    ],
+    "toolRemoved" : true,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 169,
+      "originalPick" : {
+        "description" : "You are shaking with joy as you realize you got the job after waiting three weeks.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "diecut",
+        "text" : "I GOT IT. ♥"
+      },
+      "originalProblems" : [
+        "text has 4 words (max 3)"
+      ],
+      "outputTokens" : 19,
+      "problems" : [
+        "text has 4 words (max 3)"
+      ],
+      "revisedPick" : {
+        "description" : "You are shaking with joy as you realize you got the job after waiting three weeks.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "diecut",
+        "text" : "I got it ♥"
+      },
+      "seconds" : 0.539896292
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "candy",
+      "chrome",
+      "label",
+      "diecut",
+      "pixel",
+      "disc",
+      "badge",
+      "collage",
+      "texts",
+      "arcade"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 15.993052833,
+    "inputTokens" : 1130,
+    "material" : "texts",
+    "outputTokens" : 99,
+    "problems" : [
+      "text has 191 characters (allowed 2–40)",
+      "text has 35 words (max 10)",
+      "text exceeds 20 characters on a line"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "lunch-sam",
+    "seconds" : 17.236559917,
+    "toolCalls" : [
+      "excitement"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 228,
+      "originalPick" : {
+        "description" : "You realized you were going to Lisbon in March after catching up with Sam at the ramen place.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "texts",
+        "text" : "had lunch with sam today at that little ramen place. we haven't properly caught up in like months. she said yes to the trip!! we're actually going to lisbon in march. still can't believe it."
+      },
+      "originalProblems" : [
+        "text has 190 characters (allowed 2–40)",
+        "text has 35 words (max 10)",
+        "text has 1 lines (allowed 2–2)",
+        "text exceeds 20 characters on a line"
+      ],
+      "outputTokens" : 65,
+      "problems" : [
+        "text has 191 characters (allowed 2–40)",
+        "text has 35 words (max 10)",
+        "text exceeds 20 characters on a line"
+      ],
+      "revisedPick" : {
+        "description" : "You realized you were going to Lisbon in March after catching up with Sam at the ramen place.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "texts",
+        "text" : "had lunch with sam today at that little ramen place. | we haven't properly caught up in like months. she said yes to the trip!! we're actually going to lisbon in march. still can't believe it."
+      },
+      "seconds" : 1.243439
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "candy",
+      "chrome",
+      "label",
+      "diecut",
+      "pixel",
+      "disc",
+      "badge",
+      "collage",
+      "texts",
+      "arcade"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 15.602975667,
+    "inputTokens" : 1127,
+    "material" : "chrome",
+    "outputTokens" : 63,
+    "problems" : [
+      "text has 9 characters (allowed 2–7)",
+      "text has 2 words (max 1)",
+      "secondText has 15 characters (allowed 2–10)",
+      "secondText has 3 words (max 2)"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "gym-back",
+    "seconds" : 16.333288167,
+    "toolCalls" : [
+      "first gym return after weeks",
+      "first gym return after weeks",
+      "gym sore legs comeback"
+    ],
+    "toolRemoved" : true,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 203,
+      "originalPick" : {
+        "description" : "You returned to the gym after six weeks, feeling weak and nearly leaving the car park.",
+        "flavour" : "none",
+        "secondText" : "i almost turned around",
+        "stickerID" : "chrome",
+        "text" : "back | legs jelly"
+      },
+      "originalProblems" : [
+        "text has 16 characters (allowed 2–7)",
+        "text has 3 words (max 1)",
+        "text has 2 lines (allowed 1–1)",
+        "secondText has 22 characters (allowed 2–10)",
+        "secondText has 4 words (max 2)"
+      ],
+      "outputTokens" : 23,
+      "problems" : [
+        "text has 9 characters (allowed 2–7)",
+        "text has 2 words (max 1)",
+        "secondText has 15 characters (allowed 2–10)",
+        "secondText has 3 words (max 2)"
+      ],
+      "revisedPick" : {
+        "description" : "You returned to the gym after six weeks, feeling weak and nearly leaving the car park.",
+        "flavour" : "none",
+        "secondText" : "i almost turned",
+        "stickerID" : "chrome",
+        "text" : "back legs"
+      },
+      "seconds" : 0.730249667
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "candy",
+      "chrome",
+      "label",
+      "diecut",
+      "pixel",
+      "disc",
+      "badge",
+      "collage",
+      "texts",
+      "arcade"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 14.973725916,
+    "inputTokens" : 1136,
+    "material" : "diecut",
+    "outputTokens" : 69,
+    "problems" : [
+      "text has 4 words (max 3)"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "said-no",
+    "seconds" : 15.599008208,
+    "toolCalls" : [
+      "relief",
+      "relief"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 174,
+      "originalPick" : {
+        "description" : "You felt relief as you said no to the extra project, even though your heart was pounding.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "diecut",
+        "text" : "i said no. to the extra project. ♥"
+      },
+      "originalProblems" : [
+        "text has 34 characters (allowed 2–14)",
+        "text has 8 words (max 3)"
+      ],
+      "outputTokens" : 19,
+      "problems" : [
+        "text has 4 words (max 3)"
+      ],
+      "revisedPick" : {
+        "description" : "You felt relief as you said no to the extra project, even though your heart was pounding.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "diecut",
+        "text" : "i said no ♥"
+      },
+      "seconds" : 0.625210125
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "candy",
+      "chrome",
+      "label",
+      "diecut",
+      "pixel",
+      "disc",
+      "badge",
+      "collage",
+      "texts",
+      "arcade"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 12.886953958,
+    "inputTokens" : 1605,
+    "material" : "candy",
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "You woke up before everyone, made coffee, sat by the window and watched it get light.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "candy",
+      "text" : "woke"
+    },
+    "problems" : [
+
+    ],
+    "requirementsChecks" : 4,
+    "requirementsToolRemoved" : false,
+    "run" : 1,
+    "scenarioID" : "quiet-morning",
+    "seconds" : 12.886953958,
+    "toolCalls" : [
+      "quiet morning",
+      "quiet morning",
+      "quiet morning"
+    ],
+    "toolRemoved" : true
+  },
+  {
+    "availableStickerIDs" : [
+      "chrome",
+      "label",
+      "diecut",
+      "pixel",
+      "disc",
+      "badge",
+      "collage",
+      "texts",
+      "arcade"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 12.736163291,
+    "inputTokens" : 1070,
+    "material" : "chrome",
+    "outputTokens" : 69,
+    "problems" : [
+      "text has 10 characters (allowed 2–7)",
+      "text has 2 words (max 1)",
+      "secondText has 12 characters (allowed 2–10)",
+      "secondText has 3 words (max 2)"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "rainy-commute",
+    "seconds" : 13.518621916,
+    "toolCalls" : [
+      "frustration"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 211,
+      "originalPick" : {
+        "description" : "You missed the bus by ten seconds as it started pouring and the next one was full.",
+        "flavour" : "none",
+        "secondText" : "i don't know",
+        "stickerID" : "chrome",
+        "text" : "missed the bus by ten seconds, it started pouring"
+      },
+      "originalProblems" : [
+        "text has 49 characters (allowed 2–7)",
+        "text has 9 words (max 1)",
+        "secondText has 12 characters (allowed 2–10)",
+        "secondText has 3 words (max 2)"
+      ],
+      "outputTokens" : 27,
+      "problems" : [
+        "text has 10 characters (allowed 2–7)",
+        "text has 2 words (max 1)",
+        "secondText has 12 characters (allowed 2–10)",
+        "secondText has 3 words (max 2)"
+      ],
+      "revisedPick" : {
+        "description" : "You missed the bus by ten seconds as it started pouring and the next one was full.",
+        "flavour" : "none",
+        "secondText" : "i don't know",
+        "stickerID" : "chrome",
+        "text" : "bus missed"
+      },
+      "seconds" : 0.782384416
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "chrome",
+      "label",
+      "diecut",
+      "pixel",
+      "disc",
+      "badge",
+      "collage",
+      "texts",
+      "arcade"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 13.925873916,
+    "inputTokens" : 1075,
+    "material" : "chrome",
+    "outputTokens" : 75,
+    "problems" : [
+      "secondText has 12 characters (allowed 2–10)"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "dog-park",
+    "seconds" : 14.48344075,
+    "toolCalls" : [
+      "dog at park dragging stick",
+      "dog at park dragging stick"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 208,
+      "originalPick" : {
+        "description" : "You were dragged through the park by a tiny sausage dog that wouldn't let go of a stick twice its size, making your afternoon unforgettable.",
+        "flavour" : "none",
+        "secondText" : "i laughed so hard a woman looked at me",
+        "stickerID" : "chrome",
+        "text" : "park | sausage dog"
+      },
+      "originalProblems" : [
+        "text has 17 characters (allowed 2–7)",
+        "text has 3 words (max 1)",
+        "text has 2 lines (allowed 1–1)",
+        "secondText has 38 characters (allowed 2–10)",
+        "secondText has 9 words (max 2)"
+      ],
+      "outputTokens" : 19,
+      "problems" : [
+        "secondText has 12 characters (allowed 2–10)"
+      ],
+      "revisedPick" : {
+        "description" : "You were dragged through the park by a tiny sausage dog that wouldn't let go of a stick twice its size, making your afternoon unforgettable.",
+        "flavour" : "none",
+        "secondText" : "woman looked",
+        "stickerID" : "chrome",
+        "text" : "park"
+      },
+      "seconds" : 0.557493459
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "chrome",
+      "label",
+      "diecut",
+      "pixel",
+      "disc",
+      "badge",
+      "collage",
+      "texts",
+      "arcade"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 12.646440333,
+    "inputTokens" : 1070,
+    "material" : "chrome",
+    "outputTokens" : 67,
+    "problems" : [
+      "text has 8 characters (allowed 2–7)",
+      "text has 2 words (max 1)"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "dad-cafe",
+    "seconds" : 13.305504583,
+    "toolCalls" : [
+      "strange face"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 206,
+      "originalPick" : {
+        "description" : "You saw your dad make a strange face after trying oat milk, and you both laughed on the walk home.",
+        "flavour" : "none",
+        "secondText" : "he made a face",
+        "stickerID" : "chrome",
+        "text" : "new cafe | dad tried oat milk"
+      },
+      "originalProblems" : [
+        "text has 28 characters (allowed 2–7)",
+        "text has 6 words (max 1)",
+        "text has 2 lines (allowed 1–1)",
+        "secondText has 14 characters (allowed 2–10)",
+        "secondText has 4 words (max 2)"
+      ],
+      "outputTokens" : 19,
+      "problems" : [
+        "text has 8 characters (allowed 2–7)",
+        "text has 2 words (max 1)"
+      ],
+      "revisedPick" : {
+        "description" : "You saw your dad make a strange face after trying oat milk, and you both laughed on the walk home.",
+        "flavour" : "none",
+        "secondText" : "dad",
+        "stickerID" : "chrome",
+        "text" : "new cafe"
+      },
+      "seconds" : 0.658953667
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "chrome",
+      "label",
+      "diecut",
+      "pixel",
+      "disc",
+      "badge",
+      "collage",
+      "texts",
+      "arcade"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 6.537165375,
+    "inputTokens" : 1672,
+    "material" : "chrome",
+    "outputTokens" : 69,
+    "pick" : {
+      "description" : "You made pasta at ten pm, butter and parmesan, way too much pepper, and ate it on the couch watching old episodes.",
+      "flavour" : "none",
+      "secondText" : "why not",
+      "stickerID" : "chrome",
+      "text" : "pasta"
+    },
+    "problems" : [
+
+    ],
+    "requirementsChecks" : 2,
+    "requirementsToolRemoved" : false,
+    "run" : 1,
+    "scenarioID" : "late-pasta",
+    "seconds" : 6.537165375,
+    "toolCalls" : [
+      "late-night comfort"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "availableStickerIDs" : [
+      "label",
+      "diecut",
+      "pixel",
+      "disc",
+      "badge",
+      "collage",
+      "texts",
+      "arcade"
+    ],
+    "contextSize" : 8192,
+    "error" : "May contain sensitive content",
+    "firstPassSeconds" : 0.535653208,
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "failed"
+    ],
+    "requirementsChecks" : 0,
+    "requirementsToolRemoved" : false,
+    "run" : 1,
+    "scenarioID" : "grandma-recipe",
+    "seconds" : 0.535653208,
+    "toolCalls" : [
+
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "availableStickerIDs" : [
+      "label",
+      "diecut",
+      "pixel",
+      "disc",
+      "badge",
+      "collage",
+      "texts",
+      "arcade"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 12.913674792,
+    "inputTokens" : 955,
+    "material" : "label",
+    "outputTokens" : 55,
+    "problems" : [
+      "text exceeds 12 characters on a line"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "exam-nerves",
+    "seconds" : 13.506090417,
+    "toolCalls" : [
+      "stress",
+      "stress"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 181,
+      "originalPick" : {
+        "description" : "You felt overwhelmed by the exam and chose to rest instead of revisiting your notes.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "label",
+        "text" : "i've done what i can"
+      },
+      "originalProblems" : [
+        "text has 5 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "outputTokens" : 19,
+      "problems" : [
+        "text exceeds 12 characters on a line"
+      ],
+      "revisedPick" : {
+        "description" : "You felt overwhelmed by the exam and chose to rest instead of revisiting your notes.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "label",
+        "text" : "done what i can"
+      },
+      "seconds" : 0.59235875
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "candy",
+      "label",
+      "diecut",
+      "pixel",
+      "disc",
+      "badge",
+      "collage",
+      "texts",
+      "arcade"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 15.676294208,
+    "inputTokens" : 1010,
+    "material" : "arcade",
+    "outputTokens" : 67,
+    "problems" : [
+      "text has 28 characters (allowed 2–16)",
+      "text has 5 words (max 3)",
+      "text exceeds 8 characters on a line"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "sunset-walk",
+    "seconds" : 16.260140125,
+    "toolCalls" : [
+      "unreal pink sky",
+      "unreal pink sky"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 201,
+      "originalPick" : {
+        "description" : "You walked after dinner as the sky turned unreal pink, and everyone stopped to look up.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "arcade",
+        "text" : "sky turned unreal pink | everyone stopped to look up"
+      },
+      "originalProblems" : [
+        "text has 51 characters (allowed 2–16)",
+        "text has 9 words (max 3)",
+        "text exceeds 8 characters on a line"
+      ],
+      "outputTokens" : 23,
+      "problems" : [
+        "text has 28 characters (allowed 2–16)",
+        "text has 5 words (max 3)",
+        "text exceeds 8 characters on a line"
+      ],
+      "revisedPick" : {
+        "description" : "You walked after dinner as the sky turned unreal pink, and everyone stopped to look up.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "arcade",
+        "text" : "sky pink | everyone looked up"
+      },
+      "seconds" : 0.583702584
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "candy",
+      "label",
+      "diecut",
+      "pixel",
+      "disc",
+      "badge",
+      "collage",
+      "texts",
+      "arcade"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 12.347697875,
+    "inputTokens" : 1041,
+    "material" : "badge",
+    "outputTokens" : 55,
+    "pick" : {
+      "description" : "You unpacked the last box and placed the plant on the shelf, feeling like home for the first time.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "badge",
+      "text" : "home now"
+    },
+    "problems" : [
+
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "sixteen-days",
+    "seconds" : 12.347697875,
+    "toolCalls" : [
+      "first home moment"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "availableStickerIDs" : [
+      "candy",
+      "label",
+      "diecut",
+      "pixel",
+      "disc",
+      "collage",
+      "texts",
+      "arcade"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 19.715882875,
+    "inputTokens" : 977,
+    "material" : "texts",
+    "outputTokens" : 63,
+    "pick" : {
+      "description" : "You bumped into Priya at the station and got a drink, while the plant grew a new leaf and you booked the dentist.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "texts",
+      "text" : "work was fine | kind of boring"
+    },
+    "problems" : [
+
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "ramble",
+    "seconds" : 19.715882875,
+    "toolCalls" : [
+      "mixed feelings after a busy day",
+      "mixed feelings after a busy day"
+    ],
+    "toolRemoved" : false
+  }
+]

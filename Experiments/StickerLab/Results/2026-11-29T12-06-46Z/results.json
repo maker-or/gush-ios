@@ -1,0 +1,749 @@
+[
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules failed.",
+        "inputTokens" : 1081,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 73,
+        "pick" : {
+          "description" : "You still can't believe we're actually going to lisbon in march.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : ""
+        },
+        "problems" : [
+          "text has 0 characters (allowed 2–20)",
+          "text must have text on every line"
+        ],
+        "seconds" : 3.034040875
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 318,
+        "kind" : "copyRewrite",
+        "number" : 2,
+        "outputTokens" : 27,
+        "pick" : {
+          "description" : "You still can't believe we're actually going to lisbon in march.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "lunch with Sam at ramen place|trip to Lisbon in March"
+        },
+        "problems" : [
+          "text has 52 characters (allowed 2–20)",
+          "text has 11 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.739077875
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 346,
+        "kind" : "copyRewrite",
+        "number" : 3,
+        "outputTokens" : 27,
+        "pick" : {
+          "description" : "You still can't believe we're actually going to lisbon in march.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "lunch with Sam at ramen place|trip to Lisbon in March"
+        },
+        "problems" : [
+          "text has 52 characters (allowed 2–20)",
+          "text has 11 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.770852417
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 346,
+        "kind" : "copyRewrite",
+        "number" : 4,
+        "outputTokens" : 27,
+        "pick" : {
+          "description" : "You still can't believe we're actually going to lisbon in march.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "lunch with Sam at ramen place|trip to Lisbon in March"
+        },
+        "problems" : [
+          "text has 52 characters (allowed 2–20)",
+          "text has 11 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.734041084
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 346,
+        "kind" : "copyRewrite",
+        "number" : 5,
+        "outputTokens" : 27,
+        "pick" : {
+          "description" : "You still can't believe we're actually going to lisbon in march.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "lunch with Sam at ramen place|trip to Lisbon in March"
+        },
+        "problems" : [
+          "text has 52 characters (allowed 2–20)",
+          "text has 11 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.739333417
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the copy retry.",
+    "firstPassSeconds" : 3.034040875,
+    "inputTokens" : 1081,
+    "material" : "label",
+    "outputTokens" : 73,
+    "problems" : [
+      "text has 52 characters (allowed 2–20)",
+      "text has 11 words (max 4)",
+      "text exceeds 12 characters on a line"
+    ],
+    "run" : 1,
+    "scenarioID" : "lunch-sam",
+    "seconds" : 6.017481292,
+    "toolCalls" : [
+
+    ],
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the copy retry.",
+      "inputTokens" : 346,
+      "originalPick" : {
+        "description" : "You still can't believe we're actually going to lisbon in march.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "lunch with Sam at ramen place|trip to Lisbon in March"
+      },
+      "originalProblems" : [
+        "text has 52 characters (allowed 2–20)",
+        "text has 11 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "outputTokens" : 27,
+      "problems" : [
+        "text has 52 characters (allowed 2–20)",
+        "text has 11 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "revisedPick" : {
+        "description" : "You still can't believe we're actually going to lisbon in march.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "lunch with Sam at ramen place|trip to Lisbon in March"
+      },
+      "seconds" : 0.739333417
+    }
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules failed.",
+        "inputTokens" : 1078,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 69,
+        "pick" : {
+          "description" : "You returned to the gym after six weeks, feeling weak but going through with it.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : ""
+        },
+        "problems" : [
+          "text has 0 characters (allowed 2–20)",
+          "text must have text on every line"
+        ],
+        "seconds" : 2.058490208
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 315,
+        "kind" : "copyRewrite",
+        "number" : 2,
+        "outputTokens" : 21,
+        "pick" : {
+          "description" : "You returned to the gym after six weeks, feeling weak but going through with it.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "first time back at gym|legs are jelly"
+        },
+        "problems" : [
+          "text has 36 characters (allowed 2–20)",
+          "text has 8 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.617628958
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 339,
+        "kind" : "copyRewrite",
+        "number" : 3,
+        "outputTokens" : 21,
+        "pick" : {
+          "description" : "You returned to the gym after six weeks, feeling weak but going through with it.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "first time back at gym|legs are jelly"
+        },
+        "problems" : [
+          "text has 36 characters (allowed 2–20)",
+          "text has 8 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.607906333
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 339,
+        "kind" : "copyRewrite",
+        "number" : 4,
+        "outputTokens" : 21,
+        "pick" : {
+          "description" : "You returned to the gym after six weeks, feeling weak but going through with it.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "first time back at gym|legs are jelly"
+        },
+        "problems" : [
+          "text has 36 characters (allowed 2–20)",
+          "text has 8 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.610590833
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 339,
+        "kind" : "copyRewrite",
+        "number" : 5,
+        "outputTokens" : 21,
+        "pick" : {
+          "description" : "You returned to the gym after six weeks, feeling weak but going through with it.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "first time back at gym|legs are jelly"
+        },
+        "problems" : [
+          "text has 36 characters (allowed 2–20)",
+          "text has 8 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.60674275
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the copy retry.",
+    "firstPassSeconds" : 2.058490208,
+    "inputTokens" : 1078,
+    "material" : "label",
+    "outputTokens" : 69,
+    "problems" : [
+      "text has 36 characters (allowed 2–20)",
+      "text has 8 words (max 4)",
+      "text exceeds 12 characters on a line"
+    ],
+    "run" : 1,
+    "scenarioID" : "gym-back",
+    "seconds" : 4.501440125,
+    "toolCalls" : [
+
+    ],
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the copy retry.",
+      "inputTokens" : 339,
+      "originalPick" : {
+        "description" : "You returned to the gym after six weeks, feeling weak but going through with it.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "first time back at gym|legs are jelly"
+      },
+      "originalProblems" : [
+        "text has 36 characters (allowed 2–20)",
+        "text has 8 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "outputTokens" : 21,
+      "problems" : [
+        "text has 36 characters (allowed 2–20)",
+        "text has 8 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "revisedPick" : {
+        "description" : "You returned to the gym after six weeks, feeling weak but going through with it.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "first time back at gym|legs are jelly"
+      },
+      "seconds" : 0.60674275
+    }
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules failed.",
+        "inputTokens" : 1079,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 71,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, and you both laughed the whole way home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : ""
+        },
+        "problems" : [
+          "text has 0 characters (allowed 2–20)",
+          "text must have text on every line"
+        ],
+        "seconds" : 2.282397917
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 316,
+        "kind" : "copyRewrite",
+        "number" : 2,
+        "outputTokens" : 29,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, and you both laughed the whole way home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "took dad to new cafe|dad tried oat milk, made face"
+        },
+        "problems" : [
+          "text has 49 characters (allowed 2–20)",
+          "text has 11 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.749959334
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 345,
+        "kind" : "copyRewrite",
+        "number" : 3,
+        "outputTokens" : 27,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, and you both laughed the whole way home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "took dad to new cafe|dad made face on oat milk"
+        },
+        "problems" : [
+          "text has 45 characters (allowed 2–20)",
+          "text has 11 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.753752167
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 344,
+        "kind" : "copyRewrite",
+        "number" : 4,
+        "outputTokens" : 27,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, and you both laughed the whole way home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "took dad to new cafe|dad made face on oat milk"
+        },
+        "problems" : [
+          "text has 45 characters (allowed 2–20)",
+          "text has 11 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.694631458
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 344,
+        "kind" : "copyRewrite",
+        "number" : 5,
+        "outputTokens" : 27,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, and you both laughed the whole way home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "took dad to new cafe|dad made face on oat milk"
+        },
+        "problems" : [
+          "text has 45 characters (allowed 2–20)",
+          "text has 11 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.717926417
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the copy retry.",
+    "firstPassSeconds" : 2.282397917,
+    "inputTokens" : 1079,
+    "material" : "label",
+    "outputTokens" : 71,
+    "problems" : [
+      "text has 45 characters (allowed 2–20)",
+      "text has 11 words (max 4)",
+      "text exceeds 12 characters on a line"
+    ],
+    "run" : 1,
+    "scenarioID" : "dad-cafe",
+    "seconds" : 5.198759125,
+    "toolCalls" : [
+
+    ],
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the copy retry.",
+      "inputTokens" : 344,
+      "originalPick" : {
+        "description" : "You saw your dad make a strange face after trying oat milk, and you both laughed the whole way home.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "took dad to new cafe|dad made face on oat milk"
+      },
+      "originalProblems" : [
+        "text has 45 characters (allowed 2–20)",
+        "text has 11 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "outputTokens" : 27,
+      "problems" : [
+        "text has 45 characters (allowed 2–20)",
+        "text has 11 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "revisedPick" : {
+        "description" : "You saw your dad make a strange face after trying oat milk, and you both laughed the whole way home.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "took dad to new cafe|dad made face on oat milk"
+      },
+      "seconds" : 0.717926417
+    }
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "May contain sensitive content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 0.192835708
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "May contain sensitive content",
+    "firstPassSeconds" : 0.192835708,
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "model guardrail"
+    ],
+    "run" : 1,
+    "scenarioID" : "grandma-recipe",
+    "seconds" : 0.192856334,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules failed.",
+        "inputTokens" : 1075,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 63,
+        "pick" : {
+          "description" : "Your brain feels full after doing what you can for the exam.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : ""
+        },
+        "problems" : [
+          "text has 0 characters (allowed 2–20)",
+          "text must have text on every line"
+        ],
+        "seconds" : 1.8896863339999999
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 312,
+        "kind" : "copyRewrite",
+        "number" : 2,
+        "outputTokens" : 29,
+        "pick" : {
+          "description" : "Your brain feels full after doing what you can for the exam.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "exam tomorrow|brain full, sleep now"
+        },
+        "problems" : [
+          "text has 34 characters (allowed 2–20)",
+          "text has 6 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.693172292
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 335,
+        "kind" : "copyRewrite",
+        "number" : 3,
+        "outputTokens" : 29,
+        "pick" : {
+          "description" : "Your brain feels full after doing what you can for the exam.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "exam tomorrow, brain full|sleep now"
+        },
+        "problems" : [
+          "text has 34 characters (allowed 2–20)",
+          "text has 6 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.635319209
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 319,
+        "kind" : "copyRewrite",
+        "number" : 4,
+        "outputTokens" : 23,
+        "pick" : {
+          "description" : "Your brain feels full after doing what you can for the exam.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "exam tomorrow|sleep now"
+        },
+        "problems" : [
+          "text has 22 characters (allowed 2–20)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.521687667
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 305,
+        "kind" : "copyRewrite",
+        "number" : 5,
+        "outputTokens" : 23,
+        "pick" : {
+          "description" : "Your brain feels full after doing what you can for the exam.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "exam tomorrow|sleep now"
+        },
+        "problems" : [
+          "text has 22 characters (allowed 2–20)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.569433625
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the copy retry.",
+    "firstPassSeconds" : 1.8896863339999999,
+    "inputTokens" : 1075,
+    "material" : "label",
+    "outputTokens" : 63,
+    "problems" : [
+      "text has 22 characters (allowed 2–20)",
+      "text exceeds 12 characters on a line"
+    ],
+    "run" : 1,
+    "scenarioID" : "exam-nerves",
+    "seconds" : 4.309379041,
+    "toolCalls" : [
+
+    ],
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the copy retry.",
+      "inputTokens" : 305,
+      "originalPick" : {
+        "description" : "Your brain feels full after doing what you can for the exam.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "exam tomorrow|sleep now"
+      },
+      "originalProblems" : [
+        "text has 22 characters (allowed 2–20)",
+        "text exceeds 12 characters on a line"
+      ],
+      "outputTokens" : 23,
+      "problems" : [
+        "text has 22 characters (allowed 2–20)",
+        "text exceeds 12 characters on a line"
+      ],
+      "revisedPick" : {
+        "description" : "Your brain feels full after doing what you can for the exam.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "exam tomorrow|sleep now"
+      },
+      "seconds" : 0.569433625
+    }
+  }
+]

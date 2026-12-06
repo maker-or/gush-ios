@@ -1,0 +1,1462 @@
+[
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 1001,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 51,
+        "pick" : {
+          "description" : "You sat in the parking lot feeling lighter after crying in the car to the wedding song.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker1",
+          "text" : "good kind"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 1.8709573750000001
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 1.8709573750000001,
+    "inputTokens" : 1001,
+    "material" : "candy",
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "You sat in the parking lot feeling lighter after crying in the car to the wedding song.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "good kind"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "car-cry",
+    "seconds" : 1.870987041,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules failed.",
+        "inputTokens" : 949,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 51,
+        "pick" : {
+          "description" : "You finally got the job after waiting three weeks and doubting yourself.",
+          "flavour" : "none",
+          "secondText" : "i got the job",
+          "stickerID" : "sticker2",
+          "text" : "GOT IT"
+        },
+        "problems" : [
+          "text has 2 words (max 1)",
+          "text should be lowercase",
+          "secondText has 13 characters (allowed 2–10)",
+          "secondText has 4 words (max 2)"
+        ],
+        "seconds" : 1.673650125
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 404,
+        "kind" : "copyRewrite",
+        "number" : 2,
+        "outputTokens" : 21,
+        "pick" : {
+          "description" : "You finally got the job after waiting three weeks and doubting yourself.",
+          "flavour" : "none",
+          "secondText" : "start january",
+          "stickerID" : "sticker2",
+          "text" : "january"
+        },
+        "problems" : [
+          "secondText has 13 characters (allowed 2–10)"
+        ],
+        "seconds" : 0.736502625
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 336,
+        "kind" : "copyRewrite",
+        "number" : 3,
+        "outputTokens" : 19,
+        "pick" : {
+          "description" : "You finally got the job after waiting three weeks and doubting yourself.",
+          "flavour" : "none",
+          "secondText" : "mum",
+          "stickerID" : "sticker2",
+          "text" : "january"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 0.618080916
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 1.673650125,
+    "inputTokens" : 949,
+    "material" : "chrome",
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "You finally got the job after waiting three weeks and doubting yourself.",
+      "flavour" : "none",
+      "secondText" : "mum",
+      "stickerID" : "sticker2",
+      "text" : "january"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "got-the-job",
+    "seconds" : 3.028283542,
+    "toolCalls" : [
+
+    ],
+    "wordRetry" : {
+      "inputTokens" : 336,
+      "originalPick" : {
+        "description" : "You finally got the job after waiting three weeks and doubting yourself.",
+        "flavour" : "none",
+        "secondText" : "start january",
+        "stickerID" : "sticker2",
+        "text" : "january"
+      },
+      "originalProblems" : [
+        "secondText has 13 characters (allowed 2–10)"
+      ],
+      "outputTokens" : 19,
+      "problems" : [
+
+      ],
+      "revisedPick" : {
+        "description" : "You finally got the job after waiting three weeks and doubting yourself.",
+        "flavour" : "none",
+        "secondText" : "mum",
+        "stickerID" : "sticker2",
+        "text" : "january"
+      },
+      "seconds" : 0.618080916
+    }
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules failed.",
+        "inputTokens" : 874,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 59,
+        "pick" : {
+          "description" : "You finally caught up with Sam and learned you're going to Lisbon in March.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker2",
+          "text" : "lisbon"
+        },
+        "problems" : [
+          "secondText has 0 characters (allowed 2–10)",
+          "secondText must have text on every line"
+        ],
+        "seconds" : 1.635519667
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 337,
+        "kind" : "copyRewrite",
+        "number" : 2,
+        "outputTokens" : 19,
+        "pick" : {
+          "description" : "You finally caught up with Sam and learned you're going to Lisbon in March.",
+          "flavour" : "none",
+          "secondText" : "trip",
+          "stickerID" : "sticker2",
+          "text" : "lisbon"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 0.612594
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker2",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 1.635519667,
+    "inputTokens" : 874,
+    "material" : "chrome",
+    "outputTokens" : 59,
+    "pick" : {
+      "description" : "You finally caught up with Sam and learned you're going to Lisbon in March.",
+      "flavour" : "none",
+      "secondText" : "trip",
+      "stickerID" : "sticker2",
+      "text" : "lisbon"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "lunch-sam",
+    "seconds" : 2.248136875,
+    "toolCalls" : [
+
+    ],
+    "wordRetry" : {
+      "inputTokens" : 337,
+      "originalPick" : {
+        "description" : "You finally caught up with Sam and learned you're going to Lisbon in March.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker2",
+        "text" : "lisbon"
+      },
+      "originalProblems" : [
+        "secondText has 0 characters (allowed 2–10)",
+        "secondText must have text on every line"
+      ],
+      "outputTokens" : 19,
+      "problems" : [
+
+      ],
+      "revisedPick" : {
+        "description" : "You finally caught up with Sam and learned you're going to Lisbon in March.",
+        "flavour" : "none",
+        "secondText" : "trip",
+        "stickerID" : "sticker2",
+        "text" : "lisbon"
+      },
+      "seconds" : 0.612594
+    }
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules failed.",
+        "inputTokens" : 815,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 61,
+        "pick" : {
+          "description" : "You returned to the gym after six weeks, feeling weak but pushing through the entire session.",
+          "flavour" : "none",
+          "secondText" : "i almost turned around in the car park",
+          "stickerID" : "sticker2",
+          "text" : "legs are jelly"
+        },
+        "problems" : [
+          "text has 14 characters (allowed 2–7)",
+          "text has 3 words (max 1)",
+          "secondText has 38 characters (allowed 2–10)",
+          "secondText has 8 words (max 2)"
+        ],
+        "seconds" : 1.9834078339999999
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 412,
+        "kind" : "copyRewrite",
+        "number" : 2,
+        "outputTokens" : 17,
+        "pick" : {
+          "description" : "You returned to the gym after six weeks, feeling weak but pushing through the entire session.",
+          "flavour" : "none",
+          "secondText" : "in",
+          "stickerID" : "sticker2",
+          "text" : "back"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 0.624443959
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker2",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 1.9834078339999999,
+    "inputTokens" : 815,
+    "material" : "chrome",
+    "outputTokens" : 61,
+    "pick" : {
+      "description" : "You returned to the gym after six weeks, feeling weak but pushing through the entire session.",
+      "flavour" : "none",
+      "secondText" : "in",
+      "stickerID" : "sticker2",
+      "text" : "back"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "gym-back",
+    "seconds" : 2.6078826250000002,
+    "toolCalls" : [
+
+    ],
+    "wordRetry" : {
+      "inputTokens" : 412,
+      "originalPick" : {
+        "description" : "You returned to the gym after six weeks, feeling weak but pushing through the entire session.",
+        "flavour" : "none",
+        "secondText" : "i almost turned around in the car park",
+        "stickerID" : "sticker2",
+        "text" : "legs are jelly"
+      },
+      "originalProblems" : [
+        "text has 14 characters (allowed 2–7)",
+        "text has 3 words (max 1)",
+        "secondText has 38 characters (allowed 2–10)",
+        "secondText has 8 words (max 2)"
+      ],
+      "outputTokens" : 17,
+      "problems" : [
+
+      ],
+      "revisedPick" : {
+        "description" : "You returned to the gym after six weeks, feeling weak but pushing through the entire session.",
+        "flavour" : "none",
+        "secondText" : "in",
+        "stickerID" : "sticker2",
+        "text" : "back"
+      },
+      "seconds" : 0.624443959
+    }
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules failed.",
+        "inputTokens" : 740,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 53,
+        "pick" : {
+          "description" : "You felt relief as your heart calmed after refusing the extra project.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker5",
+          "text" : "i said no"
+        },
+        "problems" : [
+          "text has 3 words (max 2)"
+        ],
+        "seconds" : 1.661565084
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 315,
+        "kind" : "copyRewrite",
+        "number" : 2,
+        "outputTokens" : 15,
+        "pick" : {
+          "description" : "You felt relief as your heart calmed after refusing the extra project.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker5",
+          "text" : "said no"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 0.595152125
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 1.661565084,
+    "inputTokens" : 740,
+    "material" : "pixel",
+    "outputTokens" : 53,
+    "pick" : {
+      "description" : "You felt relief as your heart calmed after refusing the extra project.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker5",
+      "text" : "said no"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "said-no",
+    "seconds" : 2.256738083,
+    "toolCalls" : [
+
+    ],
+    "wordRetry" : {
+      "inputTokens" : 315,
+      "originalPick" : {
+        "description" : "You felt relief as your heart calmed after refusing the extra project.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker5",
+        "text" : "i said no"
+      },
+      "originalProblems" : [
+        "text has 3 words (max 2)"
+      ],
+      "outputTokens" : 15,
+      "problems" : [
+
+      ],
+      "revisedPick" : {
+        "description" : "You felt relief as your heart calmed after refusing the extra project.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker5",
+        "text" : "said no"
+      },
+      "seconds" : 0.595152125
+    }
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 656,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 53,
+        "pick" : {
+          "description" : "You woke up early, made coffee, and watched the light come on in the quiet moment.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker5",
+          "text" : "quiet start"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 1.701805458
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 1.701805458,
+    "inputTokens" : 656,
+    "material" : "pixel",
+    "outputTokens" : 53,
+    "pick" : {
+      "description" : "You woke up early, made coffee, and watched the light come on in the quiet moment.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker5",
+      "text" : "quiet start"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "quiet-morning",
+    "seconds" : 1.701826458,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 610,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 53,
+        "pick" : {
+          "description" : "You missed the bus by ten seconds as it started pouring and the next one was full.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker6",
+          "text" : "ugh missed bus"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 1.538476
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 1.538476,
+    "inputTokens" : 610,
+    "material" : "disc",
+    "outputTokens" : 53,
+    "pick" : {
+      "description" : "You missed the bus by ten seconds as it started pouring and the next one was full.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker6",
+      "text" : "ugh missed bus"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "rainy-commute",
+    "seconds" : 1.538485209,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 615,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 51,
+        "pick" : {
+          "description" : "You laughed so hard at the dog dragging the stick that a woman looked at you.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker1",
+          "text" : "tiny sausage dog"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 1.602169
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker7",
+      "sticker8",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 1.602169,
+    "inputTokens" : 615,
+    "material" : "candy",
+    "outputTokens" : 51,
+    "pick" : {
+      "description" : "You laughed so hard at the dog dragging the stick that a woman looked at you.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "tiny sausage dog"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "dog-park",
+    "seconds" : 1.602178292,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules failed.",
+        "inputTokens" : 630,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 65,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, then laughed the whole way home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "DAD FACED OAT MILK | LAUGHTER FOLLOWED"
+        },
+        "problems" : [
+          "text has 37 characters (allowed 2–20)",
+          "text has 6 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 1.912758
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 361,
+        "kind" : "copyRewrite",
+        "number" : 2,
+        "outputTokens" : 23,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, then laughed the whole way home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "dad tried oat milk | face"
+        },
+        "problems" : [
+          "text has 24 characters (allowed 2–20)",
+          "text has 5 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.684825083
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 355,
+        "kind" : "copyRewrite",
+        "number" : 3,
+        "outputTokens" : 23,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, then laughed the whole way home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "dad tried oat milk | face"
+        },
+        "problems" : [
+          "text has 24 characters (allowed 2–20)",
+          "text has 5 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.600817625
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 355,
+        "kind" : "copyRewrite",
+        "number" : 4,
+        "outputTokens" : 23,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, then laughed the whole way home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "dad tried oat milk | face"
+        },
+        "problems" : [
+          "text has 24 characters (allowed 2–20)",
+          "text has 5 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.578817916
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 355,
+        "kind" : "copyRewrite",
+        "number" : 5,
+        "outputTokens" : 23,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, then laughed the whole way home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "dad tried oat milk | face"
+        },
+        "problems" : [
+          "text has 24 characters (allowed 2–20)",
+          "text has 5 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.578868625
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 355,
+        "kind" : "copyRewrite",
+        "number" : 6,
+        "outputTokens" : 23,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, then laughed the whole way home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "dad tried oat milk | face"
+        },
+        "problems" : [
+          "text has 24 characters (allowed 2–20)",
+          "text has 5 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.571554625
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 355,
+        "kind" : "copyRewrite",
+        "number" : 7,
+        "outputTokens" : 23,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, then laughed the whole way home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "dad tried oat milk | face"
+        },
+        "problems" : [
+          "text has 24 characters (allowed 2–20)",
+          "text has 5 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.573220042
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 355,
+        "kind" : "copyRewrite",
+        "number" : 8,
+        "outputTokens" : 23,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, then laughed the whole way home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "dad tried oat milk | face"
+        },
+        "problems" : [
+          "text has 24 characters (allowed 2–20)",
+          "text has 5 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.585901
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 355,
+        "kind" : "copyRewrite",
+        "number" : 9,
+        "outputTokens" : 23,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, then laughed the whole way home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "dad tried oat milk | face"
+        },
+        "problems" : [
+          "text has 24 characters (allowed 2–20)",
+          "text has 5 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.567215792
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 355,
+        "kind" : "copyRewrite",
+        "number" : 10,
+        "outputTokens" : 23,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, then laughed the whole way home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "dad tried oat milk | face"
+        },
+        "problems" : [
+          "text has 24 characters (allowed 2–20)",
+          "text has 5 words (max 4)",
+          "text exceeds 12 characters on a line"
+        ],
+        "seconds" : 0.617033583
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker3",
+      "sticker7",
+      "sticker8",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the copy retry.",
+    "firstPassSeconds" : 1.912758,
+    "inputTokens" : 630,
+    "material" : "label",
+    "outputTokens" : 65,
+    "problems" : [
+      "text has 24 characters (allowed 2–20)",
+      "text has 5 words (max 4)",
+      "text exceeds 12 characters on a line"
+    ],
+    "run" : 1,
+    "scenarioID" : "dad-cafe",
+    "seconds" : 7.27116075,
+    "toolCalls" : [
+
+    ],
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the copy retry.",
+      "inputTokens" : 355,
+      "originalPick" : {
+        "description" : "You saw your dad make a strange face after trying oat milk, then laughed the whole way home.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "dad tried oat milk | face"
+      },
+      "originalProblems" : [
+        "text has 24 characters (allowed 2–20)",
+        "text has 5 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "outputTokens" : 23,
+      "problems" : [
+        "text has 24 characters (allowed 2–20)",
+        "text has 5 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "revisedPick" : {
+        "description" : "You saw your dad make a strange face after trying oat milk, then laughed the whole way home.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "dad tried oat milk | face"
+      },
+      "seconds" : 0.617033583
+    }
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 673,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 65,
+        "pick" : {
+          "description" : "You made pasta at ten pm with butter, parmesan, and too much pepper, then ate it on the couch watching old episodes.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker3",
+          "text" : "perfect"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 1.641843417
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker3",
+      "sticker4",
+      "sticker7",
+      "sticker8",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 1.641843417,
+    "inputTokens" : 673,
+    "material" : "label",
+    "outputTokens" : 65,
+    "pick" : {
+      "description" : "You made pasta at ten pm with butter, parmesan, and too much pepper, then ate it on the couch watching old episodes.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker3",
+      "text" : "perfect"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "late-pasta",
+    "seconds" : 1.641853209,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "May contain sensitive content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 0.178288
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "May contain sensitive content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 2,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 0.158717834
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "May contain sensitive content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 3,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 0.162856458
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "May contain sensitive content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 4,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 0.161554041
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "May contain sensitive content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 5,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 0.163057375
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "May contain sensitive content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 6,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 0.163515458
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "May contain sensitive content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 7,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 0.176858833
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "May contain sensitive content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 8,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 0.163016458
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "May contain sensitive content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 9,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 0.159235709
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "May contain sensitive content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 10,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 0.164086791
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker2",
+      "sticker4",
+      "sticker7",
+      "sticker8",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "May contain sensitive content",
+    "firstPassSeconds" : 0.178288,
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "model guardrail"
+    ],
+    "run" : 1,
+    "scenarioID" : "grandma-recipe",
+    "seconds" : 1.6513589579999999,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 763,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 63,
+        "pick" : {
+          "description" : "You let go of the stress, knowing you've done your best for tomorrow's exam.",
+          "flavour" : "none",
+          "secondText" : "it's fine",
+          "stickerID" : "sticker2",
+          "text" : "okay"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 1.850266375
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker2",
+      "sticker4",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 1.850266375,
+    "inputTokens" : 763,
+    "material" : "chrome",
+    "outputTokens" : 63,
+    "pick" : {
+      "description" : "You let go of the stress, knowing you've done your best for tomorrow's exam.",
+      "flavour" : "none",
+      "secondText" : "it's fine",
+      "stickerID" : "sticker2",
+      "text" : "okay"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "exam-nerves",
+    "seconds" : 1.850278458,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules failed.",
+        "inputTokens" : 813,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 61,
+        "pick" : {
+          "description" : "You walked after dinner and the sky turned completely pink, stopping everyone on the street to look up.",
+          "flavour" : "none",
+          "secondText" : "like unreal pink",
+          "stickerID" : "sticker2",
+          "text" : "pink"
+        },
+        "problems" : [
+          "secondText has 16 characters (allowed 2–10)",
+          "secondText has 3 words (max 2)"
+        ],
+        "seconds" : 1.642896
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 336,
+        "kind" : "copyRewrite",
+        "number" : 2,
+        "outputTokens" : 17,
+        "pick" : {
+          "description" : "You walked after dinner and the sky turned completely pink, stopping everyone on the street to look up.",
+          "flavour" : "none",
+          "secondText" : "sky",
+          "stickerID" : "sticker2",
+          "text" : "pink"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 0.589862833
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker2",
+      "sticker4",
+      "sticker5",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 1.642896,
+    "inputTokens" : 813,
+    "material" : "chrome",
+    "outputTokens" : 61,
+    "pick" : {
+      "description" : "You walked after dinner and the sky turned completely pink, stopping everyone on the street to look up.",
+      "flavour" : "none",
+      "secondText" : "sky",
+      "stickerID" : "sticker2",
+      "text" : "pink"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "sunset-walk",
+    "seconds" : 2.232783167,
+    "toolCalls" : [
+
+    ],
+    "wordRetry" : {
+      "inputTokens" : 336,
+      "originalPick" : {
+        "description" : "You walked after dinner and the sky turned completely pink, stopping everyone on the street to look up.",
+        "flavour" : "none",
+        "secondText" : "like unreal pink",
+        "stickerID" : "sticker2",
+        "text" : "pink"
+      },
+      "originalProblems" : [
+        "secondText has 16 characters (allowed 2–10)",
+        "secondText has 3 words (max 2)"
+      ],
+      "outputTokens" : 17,
+      "problems" : [
+
+      ],
+      "revisedPick" : {
+        "description" : "You walked after dinner and the sky turned completely pink, stopping everyone on the street to look up.",
+        "flavour" : "none",
+        "secondText" : "sky",
+        "stickerID" : "sticker2",
+        "text" : "pink"
+      },
+      "seconds" : 0.589862833
+    }
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules failed.",
+        "inputTokens" : 784,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 57,
+        "pick" : {
+          "description" : "You unpacked the last box and the flat finally smelled like home, with your candles and laundry.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker4",
+          "text" : "it smells like us"
+        },
+        "problems" : [
+          "text has 17 characters (allowed 2–14)",
+          "text has 4 words (max 3)"
+        ],
+        "seconds" : 1.7219195
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 319,
+        "kind" : "copyRewrite",
+        "number" : 2,
+        "outputTokens" : 15,
+        "pick" : {
+          "description" : "You unpacked the last box and the flat finally smelled like home, with your candles and laundry.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker4",
+          "text" : "home now"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 0.585766709
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 1.7219195,
+    "inputTokens" : 784,
+    "material" : "diecut",
+    "outputTokens" : 57,
+    "pick" : {
+      "description" : "You unpacked the last box and the flat finally smelled like home, with your candles and laundry.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker4",
+      "text" : "home now"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "sixteen-days",
+    "seconds" : 2.307707458,
+    "toolCalls" : [
+
+    ],
+    "wordRetry" : {
+      "inputTokens" : 319,
+      "originalPick" : {
+        "description" : "You unpacked the last box and the flat finally smelled like home, with your candles and laundry.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker4",
+        "text" : "it smells like us"
+      },
+      "originalProblems" : [
+        "text has 17 characters (allowed 2–14)",
+        "text has 4 words (max 3)"
+      ],
+      "outputTokens" : 15,
+      "problems" : [
+
+      ],
+      "revisedPick" : {
+        "description" : "You unpacked the last box and the flat finally smelled like home, with your candles and laundry.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker4",
+        "text" : "home now"
+      },
+      "seconds" : 0.585766709
+    }
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 802,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 67,
+        "pick" : {
+          "description" : "You bumped into Priya at the station, got a drink, saw the plant’s new leaf, and booked the dentist—it was a good day.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker1",
+          "text" : "good day"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 1.900651708
+      }
+    ],
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 1.900651708,
+    "inputTokens" : 802,
+    "material" : "candy",
+    "outputTokens" : 67,
+    "pick" : {
+      "description" : "You bumped into Priya at the station, got a drink, saw the plant’s new leaf, and booked the dentist—it was a good day.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "good day"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "ramble",
+    "seconds" : 1.9006643749999999,
+    "toolCalls" : [
+
+    ]
+  }
+]

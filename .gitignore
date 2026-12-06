@@ -6,3 +6,4 @@ xcuserdata/
 .build/
 .swiftpm/
 __pycache__/
+.figma-export/

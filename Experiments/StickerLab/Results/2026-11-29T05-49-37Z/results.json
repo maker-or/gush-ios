@@ -1,0 +1,833 @@
+[
+  {
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 15.523493583,
+    "inputTokens" : 516,
+    "material" : "candy",
+    "outputTokens" : 97,
+    "problems" : [
+      "text has 31 characters (allowed 2–20)",
+      "text has 6 words (max 3)"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "car-cry",
+    "seconds" : 16.174648375,
+    "toolCalls" : [
+      "happy cry in car"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 202,
+      "originalPick" : {
+        "description" : "You sat in the parking lot after the song from the wedding played and felt lighter.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker1",
+        "text" : "i cried in the car this morning before work. but like the good kind? that song came on, the one from the wedding, and it just happened. i sat in the parking lot for a minute after. felt lighter honestly."
+      },
+      "originalProblems" : [
+        "text has 203 characters (allowed 2–20)",
+        "text has 40 words (max 3)"
+      ],
+      "outputTokens" : 27,
+      "problems" : [
+        "text has 31 characters (allowed 2–20)",
+        "text has 6 words (max 3)"
+      ],
+      "revisedPick" : {
+        "description" : "You sat in the parking lot after the song from the wedding played and felt lighter.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker1",
+        "text" : "cried in car, song from wedding"
+      },
+      "seconds" : 0.651085
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 16.281933417,
+    "inputTokens" : 536,
+    "material" : "label",
+    "outputTokens" : 105,
+    "problems" : [
+      "text has 31 characters (allowed 2–20)",
+      "text has 6 words (max 4)",
+      "text exceeds 12 characters on a line"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "got-the-job",
+    "seconds" : 16.932664667,
+    "toolCalls" : [
+      "first job offer"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 220,
+      "originalPick" : {
+        "description" : "You are shaking with joy after getting the job after waiting three weeks and thinking you bombed the second interview.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "I GOT IT. i got the job. they just called, i'm literally shaking. i've been waiting three weeks and i thought i bombed the second interview. i start in january. i have to call my mum."
+      },
+      "originalProblems" : [
+        "text has 183 characters (allowed 2–20)",
+        "text has 36 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "outputTokens" : 27,
+      "problems" : [
+        "text has 31 characters (allowed 2–20)",
+        "text has 6 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "revisedPick" : {
+        "description" : "You are shaking with joy after getting the job after waiting three weeks and thinking you bombed the second interview.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "Got the job! | Start in January."
+      },
+      "seconds" : 0.650658875
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 15.124315125,
+    "inputTokens" : 530,
+    "material" : "label",
+    "outputTokens" : 103,
+    "problems" : [
+      "text has 24 characters (allowed 2–20)",
+      "text has 5 words (max 4)",
+      "text exceeds 12 characters on a line"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "lunch-sam",
+    "seconds" : 15.885104792,
+    "toolCalls" : [
+      "excitement"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 217,
+      "originalPick" : {
+        "description" : "You had lunch with Sam at a little ramen place and learned you're going to Lisbon in March—still can't believe it.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "had lunch with sam today at that little ramen place. we haven't properly caught up in like months. she said yes. we're actually going to lisbon in march. still can't believe it."
+      },
+      "originalProblems" : [
+        "text has 177 characters (allowed 2–20)",
+        "text has 32 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "outputTokens" : 31,
+      "problems" : [
+        "text has 24 characters (allowed 2–20)",
+        "text has 5 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "revisedPick" : {
+        "description" : "You had lunch with Sam at a little ramen place and learned you're going to Lisbon in March—still can't believe it.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "had lunch with sam today"
+      },
+      "seconds" : 0.760709167
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 14.8790605,
+    "inputTokens" : 523,
+    "material" : "label",
+    "outputTokens" : 97,
+    "problems" : [
+      "text has 26 characters (allowed 2–20)",
+      "text has 5 words (max 4)",
+      "text exceeds 12 characters on a line"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "gym-back",
+    "seconds" : 15.584934917,
+    "toolCalls" : [
+      "first return gym after six weeks"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 213,
+      "originalPick" : {
+        "description" : "You returned to the gym after six weeks, feeling weak and almost turning back, but you pushed through the whole session.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "first return gym after six weeks. legs are jelly. i almost turned around in the car park but i went in. did the whole thing. i'm gonna be so sore tomorrow but whatever."
+      },
+      "originalProblems" : [
+        "text has 168 characters (allowed 2–20)",
+        "text has 33 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "outputTokens" : 23,
+      "problems" : [
+        "text has 26 characters (allowed 2–20)",
+        "text has 5 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "revisedPick" : {
+        "description" : "You returned to the gym after six weeks, feeling weak and almost turning back, but you pushed through the whole session.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "first gym back, legs jelly"
+      },
+      "seconds" : 0.705799167
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 10.776742083,
+    "inputTokens" : 500,
+    "material" : "label",
+    "outputTokens" : 55,
+    "problems" : [
+      "text exceeds 12 characters on a line"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "said-no",
+    "seconds" : 11.397571458,
+    "toolCalls" : [
+      "relief after avoiding extra work"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 182,
+      "originalPick" : {
+        "description" : "You felt relief as the fear of taking on the extra project lifted.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "i said no | the pressure was real"
+      },
+      "originalProblems" : [
+        "text has 32 characters (allowed 2–20)",
+        "text has 7 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "outputTokens" : 19,
+      "problems" : [
+        "text exceeds 12 characters on a line"
+      ],
+      "revisedPick" : {
+        "description" : "You felt relief as the fear of taking on the extra project lifted.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "no | pressure real"
+      },
+      "seconds" : 0.6207705
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 13.466876667,
+    "inputTokens" : 492,
+    "material" : "candy",
+    "outputTokens" : 95,
+    "pick" : {
+      "description" : "You woke up early, made coffee, sat by the window, and watched the light come on—quiet and peaceful, with no phone.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker1",
+      "text" : "quiet morning"
+    },
+    "problems" : [
+
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "quiet-morning",
+    "seconds" : 14.025490292,
+    "toolCalls" : [
+      "quiet morning light"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "inputTokens" : 190,
+      "originalPick" : {
+        "description" : "You woke up early, made coffee, sat by the window, and watched the light come on—quiet and peaceful, with no phone.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker1",
+        "text" : "nothing big. just woke up. made coffee. sat by the window. watched it get light. no phone. it was really quiet. i want more mornings like that."
+      },
+      "originalProblems" : [
+        "text has 143 characters (allowed 2–20)",
+        "text has 27 words (max 3)"
+      ],
+      "outputTokens" : 15,
+      "problems" : [
+
+      ],
+      "revisedPick" : {
+        "description" : "You woke up early, made coffee, sat by the window, and watched the light come on—quiet and peaceful, with no phone.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker1",
+        "text" : "quiet morning"
+      },
+      "seconds" : 0.558526084
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 18.22438425,
+    "inputTokens" : 580,
+    "material" : "chrome",
+    "outputTokens" : 105,
+    "problems" : [
+      "secondText has 15 characters (allowed 2–10)",
+      "secondText has 3 words (max 2)"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "rainy-commute",
+    "seconds" : 18.746136625,
+    "toolCalls" : [
+      "frustration"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 197,
+      "originalPick" : {
+        "description" : "You missed the bus by ten seconds as it started pouring and your shoes were soaked, then the next bus was full.",
+        "flavour" : "none",
+        "secondText" : "ugh missed the bus by ten. it started pouring. my shoes are soaked. and then the next bus was full. i don't know. long day already and it's nine a.m.",
+        "stickerID" : "sticker2",
+        "text" : "ugh"
+      },
+      "originalProblems" : [
+        "secondText has 149 characters (allowed 2–10)",
+        "secondText has 30 words (max 2)"
+      ],
+      "outputTokens" : 19,
+      "problems" : [
+        "secondText has 15 characters (allowed 2–10)",
+        "secondText has 3 words (max 2)"
+      ],
+      "revisedPick" : {
+        "description" : "You missed the bus by ten seconds as it started pouring and your shoes were soaked, then the next bus was full.",
+        "flavour" : "none",
+        "secondText" : "ugh missed bus.",
+        "stickerID" : "sticker2",
+        "text" : "ugh"
+      },
+      "seconds" : 0.521681791
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 11.275307458,
+    "inputTokens" : 513,
+    "material" : "chrome",
+    "outputTokens" : 69,
+    "pick" : {
+      "description" : "You saw the tiny sausage dog dragging a stick twice its size, laughing as a woman looked at you and your afternoon became unforgettable.",
+      "flavour" : "none",
+      "secondText" : "so small",
+      "stickerID" : "sticker2",
+      "text" : "dog"
+    },
+    "problems" : [
+
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "dog-park",
+    "seconds" : 11.779451125,
+    "toolCalls" : [
+      "dog at park, tiny sausage, found stick twice size, dragged everywhere, laughter"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "inputTokens" : 160,
+      "originalPick" : {
+        "description" : "You saw the tiny sausage dog dragging a stick twice its size, laughing as a woman looked at you and your afternoon became unforgettable.",
+        "flavour" : "none",
+        "secondText" : "so small",
+        "stickerID" : "sticker2",
+        "text" : "tiny sausage dog found stick"
+      },
+      "originalProblems" : [
+        "text has 28 characters (allowed 2–7)",
+        "text has 5 words (max 1)"
+      ],
+      "outputTokens" : 13,
+      "problems" : [
+
+      ],
+      "revisedPick" : {
+        "description" : "You saw the tiny sausage dog dragging a stick twice its size, laughing as a woman looked at you and your afternoon became unforgettable.",
+        "flavour" : "none",
+        "secondText" : "so small",
+        "stickerID" : "sticker2",
+        "text" : "dog"
+      },
+      "seconds" : 0.504085125
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 11.361820042,
+    "inputTokens" : 491,
+    "material" : "label",
+    "outputTokens" : 65,
+    "problems" : [
+      "text exceeds 12 characters on a line"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "dad-cafe",
+    "seconds" : 12.140302875,
+    "toolCalls" : [
+      "unexpected facial expression"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 184,
+      "originalPick" : {
+        "description" : "You saw your dad make a strange face after trying oat milk, and you both laughed on the walk home.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "dad’s face: strange | oat milk face"
+      },
+      "originalProblems" : [
+        "text has 34 characters (allowed 2–20)",
+        "text has 6 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "outputTokens" : 23,
+      "problems" : [
+        "text exceeds 12 characters on a line"
+      ],
+      "revisedPick" : {
+        "description" : "You saw your dad make a strange face after trying oat milk, and you both laughed on the walk home.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "dad's face: odd"
+      },
+      "seconds" : 0.778422583
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 14.1515695,
+    "inputTokens" : 478,
+    "material" : "label",
+    "outputTokens" : 65,
+    "problems" : [
+      "text has 22 characters (allowed 2–20)",
+      "text exceeds 12 characters on a line"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "late-pasta",
+    "seconds" : 15.072615667,
+    "toolCalls" : [
+      "late-night cooking"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 180,
+      "originalPick" : {
+        "description" : "You made pasta at ten pm with butter and parmesan and way too much pepper, eating it on the couch while watching old episodes.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "pasta ten pm | butter parmesan"
+      },
+      "originalProblems" : [
+        "text has 29 characters (allowed 2–20)",
+        "text has 5 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "outputTokens" : 19,
+      "problems" : [
+        "text has 22 characters (allowed 2–20)",
+        "text exceeds 12 characters on a line"
+      ],
+      "revisedPick" : {
+        "description" : "You made pasta at ten pm with butter and parmesan and way too much pepper, eating it on the couch while watching old episodes.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "pasta | butter parmesan"
+      },
+      "seconds" : 0.92092975
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "May contain sensitive content",
+    "firstPassSeconds" : 33.712026667,
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "failed"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "grandma-recipe",
+    "seconds" : 33.712026667,
+    "toolCalls" : [
+      "nostalgic comfort"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "availableStickerIDs" : [
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "May contain unsafe content",
+    "firstPassSeconds" : 1.822006208,
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "failed"
+    ],
+    "requirementsChecks" : 0,
+    "requirementsToolRemoved" : false,
+    "run" : 1,
+    "scenarioID" : "exam-nerves",
+    "seconds" : 1.822006208,
+    "toolCalls" : [
+
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 46.203327541,
+    "inputTokens" : 482,
+    "material" : "label",
+    "outputTokens" : 55,
+    "pick" : {
+      "description" : "You walked after dinner as the sky turned unreal pink, and everyone stopped to look up.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker3",
+      "text" : "walk pink sky unreal"
+    },
+    "problems" : [
+      "text exceeds 12 characters on a line"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "sunset-walk",
+    "seconds" : 46.203327541,
+    "toolCalls" : [
+      "unreal pink sky after dinner walk"
+    ],
+    "toolRemoved" : false
+  },
+  {
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 24.744058584,
+    "inputTokens" : 501,
+    "material" : "candy",
+    "outputTokens" : 83,
+    "problems" : [
+      "text has 4 words (max 3)"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "sixteen-days",
+    "seconds" : 25.777290542,
+    "toolCalls" : [
+      "homecoming"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 187,
+      "originalPick" : {
+        "description" : "You unpacked the last box and placed the plant on the shelf, and it finally felt like home.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker1",
+        "text" : "it finally smells like us? like our candles and our laundry. i unpacked the last box and put the plant on the shelf. it feels like home now"
+      },
+      "originalProblems" : [
+        "text has 139 characters (allowed 2–20)",
+        "text has 28 words (max 3)"
+      ],
+      "outputTokens" : 19,
+      "problems" : [
+        "text has 4 words (max 3)"
+      ],
+      "revisedPick" : {
+        "description" : "You unpacked the last box and placed the plant on the shelf, and it finally felt like home.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker1",
+        "text" : "it smells like home"
+      },
+      "seconds" : 1.03298625
+    }
+  },
+  {
+    "availableStickerIDs" : [
+      "sticker1",
+      "sticker2",
+      "sticker3",
+      "sticker4",
+      "sticker5",
+      "sticker6",
+      "sticker7",
+      "sticker8",
+      "sticker9",
+      "sticker10"
+    ],
+    "contextSize" : 8192,
+    "error" : "Sticker rules still failed after the word-limit retry.",
+    "firstPassSeconds" : 28.943489417,
+    "inputTokens" : 555,
+    "material" : "label",
+    "outputTokens" : 119,
+    "problems" : [
+      "text has 22 characters (allowed 2–20)"
+    ],
+    "requirementsChecks" : 5,
+    "requirementsToolRemoved" : true,
+    "run" : 1,
+    "scenarioID" : "ramble",
+    "seconds" : 30.157187459,
+    "toolCalls" : [
+      "mixed feelings after a busy day"
+    ],
+    "toolRemoved" : false,
+    "wordRetry" : {
+      "error" : "Sticker rules still failed after the word-limit retry.",
+      "inputTokens" : 226,
+      "originalPick" : {
+        "description" : "You bumped into Priya at the station, had a drink, noticed the plant's new leaf, and booked the dentist, feeling it was a good day.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "okay so a lot happened work was fine kind of boring then i bumped into priya at the station which was random we got a drink oh and the plant has a new leaf and i finally booked the dentist anyway yeah good day i think? yeah a good day"
+      },
+      "originalProblems" : [
+        "text has 234 characters (allowed 2–20)",
+        "text has 50 words (max 4)",
+        "text exceeds 12 characters on a line"
+      ],
+      "outputTokens" : 21,
+      "problems" : [
+        "text has 22 characters (allowed 2–20)"
+      ],
+      "revisedPick" : {
+        "description" : "You bumped into Priya at the station, had a drink, noticed the plant's new leaf, and booked the dentist, feeling it was a good day.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker3",
+        "text" : "work fine | random meet"
+      },
+      "seconds" : 1.213584084
+    }
+  }
+]

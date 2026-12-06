@@ -1,0 +1,153 @@
+import SwiftUI
+
+/**
+ * One past moment, opened: a sheet rising from the bottom with the sticker stuck across its top
+ * edge (the sticker itself is drawn by the day, so it can fly here from where it lay). Under it,
+ * when it was, what was said, and a play button. While it plays, the words fill in as they're said.
+ * Drag the sheet down or tap outside it to put the sticker back.
+ *
+ * Prototype: there's no audio behind the sample moments yet, so playing only moves the words along.
+ */
+struct MomentSheet: View {
+    let moment: LifeMoment
+    /** how far the sticker hangs down into the sheet, so the words start below it */
+    let stickerOverlap: CGFloat
+    let onClose: () -> Void
+
+    @State private var playing = false
+    @State private var elapsed: TimeInterval = 0
+    @State private var drag: CGFloat = 0
+
+    private var progress: Double { min(1, elapsed / moment.duration) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !moment.time.isEmpty {
+                Text(moment.time)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Gush.ink.opacity(0.45))
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 14)
+            }
+
+            ScrollView {
+                Text(transcript)
+                    .font(.system(size: 26, weight: .medium))
+                    .tracking(-0.6)
+                    .lineSpacing(4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .animation(.easeOut(duration: 0.2), value: spokenWords)
+                    .accessibilityLabel(moment.said)
+            }
+            .scrollIndicators(.hidden)
+
+            player
+                .padding(.top, 16)
+        }
+        .padding(.top, stickerOverlap + 18)
+        .padding(.horizontal, 24)
+        .padding(.bottom, 28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background {
+            UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34, style: .continuous)
+                .fill(.white)
+                .shadow(color: .black.opacity(0.08), radius: 20, y: -4)
+                .ignoresSafeArea(edges: .bottom)
+        }
+        .offset(y: max(0, drag))
+        .gesture(
+            DragGesture(minimumDistance: 8)
+                .onChanged { drag = $0.translation.height }
+                .onEnded { value in
+                    if value.translation.height > 90 || value.predictedEndTranslation.height > 220 {
+                        playing = false
+                        onClose()
+                    } else {
+                        withAnimation(.spring(duration: 0.3)) { drag = 0 }
+                    }
+                }
+        )
+        .task(id: playing) {
+            guard playing else { return }
+            if elapsed >= moment.duration { elapsed = 0 }
+            while playing, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                elapsed += 0.1
+                if elapsed >= moment.duration {
+                    playing = false
+                    elapsed = moment.duration
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: playing)
+    }
+
+    // MARK: - what was said
+
+    private var words: [Substring] { moment.said.split(separator: " ") }
+
+    /** how many words have been said so far; before playing, every word shows in full */
+    private var spokenWords: Int {
+        elapsed == 0 && !playing ? words.count : Int((progress * Double(words.count)).rounded(.up))
+    }
+
+    private var transcript: AttributedString {
+        var out = AttributedString()
+        for (i, word) in words.enumerated() {
+            var piece = AttributedString(i == 0 ? String(word) : " " + word)
+            piece.foregroundColor = i < spokenWords ? Gush.ink : Gush.ink.opacity(0.22)
+            out += piece
+        }
+        return out
+    }
+
+    // MARK: - play
+
+    private var player: some View {
+        HStack(spacing: 14) {
+            Button {
+                playing.toggle()
+            } label: {
+                Image(systemName: playing ? "pause.fill" : "play.fill")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(.white)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 58, height: 58)
+                    .background(Circle().fill(Gush.ink))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(playing ? "Pause" : "Play")
+
+            VStack(spacing: 6) {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Gush.ink.opacity(0.1))
+                        Capsule().fill(Gush.ink)
+                            .frame(width: max(6, geo.size.width * progress))
+                    }
+                    .contentShape(.rect)
+                    .gesture(
+                        DragGesture(minimumDistance: 0).onChanged { value in
+                            let at = min(max(0, value.location.x / geo.size.width), 1)
+                            elapsed = at * moment.duration
+                        }
+                    )
+                }
+                .frame(height: 6)
+                .accessibilityElement()
+                .accessibilityLabel("Position")
+                .accessibilityValue("\(VoiceRecording.clock(elapsed)) of \(VoiceRecording.clock(moment.duration))")
+
+                HStack {
+                    Text(VoiceRecording.clock(elapsed))
+                    Spacer()
+                    Text(VoiceRecording.clock(moment.duration))
+                }
+                .font(.system(size: 13, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(Gush.ink.opacity(0.45))
+                .accessibilityHidden(true)
+            }
+        }
+    }
+}

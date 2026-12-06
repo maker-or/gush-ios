@@ -1,0 +1,26 @@
+{
+  "daysByMaterial" : {
+    "candy" : [
+      {
+        "day" : 4,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ],
+    "chrome" : [
+      {
+        "day" : 6,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ]
+  },
+  "recentMaterials" : [
+    "candy",
+    "chrome"
+  ]
+}

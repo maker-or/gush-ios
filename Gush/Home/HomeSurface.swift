@@ -1,12 +1,14 @@
 import SwiftUI
 
 enum HomeSurface: String, CaseIterable, Identifiable {
-    case mat, sky
+    case wall, dusk, mat, sky
 
     var id: Self { self }
 
     var title: String {
         switch self {
+        case .wall: "Whitewashed wall"
+        case .dusk: "Dusk"
         case .mat: "Cutting mat"
         case .sky: "Sky"
         }
@@ -49,6 +51,10 @@ struct HomeSurfaceBackground: View {
     var body: some View {
         Group {
             switch surface {
+            case .wall:
+                WhitewashedPosterWall()
+            case .dusk:
+                GushBackground()
             case .mat:
                 MatBackground(
                     color: MatColor.color(matColor),
@@ -81,6 +87,92 @@ struct HomeSurfaceBackground: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/**
+ * A warm whitewashed poster wall: old wheatpasted bills and random Gush stickers from days past,
+ * painted over with a milky whitewash veil so they still show faintly behind today's fresh stack.
+ */
+struct WhitewashedPosterWall: View {
+    private struct GhostSticker: Identifiable {
+        let id: Int
+        let kind: StickerKind
+        let x: CGFloat
+        let y: CGFloat
+        let width: CGFloat
+        let rotation: Double
+    }
+
+    private static let wallPaper = Color(red: 0.955, green: 0.945, blue: 0.922)
+
+    private static let ghosts: [GhostSticker] = [
+        GhostSticker(id: 0, kind: .label("late|pasta"), x: 0.13, y: 0.16, width: 0.27, rotation: -13),
+        GhostSticker(id: 1, kind: .diecut("I ♥ SUN"), x: 0.10, y: 0.32, width: 0.25, rotation: 9),
+        GhostSticker(id: 2, kind: .disc("daydream"), x: 0.88, y: 0.23, width: 0.21, rotation: -11),
+        GhostSticker(id: 3, kind: .chrome(block: "window", script: "seat"), x: 0.82, y: 0.37, width: 0.24, rotation: 7),
+        GhostSticker(id: 4, kind: .texts("omw|still here"), x: 0.11, y: 0.51, width: 0.27, rotation: -7),
+        GhostSticker(id: 5, kind: .collage("no|notes"), x: 0.88, y: 0.50, width: 0.24, rotation: 12),
+        GhostSticker(id: 6, kind: .pixel("brb!"), x: 0.13, y: 0.71, width: 0.22, rotation: 8),
+        GhostSticker(id: 7, kind: .badge("so good"), x: 0.86, y: 0.68, width: 0.22, rotation: -9),
+        GhostSticker(id: 8, kind: .arcade("high|score"), x: 0.17, y: 0.89, width: 0.24, rotation: -6),
+        GhostSticker(id: 9, kind: .candy("golden hour"), x: 0.83, y: 0.89, width: 0.26, rotation: 11),
+    ]
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            let thumbnail = w < 100
+
+            ZStack {
+                Self.wallPaper
+
+                // Faded posters pasted on the wall underneath the whitewash
+                Image(.posterWall)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: w, height: h)
+                    .clipped()
+                    .saturation(0.45)
+                    .contrast(0.75)
+                    .opacity(0.48)
+
+                // Old random stickers left on the wall, muted and whitewashed
+                if !thumbnail {
+                    ZStack {
+                        ForEach(Self.ghosts) { item in
+                            StickerView(kind: item.kind, width: w * item.width, lift: 0)
+                                .rotationEffect(.degrees(item.rotation))
+                                .position(x: w * item.x, y: h * item.y)
+                        }
+                    }
+                    .compositingGroup()
+                    .saturation(0.38)
+                    .blur(radius: 0.5)
+                    .opacity(0.24)
+                }
+
+                // Uneven milky whitewash coat + soft center halo so fresh stickers pop
+                LinearGradient(
+                    colors: [
+                        Self.wallPaper.opacity(0.40),
+                        Self.wallPaper.opacity(0.56),
+                        Self.wallPaper.opacity(0.46),
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+
+                RadialGradient(
+                    colors: [Self.wallPaper.opacity(0.52), .clear],
+                    center: UnitPoint(x: 0.5, y: 0.54),
+                    startRadius: w * 0.08,
+                    endRadius: w * 0.58
+                )
+            }
+            .frame(width: w, height: h)
+        }
     }
 }
 
@@ -313,3 +405,4 @@ struct HomeSurfacePicker: View {
         .sensoryFeedback(.selection, trigger: matColor)
     }
 }
+

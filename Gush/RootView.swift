@@ -1,32 +1,32 @@
 import SwiftUI
 
 /**
- * How the screens hang together. Home is the root; your stickers and your profile slide in from
- * the side; talking, opening a sticker and the welcome cover the whole screen; a sticker opens as a
- * sheet. The welcome shows on first launch. "every screen and state" (in profile) jumps anywhere.
+ * How the screens hang together. Home is the root; pinching it together zooms out to your life;
+ * your profile slides in from the side; talking, opening a sticker and the welcome cover the whole
+ * screen. The welcome shows on first launch. "every screen and state" (in profile) jumps anywhere.
  *
- * Launching with `-screen <name>` opens one screen straight away (for screenshots): home, previously,
- * firstday, talk, micoff, keep, reveal, book, emptybook, detail, profile, states, or onboarding,
- * intro, nudges, nudge-times, moment, gift, surface, icon, paywall, youre-in.
+ * Launching with `-screen <name>` opens one screen straight away (for screenshots): home,
+ * firstday, spread, waiting, ready, ticking (ready in 6 seconds), talk, micoff, keep, reveal, life, life-moment, profile, states, or onboarding,
+ * packs (the sticker wrapper concept), intro, nudges, nudge-times, moment, gift, surface, icon, paywall, youre-in.
  */
 struct RootView: View {
-    @AppStorage("homeSurface") private var surface: HomeSurface = .mat
+    @AppStorage("homeSurfaceV2") private var surface: HomeSurface = .wall
     @AppStorage("homeMatColor") private var matColor = MatColor.green
     @State private var store: GushStore
     @State private var recordings = RecordingLibrary()
-    @State private var tab = MainTab.today
     @State private var path: [Route] = []
     @State private var talk: TalkMode?
     @State private var revealing: DaySlot?
-    @State private var detail: BookSticker?
     @State private var onboarding: OnboardingFlow.Step?
     @State private var states = false
+    @State private var life = false
+    /** the very first welcome: drawn over home from the first frame, not slid up as a sheet */
+    @State private var firstRun: Bool
 
-    enum Route: Hashable { case book, profile }
-    enum MainTab: Hashable { case today, previously }
+    enum Route: Hashable { case profile }
 
     enum TalkMode: String, Identifiable {
-        case talk, previewTalk, micOff, keep
+        case talk, previewTalk, micOff, keep, feel
         var id: String { rawValue }
     }
 
@@ -37,38 +37,69 @@ struct RootView: View {
     }()
 
     init() {
-        let firstDay = ["firstday", "emptybook"].contains(Self.screen ?? "")
-        _store = State(initialValue: GushStore(firstDay: firstDay))
+        let firstDay = Self.screen == "firstday"
+        let waitingFor: [TimeInterval] = switch Self.screen {
+        case "waiting": [1 * 3600 + 42 * 60 + 7, 1 * 3600 + 58 * 60]
+        case "ready": [-600]
+        case "ticking": [6]
+        default: []
+        }
+        let store = GushStore(firstDay: firstDay, showcase: Self.screen == "stickers", waitingFor: waitingFor)
+        _store = State(initialValue: store)
+        // the welcome is already on screen at the first frame, straight on from the launch screen
+        _firstRun = State(initialValue: Self.screen == "onboarding" || (Self.screen == nil && !store.onboarded))
     }
 
     var body: some View {
-        TabView(selection: $tab) {
-            Tab("Today", systemImage: "square.stack", value: MainTab.today) { home }
-            Tab("Previously", systemImage: "clock.arrow.circlepath", value: MainTab.previously) {
-                PreviouslyScreen(onRecord: { talk = .talk })
+        ZStack {
+            home
+                .scaleEffect(life ? 0.45 : 1)
+                .opacity(life ? 0 : 1)
+                .allowsHitTesting(!life)
+            if life {
+                LifeScreen(onToday: { withAnimation(zoom) { life = false } }, showMoment: Self.screen == "life-moment")
+                    .transition(.scale(scale: 1.8).combined(with: .opacity))
+                    .zIndex(1)
             }
         }
-        .preferredColorScheme(tab == .previously || !path.isEmpty ? .dark : surface.colorScheme(matColor: matColor))
+        .sensoryFeedback(.impact(weight: .medium), trigger: life)
+        .overlay {
+            if firstRun {
+                OnboardingFlow {
+                    store.onboarded = true
+                    withAnimation(.smooth(duration: 0.5)) { firstRun = false }
+                }
+                .environment(store)
+                .environment(recordings)
+                .transition(.opacity)
+            }
+        }
+        .overlay {
+            if Self.screen == "export" { StickerExport() }
+        }
+        .preferredColorScheme(.light)
         .tint(Gush.orange)
         .environment(store)
         .environment(recordings)
         .fullScreenCover(item: $talk) { mode in
-            TalkScreen(micOff: mode == .micOff, startKeeping: mode == .keep, isPreview: mode != .talk)
+            TalkScreen(
+                micOff: mode == .micOff,
+                startKeeping: mode == .keep,
+                startFeeling: mode == .feel,
+                isPreview: mode != .talk,
+                surface: surface,
+                matColor: matColor
+            )
                 .environment(store)
                 .environment(recordings)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(surface.colorScheme(matColor: matColor))
         }
         .fullScreenCover(item: $revealing) { slot in
             RevealScreen(slot: slot) {
                 revealing = nil
                 withAnimation(.spring(duration: 0.5, bounce: 0.4).delay(0.35)) { store.open(slot.id) }
             }
-            .preferredColorScheme(.dark)
-        }
-        .sheet(item: $detail) { sticker in
-            StickerDetail(sticker: sticker)
-                .presentationBackground(Gush.page)
-                .preferredColorScheme(.dark)
+            .preferredColorScheme(.light)
         }
         .fullScreenCover(item: $onboarding) { step in
             OnboardingFlow(startAt: step, startAtNudgeTimes: Self.screen == "nudge-times") {
@@ -76,6 +107,7 @@ struct RootView: View {
                 onboarding = nil
             }
             .environment(store)
+            .environment(recordings)
         }
         .fullScreenCover(isPresented: $states) {
             StatesGallery(
@@ -88,13 +120,11 @@ struct RootView: View {
                 },
                 onClose: { states = false }
             )
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(.light)
         }
         .onAppear {
             if let screen = Self.screen {
                 open(screen)
-            } else if !store.onboarded {
-                onboarding = .name
             }
         }
     }
@@ -105,19 +135,14 @@ struct RootView: View {
                 surface: $surface,
                 matColor: $matColor,
                 onTalk: { talk = .talk },
-                onOpen: { revealing = $0 },
-                onSticker: { slot in detail = BookSticker(kind: slot.kind, time: Self.time(slot), said: slot.said) },
-                onBook: { path.append(.book) },
-                onProfile: { path.append(.profile) }
+                onProfile: { path.append(.profile) },
+                onZoomOut: { withAnimation(zoom) { life = true } },
+                startSpread: Self.screen == "spread",
+                isFront: talk == nil && revealing == nil && onboarding == nil && !states && !life && !firstRun && path.isEmpty,
+                onOpen: { revealing = $0 }
             )
-            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
                 switch route {
-                case .book:
-                    StickerBook(onTalk: {
-                        path.removeAll()
-                        talk = .talk
-                    })
                 case .profile:
                     ProfileScreen(onReplayOnboarding: { onboarding = .name }, onStates: { states = true })
                 }
@@ -125,32 +150,28 @@ struct RootView: View {
         }
     }
 
+    private var zoom: Animation { .spring(duration: 0.5, bounce: 0.15) }
+
     /** Open one screen or state by name (the states gallery and `-screen`). */
     private func open(_ name: String) {
         switch name {
         case "talk": talk = .previewTalk
-        case "previously": tab = .previously
         case "micoff": talk = .micOff
         case "keep": talk = .keep
-        case "reveal": revealing = store.slots.first { $0.state == .ready } ?? store.slots[0]
-        case "book", "emptybook": path = [.book]
-        case "detail": detail = GushStore.sampleBook[1].stickers[2]
+        case "feel": talk = .feel
+        case "reveal": revealing = store.slots.first ?? GushStore.midDaySlots[0]
         case "profile": path = [.profile]
+        case "life", "life-moment": life = true
         case "states": states = true
-        case "onboarding": onboarding = .name
+        case "onboarding": break // shown as the first-run welcome
         case "nudge-times": onboarding = .nudges
         case "paywall", "timeline", "trial": onboarding = .paywall
         case "sunday": onboarding = .surface
         case "youre-in": onboarding = .done
-        case "home", "firstday": break
+        case "home", "firstday", "stickers", "spread", "export", "waiting", "ready", "ticking": break
         default:
             if let step = OnboardingFlow.Step.allCases.first(where: { "\($0)" == name }) { onboarding = step }
         }
-    }
-
-    private static func time(_ slot: DaySlot) -> String {
-        if case let .open(at) = slot.state { return at }
-        return ""
     }
 }
 

@@ -1,0 +1,35 @@
+{
+  "daysByMaterial" : {
+    "badge" : [
+      {
+        "day" : 29,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 11,
+        "year" : 2026
+      }
+    ],
+    "candy" : [
+      {
+        "day" : 30,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 11,
+        "year" : 2026
+      }
+    ],
+    "label" : [
+      {
+        "day" : 1,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ]
+  },
+  "recentMaterials" : [
+    "candy",
+    "label"
+  ]
+}

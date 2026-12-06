@@ -1,0 +1,49 @@
+{
+  "daysByMaterial" : {
+    "candy" : [
+      {
+        "day" : 11,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      },
+      {
+        "day" : 3,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ],
+    "chrome" : [
+      {
+        "day" : 12,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      },
+      {
+        "day" : 4,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ],
+    "label" : [
+      {
+        "day" : 13,
+        "era" : 1,
+        "isLeapMonth" : false,
+        "month" : 12,
+        "year" : 2026
+      }
+    ]
+  },
+  "recentMaterials" : [
+    "chrome",
+    "label"
+  ]
+}

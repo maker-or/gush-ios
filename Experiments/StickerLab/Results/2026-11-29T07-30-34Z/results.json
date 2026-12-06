@@ -1,0 +1,283 @@
+[
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules failed.",
+        "inputTokens" : 998,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 63,
+        "pick" : {
+          "description" : "You were told you're going to lisbon in march, and it still can't be believed.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker4",
+          "text" : "lisbon in march"
+        },
+        "problems" : [
+          "text has 15 characters (allowed 2–14)"
+        ],
+        "seconds" : 2.912896958
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "Sticker rules still failed after the copy retry.",
+        "inputTokens" : 335,
+        "kind" : "copyRewrite",
+        "number" : 2,
+        "outputTokens" : 21,
+        "pick" : {
+          "description" : "You were told you're going to lisbon in march, and it still can't be believed.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker4",
+          "text" : "lunch with Sam, Lisbon trip"
+        },
+        "problems" : [
+          "text has 27 characters (allowed 2–14)",
+          "text has 5 words (max 3)"
+        ],
+        "seconds" : 1.192166292
+      },
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 348,
+        "kind" : "copyRewrite",
+        "number" : 3,
+        "outputTokens" : 25,
+        "pick" : {
+          "description" : "You were told you're going to lisbon in march, and it still can't be believed.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker4",
+          "text" : "Sam, Lisbon"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 1.106315875
+      }
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 2.912896958,
+    "inputTokens" : 998,
+    "material" : "diecut",
+    "outputTokens" : 63,
+    "pick" : {
+      "description" : "You were told you're going to lisbon in march, and it still can't be believed.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker4",
+      "text" : "Sam, Lisbon"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "lunch-sam",
+    "seconds" : 5.211499292,
+    "toolCalls" : [
+
+    ],
+    "wordRetry" : {
+      "inputTokens" : 348,
+      "originalPick" : {
+        "description" : "You were told you're going to lisbon in march, and it still can't be believed.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker4",
+        "text" : "lunch with Sam, Lisbon trip"
+      },
+      "originalProblems" : [
+        "text has 27 characters (allowed 2–14)",
+        "text has 5 words (max 3)"
+      ],
+      "outputTokens" : 25,
+      "problems" : [
+
+      ],
+      "revisedPick" : {
+        "description" : "You were told you're going to lisbon in march, and it still can't be believed.",
+        "flavour" : "none",
+        "secondText" : "",
+        "stickerID" : "sticker4",
+        "text" : "Sam, Lisbon"
+      },
+      "seconds" : 1.106315875
+    }
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 995,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 59,
+        "pick" : {
+          "description" : "You walked back into the gym after six weeks, feeling weak and nearly turning around in the car park.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker4",
+          "text" : "legs are jelly"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 3.005184083
+      }
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.005184083,
+    "inputTokens" : 995,
+    "material" : "diecut",
+    "outputTokens" : 59,
+    "pick" : {
+      "description" : "You walked back into the gym after six weeks, feeling weak and nearly turning around in the car park.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker4",
+      "text" : "legs are jelly"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "gym-back",
+    "seconds" : 3.0052135,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 996,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 63,
+        "pick" : {
+          "description" : "You saw your dad make a strange face after trying oat milk, and you both laughed on the walk home.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker4",
+          "text" : "oat milk face"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 3.460254875
+      }
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.460254875,
+    "inputTokens" : 996,
+    "material" : "diecut",
+    "outputTokens" : 63,
+    "pick" : {
+      "description" : "You saw your dad make a strange face after trying oat milk, and you both laughed on the walk home.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker4",
+      "text" : "oat milk face"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "dad-cafe",
+    "seconds" : 3.460284125,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "error" : "May contain sensitive content",
+        "inputTokens" : 0,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 0,
+        "problems" : [
+          "model guardrail"
+        ],
+        "seconds" : 0.351496708
+      }
+    ],
+    "contextSize" : 8192,
+    "error" : "May contain sensitive content",
+    "firstPassSeconds" : 0.351496708,
+    "inputTokens" : 0,
+    "outputTokens" : 0,
+    "problems" : [
+      "model guardrail"
+    ],
+    "run" : 1,
+    "scenarioID" : "grandma-recipe",
+    "seconds" : 0.351534917,
+    "toolCalls" : [
+
+    ]
+  },
+  {
+    "attempts" : [
+      {
+        "catalogCalls" : [
+
+        ],
+        "inputTokens" : 992,
+        "kind" : "inlineCatalogGeneration",
+        "number" : 1,
+        "outputTokens" : 55,
+        "pick" : {
+          "description" : "You let go of the pressure as you whispered 'it's fine' to yourself.",
+          "flavour" : "none",
+          "secondText" : "",
+          "stickerID" : "sticker4",
+          "text" : "it's fine"
+        },
+        "problems" : [
+
+        ],
+        "seconds" : 3.086907583
+      }
+    ],
+    "contextSize" : 8192,
+    "firstPassSeconds" : 3.086907583,
+    "inputTokens" : 992,
+    "material" : "diecut",
+    "outputTokens" : 55,
+    "pick" : {
+      "description" : "You let go of the pressure as you whispered 'it's fine' to yourself.",
+      "flavour" : "none",
+      "secondText" : "",
+      "stickerID" : "sticker4",
+      "text" : "it's fine"
+    },
+    "problems" : [
+
+    ],
+    "run" : 1,
+    "scenarioID" : "exam-nerves",
+    "seconds" : 3.0869475,
+    "toolCalls" : [
+
+    ]
+  }
+]

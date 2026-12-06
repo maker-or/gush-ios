@@ -9,7 +9,10 @@
 | Build cache on the Air | `~/Library/Caches/gush-ios-build` |
 | Simulator | iPhone 18 Pro, iOS 27.2 |
 | UDID | `E2F427B2-696F-411A-ABDC-D1A56BABFB38` |
+| Second simulator | iPhone Duo, iOS 27.2, UDID `F454C1CD-3312-452B-B618-955F63E09406` |
 | App bundle ID | `dev.pipper.gush` |
+
+To target the iPhone Duo, set `device` to its UDID in the commands below. The Duo has two displays, so `simctl io screenshot` fails unless it names one: `--display=1` is the small outer screen (1398×2034) and `--display=3` is the large inner screen (2007×2853). Only the screen lit for the current posture shows the app; the other is black.
 
 Use the designated simulator and check that it is already booted. Keep the Air responsive by running builds and tests one at a time and reusing the build for subsequent screen checks. The simulator UI is DeviceHub, located at `/Applications/Xcode.app/Contents/Applications/DeviceHub.app`.
 
@@ -67,4 +70,5 @@ Copy the requested capture back from the main Mac with `scp -o BatchMode=yes puj
 
 - **Connection refused.** Check Remote Login on the Air under System Settings → General → Sharing.
 - **Operation timed out.** Retry SSH every 15 seconds for up to two minutes.
+- **Build fails with "missing Metal Toolchain" right after the Air restarts.** The toolchain is installed but not loaded yet. Wait until `xcrun -f metal` finds it and the load average drops, then build again. Don't download it again.
 - **The designated simulator is absent from the booted list.** Check the Air's simulator state before proceeding. Leave other devices shut down.

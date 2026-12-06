@@ -3,16 +3,23 @@ import Foundation
 /** A user's displayed styles, keyed by material so all colours share the same history. */
 public struct StickerStyleHistory: Codable, Sendable {
     private var daysByMaterial: [String: Set<DateComponents>] = [:]
+    // Optional so histories written before the order of displays was tracked still decode.
+    private var recentMaterials: [String]?
 
     public init() {}
 
     public func canShow(_ material: String, on date: Date, calendar: Calendar = .current) -> Bool {
+        if let recentMaterials, recentMaterials.count == 2,
+           recentMaterials.allSatisfy({ $0 == material }) {
+            return false
+        }
+
+        // The rolling week includes today and the previous six local calendar days.
+        // This also prevents three consecutive calendar days of the same material.
         let usedDays = daysByMaterial[material] ?? []
         let today = calendar.startOfDay(for: date)
-        guard !usedDays.contains(dayKey(today, calendar: calendar)) else { return false }
-
-        let previousDays = [-1, -2].compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
-        return previousDays.count < 2 || previousDays.contains { !usedDays.contains(dayKey($0, calendar: calendar)) }
+        let recentDays = (0...6).compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }
+        return !recentDays.contains { usedDays.contains(dayKey($0, calendar: calendar)) }
     }
 
     /** Record after displaying a sticker. Returns false when the material is ineligible that day. */
@@ -20,6 +27,7 @@ public struct StickerStyleHistory: Codable, Sendable {
     public mutating func record(_ material: String, on date: Date, calendar: Calendar = .current) -> Bool {
         guard canShow(material, on: date, calendar: calendar) else { return false }
         daysByMaterial[material, default: []].insert(dayKey(date, calendar: calendar))
+        recentMaterials = Array(((recentMaterials ?? []) + [material]).suffix(2))
         return true
     }
 
