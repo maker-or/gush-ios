@@ -11,7 +11,12 @@ struct DaySlot: Identifiable {
     enum State: Equatable {
         /** earned and opened: the real sticker */
         case open(at: String)
+        /** said, but not ready to open until `until` (two hours after talking); kept off the pile */
+        case waiting(until: Date)
     }
+
+    var isOpen: Bool { if case .open = state { true } else { false } }
+    var until: Date? { if case let .waiting(until) = state { until } else { nil } }
 
     let id: Int
     var kind: StickerKind
@@ -45,9 +50,20 @@ final class GushStore {
 
     @ObservationIgnored @AppStorage("onboarded") var onboarded = false
 
-    init(firstDay: Bool = false, showcase: Bool = false) {
+    /** how long a sticker takes to be ready after talking */
+    static let wait: TimeInterval = 2 * 60 * 60
+
+    /**
+     * `waitingFor`: seconds until a sample sticker is ready, to look at the wait (`-screen waiting`,
+     * `ready`, `ticking`). Negative means it's already ready.
+     */
+    init(firstDay: Bool = false, showcase: Bool = false, waitingFor: [TimeInterval] = []) {
         slots = showcase ? Self.showcaseSlots : firstDay ? Self.firstDaySlots : Self.midDaySlots
         milestones = Self.sampleMilestones
+        for (i, seconds) in waitingFor.enumerated() {
+            slots.append(DaySlot(id: 100 + i, kind: Self.waitingSamples[i % Self.waitingSamples.count], moment: "today",
+                                 state: .waiting(until: .now + seconds), said: "the sun finally came out on the walk home."))
+        }
         if !firstDay {
             question = "how are the jelly legs holding up?"
         }
@@ -93,6 +109,8 @@ final class GushStore {
         }
     }()
 
+    private static let waitingSamples: [StickerKind] = [.candy("sun's out"), .label("walk|home"), .badge("big day")]
+
     /** The very first morning: no stickers yet. */
     static let firstDaySlots: [DaySlot] = []
 
@@ -105,16 +123,26 @@ final class GushStore {
 
     // MARK: - what the screens do (all pretend)
 
-    /** After talking: add the new sticker directly to the sheet and update the question. */
+    /** After talking: the new sticker waits, face down, until it's ready two hours later. */
     func keep(_ kind: StickerKind, said: String, followUp: String) {
         moments += 1
         question = followUp
         let nextID = (slots.map(\.id).max() ?? -1) + 1
-        slots.append(DaySlot(id: nextID, kind: kind, moment: "today", state: .open(at: "just now"), said: said))
+        let until = Date.now + Self.wait
+        slots.append(DaySlot(id: nextID, kind: kind, moment: "today", state: .waiting(until: until), said: said))
+        ReadyNotice.schedule(id: nextID, at: until)
     }
 
+    /** Waiting stickers, soonest first. */
+    var waiting: [DaySlot] {
+        slots.filter { $0.until != nil }.sorted { $0.until! < $1.until! }
+    }
+
+    /** Opened: it joins the pile, stamped with when it was said rather than when it was opened. */
     func open(_ id: Int) {
         guard let i = slots.firstIndex(where: { $0.id == id }) else { return }
-        slots[i].state = .open(at: "just now")
+        let said = slots[i].until.map { ($0 - Self.wait).formatted(date: .omitted, time: .shortened).lowercased() } ?? "just now"
+        slots[i].state = .open(at: said)
+        ReadyNotice.cancel(id: id)
     }
 }

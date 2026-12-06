@@ -8,8 +8,8 @@ import SwiftUI
  * time. "done" reviews the recording and ✕ throws away the draft. The states gallery uses a script.
  *
  * Keeping it, the half minute that makes it yours (and gives the phone time to make the sticker):
- *   1. your words come back, the line the sticker is about lit up;
- *   2. "how did that feel?", one tap;
+ *   1. "how did that feel?": run a finger over a glass sheet of colourful shapes and keep the
+ *      colour that feels right, no words for feelings, no skipping (done comes straight here);
  *   3. the blank gets pressed: its shape appears, its words stay hidden, with when it opens;
  *   4. stick it on your sheet, and back home the day's question has changed to follow up.
  *
@@ -23,11 +23,15 @@ struct TalkScreen: View {
     var micOff = false
     /** start straight at keeping it (for the states gallery) */
     var startKeeping = false
+    /** start straight at how it felt (`-screen feel`) */
+    var startFeeling = false
     var isPreview = false
     var surface: HomeSurface = .wall
     var matColor: Int = MatColor.green
+    /** plain cream paper behind, no faded posters (the welcome's first moment) */
+    var plainPaper = false
 
-    enum Phase: Equatable { case talking, words, feel, pressed }
+    enum Phase: Equatable { case talking, settling, words, feel, pressed }
 
     @State private var phase: Phase = .talking
     @State private var started = Date.now
@@ -36,6 +40,8 @@ struct TalkScreen: View {
     @State private var ripple = VoiceRipple()
     @State private var touchFocal: CGPoint?
     @State private var feeling: String?
+    /** the colour they slid to for how it felt */
+    @State private var feelingColour: Color?
     @State private var stuck = false
     @State private var capture = RecordingCapture()
     @State private var player = RecordingPlayer()
@@ -72,9 +78,15 @@ struct TalkScreen: View {
 
     var body: some View {
         ZStack {
-            HomeSurfaceBackground(surface: surface, matColor: matColor)
+            Group {
+                if plainPaper {
+                    OnboardingPaper.color
+                } else {
+                    HomeSurfaceBackground(surface: surface, matColor: matColor)
+                }
+            }
                 .overlay {
-                    if surface == .wall {
+                    if surface == .wall && !plainPaper {
                         Color(red: 0.955, green: 0.945, blue: 0.922).opacity(0.45)
                             .ignoresSafeArea()
                     }
@@ -92,12 +104,17 @@ struct TalkScreen: View {
                     }
                 }
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
+            case .settling:
+                Settling(ink: talkInk) { advance(to: .feel) }
+                    .transition(.opacity)
             case .feel:
-                Feel(ink: talkInk) { choice in
-                    feeling = choice
-                    advance(to: .pressed)
+                // chosen: it's kept, face down, and back home its countdown starts
+                Feel(ink: talkInk) { colour in
+                    feelingColour = colour
+                    stuck = true
+                    stick()
                 }
-                .transition(.opacity.combined(with: .move(edge: .trailing)))
+                .transition(.opacity)
             case .pressed:
                 Pressed(kind: sticker, stuck: $stuck, ink: talkInk) { stick() }
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
@@ -106,7 +123,7 @@ struct TalkScreen: View {
         .preferredColorScheme(surface.colorScheme(matColor: matColor))
         .tint(Gush.orange)
         .overlay(alignment: .topLeading) {
-            if !stuck && (phase != .talking || micOff || permissionDenied) {
+            if !stuck && ((phase != .talking && phase != .settling) || micOff || permissionDenied) {
                 CloseButton { dismiss() }
                     .padding(.leading, 18)
                     .padding(.top, 8)
@@ -115,6 +132,7 @@ struct TalkScreen: View {
         .onAppear {
             started = .now
             if startKeeping { phase = .words }
+            if startFeeling { phase = .feel }
         }
         .task {
             if !isPreview && !micOff { await beginCapture() }
@@ -221,7 +239,7 @@ struct TalkScreen: View {
                         glassTint: Color(red: 0.30, green: 0.86, blue: 0.50).opacity(0.45)
                     ) {
                         if isPreview {
-                            advance(to: .words)
+                            advance(to: .settling)
                         } else {
                             finishCapture()
                         }
@@ -261,7 +279,7 @@ struct TalkScreen: View {
     private func finishCapture() {
         do {
             draft = try capture.finish()
-            advance(to: .words)
+            advance(to: .settling)
         } catch {
             recordingError = VoiceAudioError.capture.localizedDescription
         }
@@ -540,76 +558,238 @@ private struct WordsBack: View {
 }
 
 /** 2. One tap: how did that feel? */
-private struct Feel: View {
+/**
+ * A short breath between talking and how it felt, so finishing doesn't feel instant: three soft
+ * dots rising one after another and "taking that in", for about a second and a half. With Reduce
+ * Motion the dots stay still.
+ */
+private struct Settling: View {
     var ink: Color = Gush.text
-    let onPick: (String) -> Void
-    private let feelings: [(String, Color)] = [
-        ("proud", Gush.orange), ("light", Color(red: 0.4, green: 0.8, blue: 1)),
-        ("buzzing", Gush.yellow), ("tired", Color(red: 0.8, green: 0.48, blue: 1)),
-        ("heavy", Color(red: 0.55, green: 0.6, blue: 0.75)), ("calm", Color(red: 0.62, green: 1, blue: 0.3)),
-    ]
-    @State private var picked: String?
+    let onDone: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: 28) {
-            Spacer()
-            Text("how did that feel?")
-                .font(.system(size: 34, weight: .bold, design: .rounded))
-                .foregroundStyle(ink)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            FlowChips(items: feelings, picked: picked, ink: ink) { name in
-                picked = name
-                Task {
-                    try? await Task.sleep(for: .seconds(0.35))
-                    onPick(name)
-                }
-            }
-            .padding(.horizontal, 24)
-            Spacer()
-            Button("skip") { onPick("") }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(ink.opacity(0.65))
-                .padding(.vertical, 10)
-                .padding(.bottom, 24)
-        }
-        .sensoryFeedback(.impact(weight: .light), trigger: picked)
-    }
-}
-
-/** The feelings as glass chips, two rows. */
-private struct FlowChips: View {
-    let items: [(String, Color)]
-    let picked: String?
-    var ink: Color = Gush.text
-    let onPick: (String) -> Void
-
-    var body: some View {
-        let rows = [Array(items.prefix(3)), Array(items.suffix(from: 3))]
-        GlassEffectContainer(spacing: 10) {
-            VStack(spacing: 12) {
-                ForEach(0..<rows.count, id: \.self) { r in
-                    HStack(spacing: 10) {
-                        ForEach(rows[r], id: \.0) { name, colour in
-                            Button { onPick(name) } label: {
-                                HStack(spacing: 8) {
-                                    Circle().fill(colour).frame(width: 12, height: 12)
-                                    Text(name)
-                                        .font(.system(size: 19, weight: .semibold))
-                                        .foregroundStyle(ink)
-                                }
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 12)
-                            }
-                            .buttonStyle(.plain)
-                            .glassEffect(picked == name ? .regular.tint(colour.opacity(0.6)).interactive() : .regular.interactive(), in: .capsule)
-                            .scaleEffect(picked == name ? 1.08 : 1)
-                            .animation(.spring(duration: 0.3, bounce: 0.5), value: picked)
-                        }
+        VStack(spacing: 18) {
+            TimelineView(.animation(paused: reduceMotion)) { context in
+                let t = context.date.timeIntervalSinceReferenceDate
+                HStack(spacing: 10) {
+                    ForEach(0..<3, id: \.self) { i in
+                        let wave = reduceMotion ? 0 : max(0, sin(t * 6 - Double(i) * 0.9))
+                        Circle()
+                            .fill(ink.opacity(0.35 + 0.45 * wave))
+                            .frame(width: 11, height: 11)
+                            .offset(y: -8 * wave)
                     }
                 }
             }
+            .frame(height: 30)
+            .accessibilityHidden(true)
+
+            Text("taking that in")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(ink.opacity(0.55))
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+        .task {
+            try? await Task.sleep(for: .seconds(1.5))
+            onDone()
+        }
+    }
+}
+
+/**
+ * How did that feel, in colour, not words. A glass sheet rises, full of small playful shapes all in
+ * one stone grey, each hiding a colour. Run a finger over them: the shapes near it swell up, and the
+ * one under it paints the whole screen its colour, which the glass picks up too. Lift, and that colour stays; "this one"
+ * keeps it. No colour means anything in particular, and there's no skipping.
+ */
+private struct Feel: View {
+    var ink: Color = Gush.text
+    let onPick: (Color) -> Void
+
+    /** the shape under the finger right now, if any */
+    @State private var touch: CGPoint?
+    /** the shape whose colour is chosen */
+    @State private var chosen: Int?
+    @State private var kept = false
+
+    static let columns = 10
+    static let rows = 9
+    static let symbols = [
+        "circle.fill", "star.fill", "seal.fill", "triangle.fill", "diamond.fill",
+        "hexagon.fill", "sparkle", "cloud.fill", "moon.fill", "drop.fill",
+        "capsule.portrait.fill", "square.fill", "suit.club.fill", "octagon.fill", "rhombus.fill",
+    ]
+
+    static var count: Int { columns * rows }
+
+    /** colours run round the wheel across the sheet, so a sweep of the finger is a sweep of colour */
+    static func colour(_ i: Int) -> Color {
+        Color(hue: Double(i) / Double(count), saturation: 0.62, brightness: 0.96)
+    }
+
+    private var colour: Color? { chosen.map(Self.colour) }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            // the whole screen takes on the colour
+            (colour ?? .clear)
+                .opacity(0.55)
+                .ignoresSafeArea()
+                .animation(.smooth(duration: 0.3), value: chosen)
+
+            VStack(spacing: 0) {
+                Spacer()
+                Text("how did that feel?")
+                    .font(.system(size: 34, weight: .semibold))
+                    .tracking(-0.8)
+                    .foregroundStyle(ink)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                sheet
+            }
+        }
+        .sensoryFeedback(.selection, trigger: chosen)
+        .sensoryFeedback(.success, trigger: kept)
+        // `-feelPreview`: start with a colour picked, for screenshots
+        .onAppear {
+            if ProcessInfo.processInfo.arguments.contains("-feelPreview") { chosen = 8 }
+        }
+    }
+
+    private var sheet: some View {
+        VStack(spacing: 18) {
+            field
+                .frame(height: 330)
+
+            Button {
+                guard let colour, !kept else { return }
+                kept = true
+                Task {
+                    try? await Task.sleep(for: .seconds(0.35))
+                    onPick(colour)
+                }
+            } label: {
+                Text("this one")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 17)
+                    .background(Gush.ink, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(chosen == nil)
+            .opacity(chosen == nil ? 0.35 : 1)
+            .animation(.smooth(duration: 0.2), value: chosen == nil)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 22)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity)
+        .background {
+            // glass, so the colour behind shines through and catches its edge
+            Color.clear
+                .glassEffect(.regular, in: UnevenRoundedRectangle(topLeadingRadius: 36, topTrailingRadius: 36, style: .continuous))
+                .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    /** the shapes, scattered a little off a grid, each swelling as the finger comes near */
+    private var field: some View {
+        GeometryReader { geo in
+            let cellW = geo.size.width / CGFloat(Self.columns)
+            let cellH = geo.size.height / CGFloat(Self.rows)
+            let base = min(cellW, cellH) * 0.42
+            ZStack {
+                ForEach(0..<Self.count, id: \.self) { i in
+                    let at = Self.centre(i, cellW: cellW, cellH: cellH)
+                    let near = nearness(at, reach: max(cellW, cellH) * 2.4)
+                    let on = chosen == i
+                    Image(systemName: Self.symbols[(i * 7) % Self.symbols.count])
+                        .font(.system(size: base, weight: .bold))
+                        .foregroundStyle(Self.stone(i, on: on).gradient)
+                        .shadow(color: .black.opacity(on ? 0.22 : 0.08), radius: on ? 5 : 1.5, y: 1.5)
+                        .scaleEffect(1 + 1.6 * near + (on && touch == nil ? 0.7 : 0))
+                        .rotationEffect(.degrees(Self.tilt(i) + (on ? 12 : 0) * near))
+                        .position(at)
+                        .zIndex(near)
+                        .animation(.spring(duration: 0.28, bounce: 0.45), value: near)
+                        .animation(.spring(duration: 0.3, bounce: 0.5), value: on)
+                        .accessibilityElement()
+                        .accessibilityLabel(Feel.name(i))
+                        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityAction { chosen = i }
+                }
+            }
+            .contentShape(.rect)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        guard !kept else { return }
+                        touch = value.location
+                        chosen = Self.nearest(to: value.location, cellW: cellW, cellH: cellH)
+                    }
+                    .onEnded { _ in touch = nil }
+            )
+        }
+    }
+
+    /** 0 far away, 1 right under the finger */
+    private func nearness(_ p: CGPoint, reach: CGFloat) -> CGFloat {
+        guard let touch else { return 0 }
+        let d = hypot(p.x - touch.x, p.y - touch.y)
+        return max(0, 1 - d / reach)
+    }
+
+    static func centre(_ i: Int, cellW: CGFloat, cellH: CGFloat) -> CGPoint {
+        let col = i % columns
+        let row = i / columns
+        // a little scatter, the same every time, so it feels hand-placed
+        let jx: [CGFloat] = [0.12, -0.1, 0.06, -0.14, 0.09, -0.05, 0.13]
+        let jy: [CGFloat] = [-0.1, 0.12, -0.06, 0.08, -0.13, 0.1, 0.04]
+        return CGPoint(
+            x: (CGFloat(col) + 0.5 + jx[i % jx.count]) * cellW,
+            y: (CGFloat(row) + 0.5 + jy[(i * 3) % jy.count]) * cellH
+        )
+    }
+
+    /**
+     * The shapes themselves are all one neutral warm stone grey; only the screen shows the colour
+     * you're on. The chosen one goes a shade deeper so you can find it again.
+     */
+    static func stone(_ i: Int, on: Bool) -> Color {
+        let v = on ? 0.24 : 0.52
+        return Color(red: v, green: v * 0.97, blue: v * 0.91)
+    }
+
+    static func tilt(_ i: Int) -> Double { [-14, 9, -4, 16, -10, 5, 12, -7][i % 8] }
+
+    static func nearest(to p: CGPoint, cellW: CGFloat, cellH: CGFloat) -> Int {
+        (0..<count).min { a, b in
+            let pa = centre(a, cellW: cellW, cellH: cellH)
+            let pb = centre(b, cellW: cellW, cellH: cellH)
+            return hypot(pa.x - p.x, pa.y - p.y) < hypot(pb.x - p.x, pb.y - p.y)
+        } ?? 0
+    }
+
+    /** for VoiceOver only: which colour a shape is, never what it means */
+    static func name(_ i: Int) -> String {
+        let hue = Double(i) / Double(count)
+        let colour = switch hue {
+        case ..<0.04, 0.94...: "red"
+        case ..<0.11: "orange"
+        case ..<0.18: "yellow"
+        case ..<0.42: "green"
+        case ..<0.53: "teal"
+        case ..<0.68: "blue"
+        case ..<0.80: "purple"
+        default: "pink"
+        }
+        return "\(colour) shape"
     }
 }
 

@@ -93,7 +93,7 @@ struct LifeScreen: View {
         let today = cal.startOfDay(for: .now)
         guard let thisMonth = cal.dateInterval(of: .month, for: today)?.start,
               let lastMonth = cal.date(byAdding: .month, value: -1, to: thisMonth) else { return [] }
-        let todayMoments = store.slots.map { slot in
+        let todayMoments = store.slots.filter(\.isOpen).map { slot in
             let time: String = if case let .open(at) = slot.state { at } else { "" }
             return LifeMoment(kind: slot.kind, time: time, said: slot.said)
         }
@@ -411,7 +411,7 @@ private struct DayCanvas: View {
 
 // MARK: - sample past days
 
-private enum LifeSample {
+enum LifeSample {
     static let pool: [(StickerKind, String)] = [
         (.candy("late pasta"), "pasta at ten at night because why not. no regrets, a little garlic."),
         (.chrome(block: "flat", script: "day 16"), "sixteen days in the new flat. it finally smells like us."),

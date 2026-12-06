@@ -70,9 +70,9 @@ struct TalkArch: Shape {
 
 /**
  * Home's talk button: a tall pill, two panes of glass, one laid on the other, nothing written on it.
- * Adapts its tint and glass treatment to the active home surface. Hold it and Gush orange rises
+ * Adapts its tint and glass treatment to the active home surface. Hold it and a warm grey rises
  * from the bottom while the pill squishes down like jelly; full, it pops back and starts listening.
- * A quick tap wobbles it and lifts a little orange, a nudge to keep holding. VoiceOver starts
+ * A quick tap wobbles it and lifts a little grey, a nudge to keep holding. VoiceOver starts
  * talking on a plain double-tap.
  */
 struct TalkPill: View {
@@ -86,9 +86,9 @@ struct TalkPill: View {
     @State private var nudges = 0
     @State private var pressedAt: Date?
 
-    /** the colour that rises as you hold: Gush orange, warmer at the top of the fill */
+    /** the colour that rises as you hold: a warm stone grey from the cream wall, lighter at the top */
     private var fill: LinearGradient {
-        LinearGradient(colors: [Gush.orange, Color(red: 1, green: 0.62, blue: 0.32)],
+        LinearGradient(colors: [Color(red: 0.44, green: 0.42, blue: 0.39), Color(red: 0.62, green: 0.60, blue: 0.56)],
                        startPoint: .bottom, endPoint: .top)
     }
 
@@ -183,16 +183,24 @@ struct TalkPill: View {
         }
         .contentShape(Capsule())
         .onLongPressGesture(minimumDuration: TalkButton.holdSeconds, maximumDistance: 60) {
+            // full to the very top before anything moves on: no sliver left empty
+            withAnimation(.linear(duration: 0.05)) { progress = 1 }
             finished += 1
-            withAnimation(.easeOut(duration: 0.4).delay(0.3)) { progress = 0 }
             pressing = false
             pressedAt = nil
-            onTalk()
+            // let them see it full and feel the pop, then open talking
+            Task {
+                try? await Task.sleep(for: .seconds(0.28))
+                onTalk()
+                try? await Task.sleep(for: .seconds(0.5))
+                withAnimation(.easeOut(duration: 0.4)) { progress = 0 }
+            }
         } onPressingChanged: { down in
             pressing = down
             if down {
                 pressedAt = .now
-                withAnimation(.linear(duration: TalkButton.holdSeconds)) { progress = 1 }
+                // the fill reaches the top a beat before the hold counts, so it's always full first
+                withAnimation(.linear(duration: TalkButton.holdSeconds * 0.9)) { progress = 1 }
             } else if progress < 1 {
                 let quick = pressedAt.map { Date.now.timeIntervalSince($0) < 0.35 } ?? false
                 pressedAt = nil
@@ -216,7 +224,7 @@ struct TalkPill: View {
         }
     }
 
-    /** Lift a little orange and let it fall, with a wobble: this one wants holding. */
+    /** Lift a little grey and let it fall, with a wobble: this one wants holding. */
     private func nudge() {
         nudges += 1
         withAnimation(.spring(duration: 0.22)) { progress = 0.28 }

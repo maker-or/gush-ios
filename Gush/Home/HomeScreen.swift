@@ -63,6 +63,10 @@ struct HomeScreen: View {
     var onZoomOut: () -> Void = {}
     /** open with the pile already spread (`-screen spread`) */
     var startSpread = false
+    /** home is what's on screen (nothing covering it): a countdown only bursts at zero if so */
+    var isFront = true
+    /** a waiting sticker is ready and "open it" was tapped */
+    var onOpen: (DaySlot) -> Void = { _ in }
 
     @State private var tilt = Tilt()
     /** where stickers have been moved to, as fractions of the canvas (missing: where they start) */
@@ -82,10 +86,14 @@ struct HomeScreen: View {
     /** the spread sticker lifted onto its moment's sheet */
     @State private var picked: Int?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /** bumped when a countdown reaches zero while you watch */
+    @State private var celebrate = 0
 
     private var art: StickerArt { .shared }
 
-    private var ids: [Int] { store.slots.map(\.id) }
+    /** the pile: opened stickers only (waiting ones are the countdown) */
+    private var ids: [Int] { store.slots.filter(\.isOpen).map(\.id) }
     private var isLightWall: Bool { surface == .wall }
     private var homeInk: Color {
         switch surface {
@@ -117,9 +125,21 @@ struct HomeScreen: View {
                     .contentShape(.rect)
                     .gesture(panGesture(canvas: canvas))
 
-                // the date, centered near the top
-                SheetDate(sheetWidth: sheetWidth, ink: homeInk, opacity: isLightWall ? 0.50 : 0.72)
-                    .position(x: canvas.width / 2, y: canvas.height * 0.14)
+                // the date, centered near the top; while something's waiting, the countdown instead
+                let waiting = store.waiting
+                ZStack {
+                    if waiting.isEmpty {
+                        SheetDate(sheetWidth: sheetWidth, ink: homeInk, opacity: isLightWall ? 0.50 : 0.72)
+                            .transition(.opacity)
+                    } else {
+                        Countdown(waiting: waiting, isFront: isFront, ink: homeInk, width: canvas.width,
+                                  celebrate: $celebrate, onOpen: onOpen)
+                            .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+                    }
+                }
+                .animation(.spring(duration: 0.6, bounce: 0.35), value: waiting.isEmpty)
+                .position(x: canvas.width / 2, y: canvas.height * 0.15)
+                .opacity(picked == nil ? 1 : 0)
 
                 // stickers stacked on top of each other in the center
                 ForEach(Array(orderedIDs.enumerated()), id: \.element) { order, id in
@@ -165,6 +185,12 @@ struct HomeScreen: View {
                     .zIndex(160)
                 }
 
+                // zero, while you watched: confetti over the whole screen
+                Confetti(trigger: celebrate, origin: UnitPoint(x: 0.5, y: 0.15), count: 140)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .zIndex(180)
+
                 // bottom-center hold-to-talk pill
                 TalkPill(pressing: $talking, surface: surface, matColor: matColor, onTalk: onTalk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -189,14 +215,13 @@ struct HomeScreen: View {
                 .ignoresSafeArea()
         }
         .toolbar {
-            if spread && picked == nil {
-                ToolbarItem(placement: .topBarLeading) {
-                    // back to the pile: the same as pinching a spread day together
-                    Button("Stack the day back up", systemImage: "chevron.backward", action: stack)
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                // pile the day back up: the same as pinching a spread day together. It joins the
+                // other two in the same pill while the day is spread, and leaves when it's stacked.
+                if spread && picked == nil {
+                    Button("Stack the day back up", systemImage: "square.stack", action: stack)
                         .tint(.secondary)
                 }
-            }
-            ToolbarItemGroup(placement: .topBarTrailing) {
                 // the same place pinching the day together goes, for anyone who can't pinch
                 Button("Your life", systemImage: "calendar", action: onZoomOut)
                     .tint(.secondary)

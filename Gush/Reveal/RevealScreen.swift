@@ -49,7 +49,7 @@ struct RevealScreen: View {
             let side = min(geo.size.width * 0.74, 310)
             let final = min(geo.size.width * 0.8, 340)
             ZStack {
-                GushBackground()
+                OnboardingPaper.color.ignoresSafeArea()
 
                 // the flash: a soft burst of light behind the sticker as it comes away
                 Circle()

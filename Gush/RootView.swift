@@ -6,7 +6,7 @@ import SwiftUI
  * screen. The welcome shows on first launch. "every screen and state" (in profile) jumps anywhere.
  *
  * Launching with `-screen <name>` opens one screen straight away (for screenshots): home,
- * firstday, spread, talk, micoff, keep, reveal, life, life-moment, profile, states, or onboarding,
+ * firstday, spread, waiting, ready, ticking (ready in 6 seconds), talk, micoff, keep, reveal, life, life-moment, profile, states, or onboarding,
  * packs (the sticker wrapper concept), intro, nudges, nudge-times, moment, gift, surface, icon, paywall, youre-in.
  */
 struct RootView: View {
@@ -20,11 +20,13 @@ struct RootView: View {
     @State private var onboarding: OnboardingFlow.Step?
     @State private var states = false
     @State private var life = false
+    /** the very first welcome: drawn over home from the first frame, not slid up as a sheet */
+    @State private var firstRun: Bool
 
     enum Route: Hashable { case profile }
 
     enum TalkMode: String, Identifiable {
-        case talk, previewTalk, micOff, keep
+        case talk, previewTalk, micOff, keep, feel
         var id: String { rawValue }
     }
 
@@ -36,7 +38,16 @@ struct RootView: View {
 
     init() {
         let firstDay = Self.screen == "firstday"
-        _store = State(initialValue: GushStore(firstDay: firstDay, showcase: Self.screen == "stickers"))
+        let waitingFor: [TimeInterval] = switch Self.screen {
+        case "waiting": [1 * 3600 + 42 * 60 + 7, 1 * 3600 + 58 * 60]
+        case "ready": [-600]
+        case "ticking": [6]
+        default: []
+        }
+        let store = GushStore(firstDay: firstDay, showcase: Self.screen == "stickers", waitingFor: waitingFor)
+        _store = State(initialValue: store)
+        // the welcome is already on screen at the first frame, straight on from the launch screen
+        _firstRun = State(initialValue: Self.screen == "onboarding" || (Self.screen == nil && !store.onboarded))
     }
 
     var body: some View {
@@ -52,6 +63,20 @@ struct RootView: View {
             }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: life)
+        .overlay {
+            if firstRun {
+                OnboardingFlow {
+                    store.onboarded = true
+                    withAnimation(.smooth(duration: 0.5)) { firstRun = false }
+                }
+                .environment(store)
+                .environment(recordings)
+                .transition(.opacity)
+            }
+        }
+        .overlay {
+            if Self.screen == "export" { StickerExport() }
+        }
         .preferredColorScheme(.light)
         .tint(Gush.orange)
         .environment(store)
@@ -60,6 +85,7 @@ struct RootView: View {
             TalkScreen(
                 micOff: mode == .micOff,
                 startKeeping: mode == .keep,
+                startFeeling: mode == .feel,
                 isPreview: mode != .talk,
                 surface: surface,
                 matColor: matColor
@@ -81,6 +107,7 @@ struct RootView: View {
                 onboarding = nil
             }
             .environment(store)
+            .environment(recordings)
         }
         .fullScreenCover(isPresented: $states) {
             StatesGallery(
@@ -98,8 +125,6 @@ struct RootView: View {
         .onAppear {
             if let screen = Self.screen {
                 open(screen)
-            } else if !store.onboarded {
-                onboarding = .name
             }
         }
     }
@@ -112,7 +137,9 @@ struct RootView: View {
                 onTalk: { talk = .talk },
                 onProfile: { path.append(.profile) },
                 onZoomOut: { withAnimation(zoom) { life = true } },
-                startSpread: Self.screen == "spread"
+                startSpread: Self.screen == "spread",
+                isFront: talk == nil && revealing == nil && onboarding == nil && !states && !life && !firstRun && path.isEmpty,
+                onOpen: { revealing = $0 }
             )
             .navigationDestination(for: Route.self) { route in
                 switch route {
@@ -131,16 +158,17 @@ struct RootView: View {
         case "talk": talk = .previewTalk
         case "micoff": talk = .micOff
         case "keep": talk = .keep
+        case "feel": talk = .feel
         case "reveal": revealing = store.slots.first ?? GushStore.midDaySlots[0]
         case "profile": path = [.profile]
         case "life", "life-moment": life = true
         case "states": states = true
-        case "onboarding": onboarding = .name
+        case "onboarding": break // shown as the first-run welcome
         case "nudge-times": onboarding = .nudges
         case "paywall", "timeline", "trial": onboarding = .paywall
         case "sunday": onboarding = .surface
         case "youre-in": onboarding = .done
-        case "home", "firstday", "stickers", "spread": break
+        case "home", "firstday", "stickers", "spread", "export", "waiting", "ready", "ticking": break
         default:
             if let step = OnboardingFlow.Step.allCases.first(where: { "\($0)" == name }) { onboarding = step }
         }
