@@ -56,7 +56,7 @@ float chromeStudio(float3 d) {
 
 // MARK: - hard candy
 
-[[ stitchable ]] half4 candy(float2 position, half4 color, float2 size, texture2d<half> maps, float2 tilt, float3 deep, float3 bright) {
+static inline half4 shadeCandy(float2 position, float2 size, texture2d<half> maps, float2 tilt, float3 deep, float3 bright) {
     float2 uv = position / size;
     half4 m = maps.sample(mapSampler, uv);
     if (m.g < 0.004) return half4(0);
@@ -84,9 +84,13 @@ float chromeStudio(float3 d) {
     return half4(half3(min(col, float3(1.0)) * alpha), half(alpha));
 }
 
+[[ stitchable ]] half4 candy(float2 position, half4 color, float2 size, texture2d<half> maps, float2 tilt, float3 deep, float3 bright) {
+    return shadeCandy(position, size, maps, tilt, deep, bright);
+}
+
 // MARK: - chrome foil
 
-[[ stitchable ]] half4 chrome(float2 position, half4 color, float2 size, texture2d<half> maps, float2 tilt, float3 tint, float3 inkColor) {
+static inline half4 shadeChrome(float2 position, float2 size, texture2d<half> maps, float2 tilt, float3 tint, float3 inkColor) {
     float2 uv = position / size;
     half4 m = maps.sample(mapSampler, uv);
     if (m.g < 0.004) return half4(0);
@@ -110,6 +114,32 @@ float chromeStudio(float3 d) {
 
     float3 col = mix(foil, ink, float(m.b));
     return half4(half3(min(col, float3(1.0)) * float(m.g)), m.g);
+}
+
+[[ stitchable ]] half4 chrome(float2 position, half4 color, float2 size, texture2d<half> maps, float2 tilt, float3 tint, float3 inkColor) {
+    return shadeChrome(position, size, maps, tilt, tint, inkColor);
+}
+
+// The Messages extension receives a flat PNG. Run the same two material shaders into a texture
+// rather than snapshotting SwiftUI (ImageRenderer doesn't draw its Metal effects).
+kernel void renderMessagesSticker(texture2d<half> maps [[texture(0)]],
+                                  texture2d<half, access::write> image [[texture(1)]],
+                                  constant float4 *parameters [[buffer(0)]],
+                                  uint2 pixel [[thread_position_in_grid]]) {
+    if (pixel.x >= image.get_width() || pixel.y >= image.get_height()) return;
+    const float2 position = float2(pixel) + 0.5 - parameters[0].xy;
+    const float2 size = parameters[0].zw;
+    if (any(position < 0.0) || any(position >= size)) {
+        image.write(half4(0), pixel);
+        return;
+    }
+    const float2 tilt = parameters[1].xy;
+    const float3 first = parameters[2].xyz;
+    const float3 second = parameters[3].xyz;
+    const half4 result = parameters[1].z > 0.5
+        ? shadeChrome(position, size, maps, tilt, first, second)
+        : shadeCandy(position, size, maps, tilt, first, second);
+    image.write(result, pixel);
 }
 
 // MARK: - blank (not earned yet)

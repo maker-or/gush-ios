@@ -13,4 +13,10 @@ Gush is a SwiftUI voice journal. Hold the talk pill, record a moment, choose a m
 
 The onboarding icon picker uses the original `Gush/AppIcon.icon` and its generated colorways. Edit the palette in `Scripts/generate-app-icons.js`, then run `node Scripts/generate-app-icons.js` to regenerate them. iOS applies the selected bundled icon when you tap Continue.
 
+## Gush in Messages
+
+After revealing and placing a sticker, open an iMessage conversation and choose **+ → Gush** (scroll the app menu if needed). The tray uses the native sticker browser: tap to put a sticker in the composer, or drag it onto a message. Previously placed stickers are exported the next time Gush opens. Only the transparent PNGs live in the shared container; audio and journal metadata stay in Gush.
+
+For device builds, sign `Gush` and `GushMessages` with the same Apple team, both with the `group.dev.pipper.gush.stickers` App Group. Use a registered iPhone for development provisioning. The extension is bundled with the app. Its menu icon can be regenerated with `xcrun swift Scripts/generate-messages-icon.swift`.
+
 Candy and chrome stickers use Metal height maps with tilt-driven lighting. The other styles are drawn as vectors. [`Experiments/StickerLab/`](Experiments/StickerLab/) contains the shared catalog, validation, style history, and macOS experiment runner.

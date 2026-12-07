@@ -72,6 +72,12 @@ struct RootView: View {
             : RecordingLibrary.defaultDirectory
         let store = GushStore(previewSamples: previewSamples, showcase: Self.screen == "stickers",
                               waitingFor: waitingFor, directory: directory, profileDefaults: Self.profileDefaults)
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-test-journal") && args.contains("-test-messages-publish") {
+            store.seedMessagesPublishFixture()
+        }
+        #endif
         _store = State(initialValue: store)
         _recordings = State(initialValue: RecordingLibrary(directory: directory))
         resumeWelcomeID = Self.screen == nil ? store.unplacedWelcomeSticker?.id : nil
@@ -160,6 +166,7 @@ struct RootView: View {
             .preferredColorScheme(.light)
         }
         .task { store.resumeGeneration(using: recordings) }
+        .task(id: store.messagesStickers.map(\.id)) { await publishMessagesStickers() }
         .task(id: welcomeAction) { await presentNextWelcomeAction() }
         .alert("Saved moments", isPresented: Binding(
             get: { store.saveError != nil }, set: { if !$0 { store.saveError = nil } }
@@ -231,6 +238,32 @@ struct RootView: View {
         case nil:
             break
         }
+    }
+
+    private func publishMessagesStickers() async {
+        let args = ProcessInfo.processInfo.arguments
+        guard let directory = MessagesStickerLibrary.directory else { return }
+        #if DEBUG
+        if args.contains("-test-messages-render") {
+            // Smoke-test every renderer without writing sample art to the real Messages tray.
+            let fixtures = GushStore.showcaseSlots.enumerated().map { index, slot in
+                MessagesStickerSource(id: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, UInt8(index))), kind: slot.kind)
+            }
+            await MessagesStickerPublisher.publish(fixtures, to: directory.deletingLastPathComponent()
+                .appending(path: "MessagesStickerExportTest", directoryHint: .isDirectory))
+            return
+        }
+        #endif
+        if args.contains("-test-journal") {
+            #if DEBUG
+            if args.contains("-test-messages-publish") {
+                await MessagesStickerPublisher.publish(store.messagesStickers, to: directory.deletingLastPathComponent()
+                    .appending(path: "MessagesStickerPublishTest", directoryHint: .isDirectory))
+            }
+            #endif
+            return
+        }
+        await MessagesStickerPublisher.publish(store.messagesStickers, to: directory)
     }
 
     private var zoom: Animation { .spring(duration: 0.5, bounce: 0.15) }

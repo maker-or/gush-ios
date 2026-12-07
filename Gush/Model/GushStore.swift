@@ -77,6 +77,13 @@ final class GushStore {
     var slots: [DaySlot] { opened(on: .now, includeRecentPlacements: true) + waiting }
     var journalDates: [Date] { entries.compactMap(\.date) }
 
+    var messagesStickers: [MessagesStickerSource] {
+        entries.compactMap { slot in
+            guard slot.isOpen, let recording = slot.recording else { return nil }
+            return MessagesStickerSource(id: recording.id, kind: slot.kind)
+        }
+    }
+
     @ObservationIgnored private var generation: Task<Void, Never>?
     @ObservationIgnored private var submitted: Set<Int> = []
     @ObservationIgnored private var libraryLoadFailed = false
@@ -154,6 +161,14 @@ final class GushStore {
             saveError = "Your saved moments couldn’t be loaded."
         }
     }
+
+    #if DEBUG
+    func seedMessagesPublishFixture() {
+        let recording = VoiceRecording(id: UUID(), recordedAt: .now, duration: 1)
+        entries.append(DaySlot(id: 1000, kind: .candy("little win"), moment: "today", state: .waiting(until: .distantPast),
+                               recording: recording, keptAt: .now))
+    }
+    #endif
 
     func setProfileName(_ value: String) {
         let name = value.trimmingCharacters(in: .whitespacesAndNewlines)
