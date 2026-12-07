@@ -6,7 +6,7 @@ import SwiftUI
  * when it was, what was said, and a play button. While it plays, the words fill in as they're said.
  * Drag the sheet down or tap outside it to put the sticker back.
  *
- * Prototype: there's no audio behind the sample moments yet, so playing only moves the words along.
+ * Sample moments have no audio, so their preview only moves the words along.
  */
 struct MomentSheet: View {
     let moment: LifeMoment
@@ -14,11 +14,16 @@ struct MomentSheet: View {
     let stickerOverlap: CGFloat
     let onClose: () -> Void
 
+    @Environment(RecordingLibrary.self) private var recordings
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var recordingPlayer = RecordingPlayer()
     @State private var playing = false
     @State private var elapsed: TimeInterval = 0
     @State private var drag: CGFloat = 0
 
-    private var progress: Double { min(1, elapsed / moment.duration) }
+    private var playhead: TimeInterval { moment.recording == nil ? elapsed : recordingPlayer.elapsed }
+    private var isPlaying: Bool { moment.recording == nil ? playing : recordingPlayer.isPlaying }
+    private var progress: Double { min(1, playhead / moment.duration) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -79,7 +84,13 @@ struct MomentSheet: View {
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: playing)
+        .task(id: recordingPlayer.isPlaying) { await recordingPlayer.trackProgress() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { recordingPlayer.pause(); playing = false }
+        }
+        .onDisappear { recordingPlayer.stop() }
+        .recordingPlaybackAlert(recordingPlayer)
+        .sensoryFeedback(.selection, trigger: isPlaying)
     }
 
     // MARK: - what was said
@@ -88,7 +99,7 @@ struct MomentSheet: View {
 
     /** how many words have been said so far; before playing, every word shows in full */
     private var spokenWords: Int {
-        elapsed == 0 && !playing ? words.count : Int((progress * Double(words.count)).rounded(.up))
+        playhead == 0 && !isPlaying ? words.count : Int((progress * Double(words.count)).rounded(.up))
     }
 
     private var transcript: AttributedString {
@@ -106,9 +117,13 @@ struct MomentSheet: View {
     private var player: some View {
         HStack(spacing: 14) {
             Button {
-                playing.toggle()
+                if let recording = moment.recording {
+                    recordingPlayer.toggle(recording, url: recordings.audioURL(for: recording))
+                } else {
+                    playing.toggle()
+                }
             } label: {
-                Image(systemName: playing ? "pause.fill" : "play.fill")
+                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(.white)
                     .contentTransition(.symbolEffect(.replace))
@@ -116,7 +131,7 @@ struct MomentSheet: View {
                     .background(Circle().fill(Gush.ink))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(playing ? "Pause" : "Play")
+            .accessibilityLabel(isPlaying ? "Pause" : "Play")
 
             VStack(spacing: 6) {
                 GeometryReader { geo in
@@ -128,18 +143,24 @@ struct MomentSheet: View {
                     .contentShape(.rect)
                     .gesture(
                         DragGesture(minimumDistance: 0).onChanged { value in
-                            let at = min(max(0, value.location.x / geo.size.width), 1)
-                            elapsed = at * moment.duration
+                            guard geo.size.width > 0 else { return }
+                            let fraction = min(max(0, value.location.x / geo.size.width), 1)
+                            let seconds = Double(fraction) * moment.duration
+                            if let recording = moment.recording {
+                                recordingPlayer.seek(recording, url: recordings.audioURL(for: recording), to: seconds)
+                            } else {
+                                elapsed = seconds
+                            }
                         }
                     )
                 }
                 .frame(height: 6)
                 .accessibilityElement()
                 .accessibilityLabel("Position")
-                .accessibilityValue("\(VoiceRecording.clock(elapsed)) of \(VoiceRecording.clock(moment.duration))")
+                .accessibilityValue("\(VoiceRecording.clock(playhead)) of \(VoiceRecording.clock(moment.duration))")
 
                 HStack {
-                    Text(VoiceRecording.clock(elapsed))
+                    Text(VoiceRecording.clock(playhead))
                     Spacer()
                     Text(VoiceRecording.clock(moment.duration))
                 }

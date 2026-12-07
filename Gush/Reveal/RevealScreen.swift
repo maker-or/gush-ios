@@ -20,6 +20,7 @@ import SwiftUI
  */
 struct RevealScreen: View {
     let slot: DaySlot
+    var allowsReplay = false
     /** stuck down: where its middle is on screen (global) and how wide it is, for home to take it */
     let onPlace: (CGPoint, CGFloat) -> Void
     /** the celebration's over: take this screen away */
@@ -47,9 +48,9 @@ struct RevealScreen: View {
     @State private var glint: Date?
     @State private var burst = 0
     /** where it was caught again while laying down, and when: it rises back into your fingers from there */
-    @State private var caught: (shape: Shape, at: Date)?
+    @State private var caught: (shape: StickerLaydown.Pose, at: Date)?
     /** its shape the moment it was let go: the fall starts from there */
-    @State private var releasedFrom: Shape?
+    @State private var releasedFrom: StickerLaydown.Pose?
     /** it was pulled off with a finger on it (force behind it), so it bounces up as it lifts */
     @State private var liftBounces = false
     /** where the finger caught it, against `dragOffset` */
@@ -73,28 +74,12 @@ struct RevealScreen: View {
     private static let away: CGFloat = 0.42
     /** a steady drag at this point starts releasing the last corner */
     private static let end: CGFloat = 0.74
-    /** how long it rises off the paper towards you */
-    private static let liftTime = 0.3
-    /** how long the far corner takes to drop and touch */
-    private static let dropTime = 0.16
     /** how long the light takes to run across it once it's down, before home takes it */
     private static let glintTime = 0.6
-    /** the farthest a throw carries it as it falls */
-    private static let carry: CGFloat = 40
     /** a strong ease-out, for what enters and leaves */
     private static func easeOut(_ duration: Double) -> Animation { .timingCurve(0.23, 1, 0.32, 1, duration: duration) }
 
     private var free: Bool { stage == .held || stage == .off }
-
-    private var adhesion: (duration: Double, flex: Double) {
-        switch slot.kind {
-        case .candy: (0.34, 0.34)
-        case .chrome: (0.38, 0.67)
-        case .diecut, .texts: (0.46, 0.58)
-        case .pixel, .badge, .arcade: (0.41, 0.46)
-        case .label, .disc, .collage: (0.53, 0.72)
-        }
-    }
 
     var body: some View {
         GeometryReader { geo in
@@ -127,13 +112,14 @@ struct RevealScreen: View {
                     }
                     .frame(height: max(side * 1.1, geo.size.height * 0.36))
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardSpace = $0 }
-                    // it arrives out of the countdown on home, where "open it" was tapped
+                    // It arrives from the sticker tray by the talk pill.
                     .scaleEffect(entered || reduceMotion ? 1 : 0.96, anchor: entryAnchor)
                     Spacer(minLength: 0)
                     Text(stage == .back ? "swipe to flip" : "peel from the corner")
                         .font(.system(size: 15, weight: .semibold, design: .monospaced))
                         .tracking(1.5)
                         .textCase(.uppercase)
+                        .accessibilityIdentifier("revealGestureHint")
                         .foregroundStyle(Gush.text.opacity(0.6))
                         .contentTransition(.opacity)
                         .opacity(stage == .back || stage == .front ? 1 : 0)
@@ -147,21 +133,22 @@ struct RevealScreen: View {
                     y: screen.height > 0 ? (at.y - screen.minY) / screen.height : 0.4
                 ), colours: StickerTheme.current.confetti(for: slot.kind))
 
-                // for trying it over and over while it's being designed: back to face down
-                Button(action: replay) {
-                    Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Gush.text)
-                        .frame(width: 48, height: 48)
+                if allowsReplay {
+                    Button(action: replay) {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Gush.text)
+                            .frame(width: 48, height: 48)
+                    }
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .padding(.trailing, 20)
+                    .padding(.top, 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .opacity(free ? 0 : stage == .back && turn == 0 ? 0.35 : 1)
+                    .animation(Self.easeOut(0.3), value: free)
+                    .allowsHitTesting(!free)
+                    .accessibilityLabel("Play it again")
                 }
-                .glassEffect(.regular.interactive(), in: .circle)
-                .padding(.trailing, 20)
-                .padding(.top, 8)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                .opacity(free ? 0 : stage == .back && turn == 0 ? 0.35 : 1)
-                .animation(Self.easeOut(0.3), value: free)
-                .allowsHitTesting(!free)
-                .accessibilityLabel("Play it again")
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { screen = $0 }
         }
@@ -193,7 +180,7 @@ struct RevealScreen: View {
             // compile the curl before it's needed (its first use would cost a frame)
             try? await ShaderLibrary.peel(.float(0), .float(1), .float(-1), .float(0), .color(.white)).compile(as: .layerEffect)
             try? await ShaderLibrary.gumMark(.float2(100, 100), .float(0), .float(1), .float(0)).compile(as: .layerEffect)
-            try? await ShaderLibrary.laySticker(.float2(100, 100), .float(0), .float(0), .float(100), .float(0), .float(1), .float(0), .color(.black)).compile(as: .layerEffect)
+            await StickerLaydown.prewarm()
         }
         .task(id: stage) {
             // face up and waiting: every few seconds the corner gives a little tug, then settles
@@ -242,10 +229,11 @@ struct RevealScreen: View {
                        y: cardSpace.midY + dragOffset.height + height / 2 * shrink)
     }
 
-    /** where the countdown sits on home (15% down the screen), as a point in the card's space */
     private var entryAnchor: UnitPoint {
-        guard cardSpace.height > 0, screen.height > 0 else { return .center }
-        return UnitPoint(x: 0.5, y: (screen.minY + screen.height * 0.15 - cardSpace.minY) / cardSpace.height)
+        guard cardSpace.width > 0, cardSpace.height > 0, screen.height > 0 else { return .center }
+        let pocketX = screen.midX + TalkPill.width / 2 + 13 + StickerPocket.hitWidth / 2
+        let pocketY = screen.maxY - 12 - TalkPill.height / 2
+        return UnitPoint(x: (pocketX - cardSpace.minX) / cardSpace.width, y: (pocketY - cardSpace.minY) / cardSpace.height)
     }
 
     // MARK: - the card
@@ -425,7 +413,7 @@ struct RevealScreen: View {
             guard !fingerDown else { return }
             // flicked off, or tapped: it still comes up off the paper before it falls back
             Task {
-                try? await Task.sleep(for: .seconds(reduceMotion ? 0 : Self.liftTime * 0.8))
+                try? await Task.sleep(for: .seconds(reduceMotion ? 0 : StickerLaydown.liftTime * 0.8))
                 guard run == current, stage == .held, !fingerDown else { return }
                 layDown()
             }
@@ -433,7 +421,7 @@ struct RevealScreen: View {
     }
 
     /** how long the laying down takes once the far corner's touched: stiffer stickers go quicker */
-    private var layTime: Double { adhesion.duration * 1.6 }
+    private var layTime: Double { StickerLaydown.layTime(slot.kind) }
 
     /**
      * Let go of it while it's in your fingers: a throw carries it a little further as it falls
@@ -442,13 +430,8 @@ struct RevealScreen: View {
     private func release(at translation: CGSize, predicted: CGSize, velocity: CGSize) {
         let base = catchBase ?? .zero
         catchBase = nil
-        var throwX = (predicted.width - translation.width) * 0.3
-        var throwY = (predicted.height - translation.height) * 0.3
-        let length = hypot(throwX, throwY)
-        if length > Self.carry {
-            throwX *= Self.carry / length
-            throwY *= Self.carry / length
-        }
+        let carry = StickerLaydown.carry(from: translation, to: predicted)
+        let throwX = carry.width, throwY = carry.height
         let carried = hypot(throwX, throwY)
         let target = CGSize(width: base.width + translation.width + throwX, height: base.height + translation.height + throwY)
         if carried > 1, !reduceMotion {
@@ -504,7 +487,7 @@ struct RevealScreen: View {
         let current = run
         Task {
             if !reduceMotion {
-                try? await Task.sleep(for: .seconds(Self.dropTime))
+                try? await Task.sleep(for: .seconds(StickerLaydown.dropTime))
                 guard run == current else { return }
                 touched += 1
                 try? await Task.sleep(for: .seconds(layTime))
@@ -532,28 +515,18 @@ struct RevealScreen: View {
 
     /** `settled`: the width it shrinks to as it lifts off, the size of the stickers on home */
     private func freeSticker(width: CGFloat, settled: CGFloat) -> some View {
-        let height = width / StickerArt.shared.aspect(slot.kind)
-        let span = (width + height) / sqrt(2)
-        let inset = span * 0.42
+        let size = CGSize(width: width, height: width / StickerArt.shared.aspect(slot.kind))
+        let span = StickerLaydown.span(size)
         return TimelineView(.animation(paused: liftedAt == nil || (stuck > 0 && glint == nil))) { context in
             let shape = pose(at: context.date, span: span)
-            let lifted = liftedAt.map { min(max(context.date.timeIntervalSince($0) / Self.liftTime, 0), 1) } ?? 0
+            let lifted = liftedAt.map { min(max(context.date.timeIntervalSince($0) / StickerLaydown.liftTime, 0), 1) } ?? 0
             let toward = reduceMotion && liftedAt != nil ? 1 : lifted * lifted * (3 - 2 * lifted)
             let since = glint.map { context.date.timeIntervalSince($0) } ?? -1
             let sweep = min(max(since / Self.glintTime, 0), 1)
             let eased = sweep * sweep * (3 - 2 * sweep)
             let pass = SIMD2<Float>(Float(-1.3 + 2.6 * eased), Float(-0.9 + 1.8 * eased)) * Float(sin(.pi * sweep))
             StickerView(kind: slot.kind, width: width, tilt: pass, shadowed: false)
-                .padding(inset)
-                .layerEffect(
-                    ShaderLibrary.laySticker(
-                        .float2(width, height), .float(Float(inset)),
-                        .float(Float(shape.base)), .float(Float(shape.contact)), .float(Float(shape.angle)),
-                        .float(Float(shape.radius)), .float(Float(0.75 / span)), .color(shadowColor)
-                    ),
-                    maxSampleOffset: CGSize(width: inset, height: inset)
-                )
-                .padding(-inset)
+                .modifier(StickerLaydownEffect(kind: slot.kind, size: size, pose: shape))
                 .scaleEffect(1 + (settled / width - 1) * toward, anchor: .bottomTrailing)
         }
         .contentShape(.rect)
@@ -564,14 +537,6 @@ struct RevealScreen: View {
         .accessibilityLabel(StickerName.of(slot.kind))
     }
 
-    /** the shadow it casts lying flat, the same as everywhere else in the app */
-    private var shadowColor: Color {
-        switch slot.kind {
-        case .candy, .chrome: slot.kind.shadow ?? StickerTheme.current.shadowColor(0.28)
-        default: StickerTheme.current.shadowColor(0.28)
-        }
-    }
-
     /**
      * Its shape in the air at `date` (see the laySticker shader). Held, it's lifted well off the page
      * and nearly flat, so it stays in full colour. Let go, its far corner drops to the page while the
@@ -579,66 +544,30 @@ struct RevealScreen: View {
      * down more slowly than the contact closes in: what's left in the air gets shorter and steeper
      * (and darker) until it's all down.
      */
-    private func pose(at date: Date, span: CGFloat) -> Shape {
-        let holdRadius = span * 1.5
-        let hold = Shape(base: span * 0.2, contact: 0, angle: 0.06, radius: holdRadius)
-        let steepest: CGFloat = 1.05
-        // floppier stickers roll off the page tighter
-        let layRadius = span * (0.06 + 0.2 * (1 - adhesion.flex))
+    private func pose(at date: Date, span: CGFloat) -> StickerLaydown.Pose {
+        let hold = StickerLaydown.held(span: span)
         guard !reduceMotion, let liftedAt else {
-            return Shape(base: 0, contact: landedAt == nil ? 0 : span, angle: 0, radius: holdRadius)
+            return .init(base: 0, contact: landedAt == nil ? 0 : span, angle: 0, radius: hold.radius)
         }
 
         func lift(at time: Date) -> CGFloat {
-            let t = min(max(time.timeIntervalSince(liftedAt) / Self.liftTime, 0), 1)
+            let t = min(max(time.timeIntervalSince(liftedAt) / StickerLaydown.liftTime, 0), 1)
             // pulled off with a finger on it, it eases out past where it settles, a small bounce
             // up towards you; tapped or flicked off, nothing pushed it, so it just settles
             let s = t - 1
             return liftBounces ? 1 + 2.4 * s * s * s + 1.4 * s * s : t * t * (3 - 2 * t)
         }
-        func held(at time: Date) -> Shape {
+        func held(at time: Date) -> StickerLaydown.Pose {
             if let caught {
-                let k = min(max(time.timeIntervalSince(caught.at) / Self.liftTime, 0), 1)
+                let k = min(max(time.timeIntervalSince(caught.at) / StickerLaydown.liftTime, 0), 1)
                 return caught.shape.mix(hold, k * k * (3 - 2 * k))
             }
             let up = lift(at: time)
-            return Shape(base: hold.base * up, contact: 0, angle: hold.angle * up, radius: holdRadius)
+            return .init(base: hold.base * up, contact: 0, angle: hold.angle * up, radius: hold.radius)
         }
         guard let landedAt else { return held(at: date) }
-        let from = releasedFrom ?? held(at: landedAt)
-        // how high the corner you held is when you let go: it stays there as the far corner drops
-        let height = from.base + span * sin(from.angle)
-        let touchAngle = asin(min(height / span, 0.9))
-        let falling = date.timeIntervalSince(landedAt)
-        if falling < Self.dropTime {
-            let k = falling / Self.dropTime
-            let eased = k * k
-            return Shape(base: from.base * (1 - eased), contact: from.contact * (1 - k),
-                         angle: from.angle + (touchAngle - from.angle) * eased,
-                         radius: from.radius + (layRadius - from.radius) * k)
-        }
-        let t = min((falling - Self.dropTime) / layTime, 1)
-        // starts slow from the corner, and is still moving as it reaches the end: it slaps down
-        let e = t * t * (2.2 - 1.2 * t)
-        let contact = span * e
-        let left = span - contact
-        // the held corner comes down slower than the contact closes in, so the flap steepens
-        let end = height * pow(1 - e, 0.35)
-        let angle = left > 0.5 ? min(asin(min(end / left, 1)), steepest) : 0
-        return Shape(base: 0, contact: contact, angle: angle, radius: layRadius)
-    }
-}
-
-/** The free sticker's shape in the air, as the laySticker shader takes it. */
-private struct Shape {
-    var base: CGFloat
-    var contact: CGFloat
-    var angle: CGFloat
-    var radius: CGFloat
-
-    func mix(_ other: Shape, _ k: CGFloat) -> Shape {
-        Shape(base: base + (other.base - base) * k, contact: contact + (other.contact - contact) * k,
-              angle: angle + (other.angle - angle) * k, radius: radius + (other.radius - radius) * k)
+        return StickerLaydown.settling(from: releasedFrom ?? held(at: landedAt),
+                                      elapsed: date.timeIntervalSince(landedAt), span: span, kind: slot.kind)
     }
 }
 

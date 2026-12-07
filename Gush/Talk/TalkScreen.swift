@@ -30,6 +30,8 @@ struct TalkScreen: View {
     var matColor: Int = MatColor.green
     /** plain cream paper behind, no faded posters (the welcome's first moment) */
     var plainPaper = false
+    /** Welcome records a real sticker, ready for its reveal after setup. */
+    var onWelcomeRecording: ((Int) -> Void)? = nil
 
     enum Phase: Equatable { case talking, settling, words, feel, pressed }
 
@@ -40,16 +42,13 @@ struct TalkScreen: View {
     @State private var ripple = VoiceRipple()
     @State private var touchFocal: CGPoint?
     @State private var feeling: String?
-    /** the colour they slid to for how it felt */
-    @State private var feelingColour: Color?
+    @State private var generator: StickerGeneration?
     @State private var stuck = false
     @State private var capture = RecordingCapture()
     @State private var player = RecordingPlayer()
     @State private var draft: RecordingDraft?
     @State private var permissionDenied = false
     @State private var recordingError: String?
-
-    private var sticker: StickerKind { isPreview ? Self.sticker : .candy(feeling.flatMap { $0.isEmpty ? nil : $0 } ?? "today") }
 
     /** what this pretend talk was, and what the phone made of it */
     static let script = [
@@ -110,13 +109,12 @@ struct TalkScreen: View {
             case .feel:
                 // chosen: it's kept, face down, and back home its countdown starts
                 Feel(ink: talkInk) { colour in
-                    feelingColour = colour
-                    stuck = true
-                    stick()
+                    feeling = colour
+                    return stick()
                 }
                 .transition(.opacity)
             case .pressed:
-                Pressed(kind: sticker, stuck: $stuck, ink: talkInk) { stick() }
+                Pressed(kind: Self.sticker, stuck: $stuck, ink: talkInk) { _ = stick() }
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
         }
@@ -271,6 +269,9 @@ struct TalkScreen: View {
         guard !Task.isCancelled, capture.startedAt == nil else { return }
         do {
             try capture.start()
+            let generation = StickerGeneration()
+            generation.prewarm()
+            generator = generation
         } catch {
             recordingError = VoiceAudioError.capture.localizedDescription
         }
@@ -309,27 +310,30 @@ struct TalkScreen: View {
         withAnimation(.smooth(duration: 0.5)) { phase = next }
     }
 
-    private func stick() {
-        if !isPreview {
-            guard let draft else {
-                stuck = false
+    private func stick() -> Bool {
+        if isPreview {
+            store.keepPreview(Self.sticker, said: Self.script.joined(separator: " "), followUp: Self.followUp)
+        } else {
+            guard let draft, let generator else {
                 recordingError = VoiceAudioError.capture.localizedDescription
-                return
+                return false
             }
             do {
-                try recordings.keep(draft)
+                let stickerID = try store.keep(draft, mood: feeling, using: recordings, generator: generator,
+                                               isWelcomeRecording: onWelcomeRecording != nil)
                 self.draft = nil
+                onWelcomeRecording?(stickerID)
             } catch {
-                stuck = false
                 recordingError = "Gush couldn’t save your recording. Try again."
-                return
+                return false
             }
         }
-        store.keep(sticker, said: isPreview ? Self.script.joined(separator: " ") : "", followUp: isPreview ? Self.followUp : store.question)
+        stuck = true
         Task {
             try? await Task.sleep(for: .seconds(0.55))
             dismiss()
         }
+        return true
     }
 
     /** A pretend voice: bursts of words with little pauses, 0–1. */
@@ -607,7 +611,7 @@ private struct Settling: View {
  */
 private struct Feel: View {
     var ink: Color = Gush.text
-    let onPick: (Color) -> Void
+    let onPick: (String) -> Bool
 
     /** the shape under the finger right now, if any */
     @State private var touch: CGPoint?
@@ -667,11 +671,11 @@ private struct Feel: View {
                 .frame(height: 330)
 
             Button {
-                guard let colour, !kept else { return }
+                guard let chosen, !kept else { return }
                 kept = true
                 Task {
                     try? await Task.sleep(for: .seconds(0.35))
-                    onPick(colour)
+                    if !onPick(Self.name(chosen)) { kept = false }
                 }
             } label: {
                 Text("this one")

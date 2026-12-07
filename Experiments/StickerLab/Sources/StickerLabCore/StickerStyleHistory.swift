@@ -22,10 +22,10 @@ public struct StickerStyleHistory: Codable, Sendable {
         return !recentDays.contains { usedDays.contains(dayKey($0, calendar: calendar)) }
     }
 
-    /** Record after displaying a sticker. Returns false when the material is ineligible that day. */
+    /** Returns false for ineligible materials unless the app had to reuse a style. */
     @discardableResult
-    public mutating func record(_ material: String, on date: Date, calendar: Calendar = .current) -> Bool {
-        guard canShow(material, on: date, calendar: calendar) else { return false }
+    public mutating func record(_ material: String, on date: Date, calendar: Calendar = .current, allowingRepeat: Bool = false) -> Bool {
+        guard allowingRepeat || canShow(material, on: date, calendar: calendar) else { return false }
         daysByMaterial[material, default: []].insert(dayKey(date, calendar: calendar))
         recentMaterials = Array(((recentMaterials ?? []) + [material]).suffix(2))
         return true

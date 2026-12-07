@@ -3,7 +3,7 @@ import SwiftUI
 /**
  * Your profile: your name on a candy sticker, then the settings that matter: which moments you get a nudge for, personal nudges
  * (written on your phone, never sent anywhere), keeping private things off the lock screen, and
- * your free week with its exact dates. Nothing here is wired up.
+ * your free week with its exact dates. The nudge and plan sections are still prototypes.
  */
 struct ProfileScreen: View {
     @Environment(GushStore.self) private var store
@@ -13,10 +13,12 @@ struct ProfileScreen: View {
     @State private var nudges: Set<String> = ["morning", "lunch", "evening"]
     @State private var personal = true
     @State private var lockScreen = true
+    @State private var editingName = false
 
     private let moments = ["morning", "commute", "lunch", "after work", "evening", "before bed"]
 
     var body: some View {
+        @Bindable var store = store
         List {
             Section {
                 header
@@ -63,6 +65,8 @@ struct ProfileScreen: View {
             }
 
             Section {
+                Toggle("Show test stickers", isOn: $store.showTestData)
+                    .accessibilityIdentifier("showTestStickers")
                 Button("watch the welcome again", action: onReplayOnboarding)
                 Button("every screen and state", action: onStates)
             } header: {
@@ -75,13 +79,25 @@ struct ProfileScreen: View {
         .navigationTitle("profile")
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: nudges)
+        .sheet(isPresented: $editingName) {
+            YourName(saveTitle: "save name", onCancel: { editingName = false }) { editingName = false }
+                .background(OnboardingPaper.color.ignoresSafeArea())
+        }
     }
 
     private var header: some View {
-        VStack(spacing: 6) {
-            StickerView(kind: .candy(store.name.lowercased()), width: 230)
-                .frame(height: 120)
-                .accessibilityLabel(store.name)
+        VStack(spacing: 10) {
+            if let name = store.profileName {
+                StickerView(kind: .candy(name.lowercased()), width: 230)
+                    .id(name)
+                    .frame(height: 120)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(name)
+                    .accessibilityIdentifier("savedProfileName")
+            }
+            Button(store.profileName == nil ? "add your name" : "edit name") { editingName = true }
+                .buttonStyle(.borderless)
+                .font(.subheadline.weight(.semibold))
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)

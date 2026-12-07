@@ -1,15 +1,16 @@
-# Gush for iPhone (visual exploration)
+# Gush for iPhone
 
-The native SwiftUI twin of `gush-android`. Only home exists: the day's sticker sheet. Nothing records yet.
+Gush is a SwiftUI voice journal. Hold the talk pill, record a moment, choose a mood color, then flip and peel your sticker and place it on Home. The calendar icon opens Your Life, where you can revisit past days and play saved recordings.
 
-- **Stickers are drawn live with Metal.** The words become a height map (`Gush/Stickers/StickerMaps.swift`, the same builders as the website, the Expo app and `Maps.kt`). A SwiftUI colour-effect shader (`Gush/Stickers/StickerShaders.metal`) then lights it as hard candy, glass, puffy vinyl, chrome foil or sour gummy.
-- **The light follows the phone's tilt** (Core Motion). It stays still when Reduce Motion is on, and in the simulator.
-- **On home:**
-  - Swipe the date to roll the days.
-  - Press and hold a sticker to pick it up and drag it; stickers it covers hop out of the way.
-  - Hold "hold to talk" until it fills to open the talk screen.
-  - The two Liquid Glass buttons don't go anywhere yet.
+## Try the v0 prototype
 
-Open `Gush.xcodeproj` in Xcode 27 (iOS 26+). The project uses synchronized folders, so any file added under `Gush/` is picked up automatically. The Debug build is optimised (`-O`) so the map builders stay quick. Building the shaders needs the Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`).
+- Open `Gush.xcodeproj` in Xcode 27 (deployment target iOS 26). On a phone, select your team under Signing & Capabilities. The shaders require the Metal Toolchain.
+- On an Apple Intelligence-capable phone with the model available, Gush prewarms a Foundation Models session at recording start, transcribes on-device, and uses StickerLab’s catalog and eligibility rules to generate the sticker. Home shows a processing status until it is ready.
+- If the model or local transcription isn't available, Gush picks from the same eligible styles and uses test copy. This path has a two-minute wait in v0. The planned shipping wait is two hours.
+- The first onboarding recording skips the test countdown. Pick a background and icon, then flip, peel, and place its sticker on Home. The plans sheet appears after the sticker lands; purchases are still simulated.
+- Tap the small timer beside Talk to see exact times and ready stickers in the tray. Launch with `-screen queue` to see one ready and one waiting without recording. Open a ready card, peel the sticker, and place it. Tap the pile to spread it, then tap the sticker to play the note. Relaunch to check that the moment and placement survived.
+- **Profile → Show test stickers** toggles sample stickers and archive dates without changing saved moments. Other screenshot fixtures are listed in [`RootView.swift`](Gush/RootView.swift).
 
-To run it on a phone, pick your team under Signing & Capabilities.
+The onboarding icon picker uses the original `Gush/AppIcon.icon` and its generated colorways. Edit the palette in `Scripts/generate-app-icons.js`, then run `node Scripts/generate-app-icons.js` to regenerate them. iOS applies the selected bundled icon when you tap Continue.
+
+Candy and chrome stickers use Metal height maps with tilt-driven lighting. The other styles are drawn as vectors. [`Experiments/StickerLab/`](Experiments/StickerLab/) contains the shared catalog, validation, style history, and macOS experiment runner.

@@ -2,6 +2,16 @@
 import Testing
 
 struct StickerRequirementsTests {
+    @Test func simulatorCopyPassesForEachEligibleStyle() {
+        for style in Catalog.styles {
+            for _ in 0..<10 {
+                let pick = StickerPicker.testCopy(for: style)
+                #expect(pick.stickerID == style.id)
+                #expect(PickCheck.problems(pick).isEmpty, "\(style.material)")
+            }
+        }
+    }
+
     @Test func appShowcaseTextPassesForAllTenStyles() throws {
         let examples: [String: (String, String)] = [
             "candy": ("candy", ""),
@@ -157,7 +167,9 @@ struct StickerRequirementsTests {
         #expect(generations == 1)
         #expect(rewrites == 9)
         #expect(result.attempts?.map(\.number) == Array(1...10))
-        #expect(result.pick == nil)
+        // The lab retains the rejected draft for diagnostics, marked with validation failures.
+        #expect(result.pick?.text == "walk pink sky unreal")
+        #expect(result.attempts?.allSatisfy { !$0.passed } == true)
         #expect(result.problems == ["text exceeds 12 characters on a line"])
     }
 
@@ -208,6 +220,8 @@ struct StickerRequirementsTests {
             (StickerTextRevision(text: "this line is over the cap", secondText: ""), 12, 4)
         })
         #expect(failed.attempts?.count == 5)
-        #expect(failed.pick == nil)
+        #expect(failed.pick?.text == "this line is over the cap")
+        #expect(failed.attempts?.allSatisfy { !$0.passed } == true)
+        #expect(!failed.problems.isEmpty)
     }
 }

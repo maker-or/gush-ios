@@ -1,17 +1,18 @@
 import Observation
+import StickerLabCore
 import SwiftUI
 
 /**
- * The sticker and onboarding state for the visual exploration. The day's sheet, milestones,
- * question and name live here. RecordingLibrary stores kept audio separately.
+ * The saved journal and its current sheet. RecordingLibrary owns the audio files;
+ * a saved slot links the recording, generation status, sticker and placement.
  */
 
 /** One sticker on the day's sheet. */
-struct DaySlot: Identifiable {
-    enum State: Equatable {
+struct DaySlot: Identifiable, Codable {
+    enum State: Equatable, Codable {
         /** earned and opened: the real sticker */
         case open(at: String)
-        /** said, but not ready to open until `until` (two hours after talking); kept off the pile */
+        case generating
         case waiting(until: Date)
     }
 
@@ -25,13 +26,29 @@ struct DaySlot: Identifiable {
     var state: State
     /** what was said, for the sticker's back */
     var said: String = ""
+    var recording: VoiceRecording?
+    var mood: String?
+    var keptAt: Date?
+    var styleMaterial: String?
+    var generatedAt: Date?
+    var isWelcomeRecording: Bool?
+
+    var isGenerating: Bool { state == .generating }
+    var isPending: Bool { !isOpen }
+    var date: Date? { recording?.recordedAt }
+
+    var lifeMoment: LifeMoment {
+        let time: String = if case let .open(at) = state { at } else { "" }
+        return LifeMoment(kind: kind, time: time, said: said, recording: recording)
+    }
 }
 
 /** Where a sticker was stuck down on home by hand as it was opened. */
-struct Placed {
+struct Placed: Codable {
     /** its middle, on screen (global) */
     var center: CGPoint
     var width: CGFloat
+    var date: Date?
 }
 
 /** A milestone: celebrated once, kept forever, never lost. */
@@ -45,42 +62,119 @@ struct Milestone: Identifiable {
 
 @Observable
 final class GushStore {
-    var name = "Maya"
+    private(set) var profileName: String?
+    var name: String { profileName ?? (previewSamples ? "Maya" : "") }
     /** picked in the welcome; nil until then */
     var birthday: Date?
-    var slots: [DaySlot]
+    private var entries: [DaySlot] = []
+    private var previews: [DaySlot] = []
+    private let previewSamples: Bool
+    private let showcase: Bool
+    var showTestData: Bool {
+        didSet { UserDefaults.standard.set(showTestData, forKey: Self.sampleKey) }
+    }
+    var showsSampleHistory: Bool { showTestData || previewSamples }
+    var slots: [DaySlot] { opened(on: .now, includeRecentPlacements: true) + waiting }
+    var journalDates: [Date] { entries.compactMap(\.date) }
+
+    @ObservationIgnored private var generation: Task<Void, Never>?
+    @ObservationIgnored private var submitted: Set<Int> = []
+    @ObservationIgnored private var libraryLoadFailed = false
+    var saveError: String?
+
+    private static let sampleKey = "gushShowTestData"
+    private static let profileNameKey = "gushProfileName"
+    private static let welcomeRevealKey = "gushWelcomeRevealID"
+    private let profileDefaults: UserDefaults
+    private let journalURL: URL
+
+    private struct Journal: Codable {
+        var entries: [DaySlot]
+        var placements: [Int: Placed]
+    }
     /** the day's question above "hold to talk": general at first, personal once there's a recording */
     var question = "how's your day going?"
     var milestones: [Milestone]
     /** every moment ever kept: only ever goes up */
-    var moments = 37
+    var moments: Int { entries.count + previews.count }
     /** the sticker being opened right now: off the countdown and the pile until it's stuck down */
     var opening: Int?
     /** stickers stuck down by hand as they were opened, where they were put */
     var placed: [Int: Placed] = [:]
 
-    @ObservationIgnored @AppStorage("onboarded") var onboarded = false
+    var onboarded: Bool { profileDefaults.bool(forKey: "onboarded") }
+    private(set) var welcomeRevealID: Int?
+    var unplacedWelcomeSticker: DaySlot? { entries.last { $0.isWelcomeRecording == true && !$0.isOpen } }
 
-    /** how long a sticker takes to be ready after talking */
-    static let wait: TimeInterval = 2 * 60 * 60
+    func welcomeSticker(id: Int) -> DaySlot? { entries.first { $0.id == id && $0.isWelcomeRecording == true } }
+
+    func finishWelcome(reveal id: Int?) {
+        if let id, welcomeSticker(id: id) != nil {
+            profileDefaults.set(id, forKey: Self.welcomeRevealKey)
+            welcomeRevealID = id
+        }
+        profileDefaults.set(true, forKey: "onboarded")
+    }
+
+    func didShowWelcomePaywall(for id: Int) {
+        guard welcomeRevealID == id else { return }
+        profileDefaults.removeObject(forKey: Self.welcomeRevealKey)
+        welcomeRevealID = nil
+    }
+
+    static let prototypeWait: TimeInterval = 2 * 60
+    static let shippingWait: TimeInterval = 2 * 60 * 60
 
     /**
      * `waitingFor`: seconds until a sample sticker is ready, to look at the wait (`-screen waiting`,
      * `ready`, `ticking`). Negative means it's already ready.
      */
-    init(firstDay: Bool = false, showcase: Bool = false, waitingFor: [TimeInterval] = []) {
-        slots = showcase ? Self.showcaseSlots : firstDay ? Self.firstDaySlots : Self.midDaySlots
+    init(previewSamples: Bool = false, showcase: Bool = false, waitingFor: [TimeInterval] = [],
+         directory: URL = RecordingLibrary.defaultDirectory, profileDefaults: UserDefaults = .standard) {
+        self.profileDefaults = profileDefaults
+        profileName = profileDefaults.string(forKey: Self.profileNameKey)
+        welcomeRevealID = profileDefaults.object(forKey: Self.welcomeRevealKey) as? Int
+        journalURL = directory.appending(path: "journal.json")
+        self.previewSamples = previewSamples
+        self.showcase = showcase
+        showTestData = UserDefaults.standard.bool(forKey: Self.sampleKey)
         milestones = Self.sampleMilestones
         for (i, seconds) in waitingFor.enumerated() {
-            slots.append(DaySlot(id: 100 + i, kind: Self.waitingSamples[i % Self.waitingSamples.count], moment: "today",
-                                 state: .waiting(until: .now + seconds), said: "the sun finally came out on the walk home."))
+            previews.append(DaySlot(id: -100 - i, kind: Self.waitingSamples[i % Self.waitingSamples.count], moment: "today",
+                                    state: .waiting(until: .now + seconds), said: "the sun finally came out on the walk home."))
         }
-        if !firstDay {
-            question = "how are the jelly legs holding up?"
+        do {
+            let journal = try JSONDecoder().decode(Journal.self, from: Data(contentsOf: journalURL))
+            entries = journal.entries
+            placed = journal.placements
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            // The first launch has no journal yet.
+        } catch {
+            libraryLoadFailed = true
+            saveError = "Your saved moments couldn’t be loaded."
         }
-        if firstDay {
-            moments = 1
+    }
+
+    func setProfileName(_ value: String) {
+        let name = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        profileDefaults.set(name, forKey: Self.profileNameKey)
+        profileName = name
+    }
+
+    func opened(on date: Date, includeRecentPlacements: Bool = false) -> [DaySlot] {
+        let calendar = Calendar.current
+        let real = entries.filter { entry in
+            guard entry.isOpen else { return false }
+            if entry.date.map({ calendar.isDate($0, inSameDayAs: date) }) == true { return true }
+            // If the timer ran overnight, still let the sticker land on today's Home.
+            // Its original recording date is where it belongs in the archive.
+            guard includeRecentPlacements, let placedAt = placed[entry.id]?.date else { return false }
+            return calendar.isDate(placedAt, inSameDayAs: date)
         }
+        guard calendar.isDateInToday(date) else { return real }
+        let samples = showcase ? Self.showcaseSlots : showsSampleHistory ? Self.midDaySlots : []
+        return samples + previews.filter(\.isOpen) + real
     }
 
     static let today: String = {
@@ -122,9 +216,6 @@ final class GushStore {
 
     private static let waitingSamples: [StickerKind] = [.candy("sun's out"), .label("walk|home"), .badge("big day")]
 
-    /** The very first morning: no stickers yet. */
-    static let firstDaySlots: [DaySlot] = []
-
     static let sampleMilestones: [Milestone] = [
         Milestone(id: "first", title: "first sticker", detail: "you said it out loud", sticker: .candy("first"), earned: true),
         Milestone(id: "full", title: "a full sheet", detail: "every moment of a day", sticker: .label("full|day"), earned: true),
@@ -132,35 +223,119 @@ final class GushStore {
         Milestone(id: "fifty", title: "50 moments", detail: "13 to go", sticker: .diecut("50 ♥"), earned: false),
     ]
 
-    // MARK: - what the screens do (all pretend)
+    // MARK: - Saved moments and the generation queue
 
-    /** After talking: the new sticker waits, face down, until it's ready two hours later. */
-    func keep(_ kind: StickerKind, said: String, followUp: String) {
-        moments += 1
+    func keepPreview(_ kind: StickerKind, said: String, followUp: String) {
         question = followUp
-        let nextID = (slots.map(\.id).max() ?? -1) + 1
-        let until = Date.now + Self.wait
-        slots.append(DaySlot(id: nextID, kind: kind, moment: "today", state: .waiting(until: until), said: said))
-        ReadyNotice.schedule(id: nextID, at: until)
+        let id = (previews.map(\.id).min() ?? 0) - 1
+        previews.append(DaySlot(id: id, kind: kind, moment: "today",
+                                state: .waiting(until: .now + Self.prototypeWait), said: said))
     }
 
-    /** Waiting stickers, soonest first (not the one being opened). */
+    func keep(_ draft: RecordingDraft, mood: String?, using library: RecordingLibrary,
+              generator: StickerGeneration, isWelcomeRecording: Bool = false) throws -> Int {
+        let id = (entries.map(\.id).max() ?? 999) + 1
+        var slot = DaySlot(id: id, kind: .candy("today"), moment: "today", state: .generating,
+                           recording: draft.recording, mood: mood, keptAt: .now,
+                           isWelcomeRecording: isWelcomeRecording ? true : nil)
+        if !generator.usesModel && submitted.isEmpty {
+            finish(&slot, pick: StickerGeneration.randomPick(from: eligibleStyles()), transcript: "", usedModel: false)
+        }
+        let updated = entries + [slot]
+        try library.keep(draft) { try persist(updated, placements: placed) }
+        entries = updated
+        if slot.isGenerating { enqueue(slot, library: library, generator: generator) }
+        else if let until = slot.until, until > .now { ReadyNotice.schedule(id: id, at: until) }
+        return id
+    }
+
+    func resumeGeneration(using library: RecordingLibrary) {
+        for slot in entries where slot.isGenerating {
+            enqueue(slot, library: library, generator: StickerGeneration())
+        }
+    }
+
+    private func enqueue(_ slot: DaySlot, library: RecordingLibrary, generator: StickerGeneration) {
+        guard let recording = slot.recording, submitted.insert(slot.id).inserted else { return }
+        let previous = generation
+        generation = Task { [weak self] in
+            await previous?.value
+            guard let self else { return }
+            defer { self.submitted.remove(slot.id) }
+            let styles = self.eligibleStyles()
+            let result = await generator.generate(from: library.audioURL(for: recording), mood: slot.mood, styles: styles)
+            guard let i = self.entries.firstIndex(where: { $0.id == slot.id }) else { return }
+            var updated = self.entries
+            self.finish(&updated[i], pick: result.pick ?? StickerGeneration.randomPick(from: styles),
+                        transcript: result.transcript, usedModel: result.pick != nil)
+            do {
+                try self.persist(updated, placements: self.placed)
+                self.entries = updated
+                if let until = updated[i].until, until > .now { ReadyNotice.schedule(id: slot.id, at: until) }
+            } catch {
+                self.saveError = "Gush couldn’t save your sticker. It will try again the next time you open the app."
+            }
+        }
+    }
+
+    private func eligibleStyles() -> [StickerStyle] {
+        var history = StickerStyleHistory()
+        var lastUse: [String: Date] = [:]
+        for entry in entries.sorted(by: { ($0.generatedAt ?? .distantPast) < ($1.generatedAt ?? .distantPast) }) {
+            guard let material = entry.styleMaterial, let date = entry.generatedAt else { continue }
+            history.record(material, on: date, allowingRepeat: true)
+            lastUse[material] = date
+        }
+        let styles = history.availableStyles(on: .now)
+        if !styles.isEmpty { return styles }
+        let oldest = Catalog.styles.min { (lastUse[$0.material] ?? .distantPast) < (lastUse[$1.material] ?? .distantPast) }
+        return oldest.map { [$0] } ?? Catalog.styles
+    }
+
+    private func finish(_ slot: inout DaySlot, pick: StickerPick, transcript: String, usedModel: Bool) {
+        slot.kind = StickerGeneration.kind(for: pick)
+        slot.said = transcript
+        slot.styleMaterial = Catalog.style(pick.stickerID)?.material
+        slot.generatedAt = .now
+        let readyNow = usedModel || slot.isWelcomeRecording == true
+        slot.state = .waiting(until: readyNow ? .now : (slot.keptAt ?? .now) + Self.prototypeWait)
+    }
+
+    /** Ready and timed stickers come first, followed by model jobs without an ETA. */
     var waiting: [DaySlot] {
-        slots.filter { $0.until != nil && $0.id != opening }.sorted { $0.until! < $1.until! }
+        (entries + previews).filter { $0.isPending && $0.id != opening }.sorted {
+            let left = $0.until ?? .distantFuture, right = $1.until ?? .distantFuture
+            return left == right ? $0.id < $1.id : left < right
+        }
     }
 
-    /** Opened and stuck down on home by hand, right where it was let go. */
     func stick(_ id: Int, at center: CGPoint, width: CGFloat) {
-        placed[id] = Placed(center: center, width: width)
-        open(id)
-        opening = nil
+        defer { opening = nil }
+        let placement = Placed(center: center, width: width, date: .now)
+        if let i = entries.firstIndex(where: { $0.id == id }) {
+            var updated = entries
+            let time = updated[i].date ?? .now
+            updated[i].state = .open(at: time.formatted(date: .omitted, time: .shortened).lowercased())
+            var placements = placed.filter { $0.key >= 1000 }
+            placements[id] = placement
+            do {
+                try persist(updated, placements: placements)
+                entries = updated
+                ReadyNotice.cancel(id: id)
+            } catch {
+                saveError = "Gush couldn’t place your sticker. Please try again."
+                return
+            }
+        } else if let i = previews.firstIndex(where: { $0.id == id }) {
+            previews[i].state = .open(at: Date.now.formatted(date: .omitted, time: .shortened))
+        }
+        placed[id] = placement
     }
 
-    /** Opened: it joins the pile, stamped with when it was said rather than when it was opened. */
-    func open(_ id: Int) {
-        guard let i = slots.firstIndex(where: { $0.id == id }) else { return }
-        let said = slots[i].until.map { ($0 - Self.wait).formatted(date: .omitted, time: .shortened).lowercased() } ?? "just now"
-        slots[i].state = .open(at: said)
-        ReadyNotice.cancel(id: id)
+    private func persist(_ entries: [DaySlot], placements: [Int: Placed]) throws {
+        guard !libraryLoadFailed else { throw VoiceAudioError.libraryUnavailable }
+        try FileManager.default.createDirectory(at: journalURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let journal = Journal(entries: entries, placements: placements.filter { $0.key >= 1000 })
+        try JSONEncoder().encode(journal).write(to: journalURL, options: .atomic)
     }
 }

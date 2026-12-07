@@ -6,8 +6,7 @@ import SwiftUI
  * day out; pinch the day together to stack it back. Today's pile is Home, so tapping it goes back.
  * In an opened day, tap a sticker to hear that moment again: it lifts onto a sheet with what was said.
  *
- * Prototype: past days are sample stickers; today's pile is the real sheet. Playback is pretend
- * (no audio yet): the words light up as if it were playing.
+ * Past days use the saved journal. Sample history is visible only in test-data and preview modes.
  */
 struct LifeScreen: View {
     @Environment(GushStore.self) private var store
@@ -93,32 +92,30 @@ struct LifeScreen: View {
         let today = cal.startOfDay(for: .now)
         guard let thisMonth = cal.dateInterval(of: .month, for: today)?.start,
               let lastMonth = cal.date(byAdding: .month, value: -1, to: thisMonth) else { return [] }
-        let todayMoments = store.slots.filter(\.isOpen).map { slot in
-            let time: String = if case let .open(at) = slot.state { at } else { "" }
-            return LifeMoment(kind: slot.kind, time: time, said: slot.said)
-        }
+        var starts = Set(store.journalDates.compactMap { cal.dateInterval(of: .month, for: $0)?.start })
+        starts.insert(thisMonth)
+        if store.showsSampleHistory { starts.insert(lastMonth) }
 
         func days(from start: Date, through end: Date) -> [LifeDay] {
             var out: [LifeDay] = []
             var date = start
             while date <= end {
                 let isToday = cal.isDate(date, inSameDayAs: today)
-                out.append(LifeDay(
-                    date: date,
-                    moments: isToday ? todayMoments : LifeSample.moments(for: date),
-                    isToday: isToday
-                ))
+                let real = store.opened(on: date).map(\.lifeMoment)
+                let samples = !isToday && store.showsSampleHistory && start >= lastMonth
+                    ? LifeSample.moments(for: date) : []
+                out.append(LifeDay(date: date, moments: real + samples, isToday: isToday))
                 guard let next = cal.date(byAdding: .day, value: 1, to: date) else { break }
                 date = next
             }
             return out
         }
 
-        let lastMonthEnd = cal.date(byAdding: .day, value: -1, to: thisMonth) ?? lastMonth
-        return [
-            Month(start: thisMonth, days: days(from: thisMonth, through: today)),
-            Month(start: lastMonth, days: days(from: lastMonth, through: lastMonthEnd)),
-        ]
+        return starts.sorted(by: >).compactMap { start in
+            guard let interval = cal.dateInterval(of: .month, for: start),
+                  let lastDay = cal.date(byAdding: .day, value: -1, to: interval.end) else { return nil }
+            return Month(start: start, days: days(from: start, through: min(today, lastDay)))
+        }
     }
 
     private func monthSection(_ month: Month) -> some View {
@@ -189,9 +186,10 @@ struct LifeMoment: Equatable {
     let kind: StickerKind
     let time: String
     let said: String
+    var recording: VoiceRecording? = nil
 
-    /** how long the recording runs: about the time it takes to say the words, plus a breath */
-    var duration: TimeInterval { max(4, Double(said.split(separator: " ").count) * 0.42 + 2) }
+    /** The original recording's length, or an estimate for sample moments. */
+    var duration: TimeInterval { recording?.duration ?? max(4, Double(said.split(separator: " ").count) * 0.42 + 2) }
 }
 
 // MARK: - a day's pile, small
@@ -454,6 +452,7 @@ enum LifeSample {
 
 #Preview {
     LifeScreen()
-        .environment(GushStore())
+        .environment(GushStore(previewSamples: true))
+        .environment(RecordingLibrary())
         .preferredColorScheme(.light)
 }

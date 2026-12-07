@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		6A00000000000000000000F3 /* StickerLabCore in Frameworks */ = {isa = PBXBuildFile; productRef = 6A00000000000000000000F2 /* StickerLabCore */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		6A0000000000000000000027 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -53,6 +57,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				6A00000000000000000000F3 /* StickerLabCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -104,6 +109,7 @@
 			);
 			name = Gush;
 			packageProductDependencies = (
+				6A00000000000000000000F2 /* StickerLabCore */,
 			);
 			productName = Gush;
 			productReference = 6A0000000000000000000001 /* Gush.app */;
@@ -160,6 +166,9 @@
 			);
 			mainGroup = 6A0000000000000000000004;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				6A00000000000000000000F1 /* XCLocalSwiftPackageReference "StickerLab" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 6A0000000000000000000005 /* Products */;
 			projectDirPath = "";
@@ -212,6 +221,21 @@
 			targetProxy = 6A0000000000000000000027 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		6A00000000000000000000F1 /* XCLocalSwiftPackageReference "StickerLab" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Experiments/StickerLab;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		6A00000000000000000000F2 /* StickerLabCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 6A00000000000000000000F1 /* XCLocalSwiftPackageReference "StickerLab" */;
+			productName = StickerLabCore;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 /* Begin XCBuildConfiguration section */
 		6A0000000000000000000012 /* Debug */ = {
@@ -268,6 +292,7 @@
 		6A0000000000000000000014 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconCoral AppIconAmber AppIconSky AppIconLilac AppIconPink";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -305,6 +330,7 @@
 		6A0000000000000000000015 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconCoral AppIconAmber AppIconSky AppIconLilac AppIconPink";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
