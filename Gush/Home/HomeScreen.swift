@@ -258,6 +258,10 @@ struct HomeScreen: View {
             tilt.start()
             if startSpread { tapSticker(ids.first ?? 0) }
         }
+        // a sticker just stuck down by hand lands on top of the pile
+        .onChange(of: store.opening) { old, new in
+            if let old, new == nil { bringToFront(old) }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { tilt.start() } else { tilt.stop() }
         }

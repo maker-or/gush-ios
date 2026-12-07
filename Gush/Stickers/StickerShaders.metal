@@ -436,3 +436,66 @@ float2 layBend(float s, float contact, float base, float angle, float radius) {
 
     return face + shadow * half(cover) * (1.0h - face.a);
 }
+
+// MARK: - gum left on the backing paper
+
+namespace {
+
+float gumHash(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+
+/** smooth value noise */
+float gumNoise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    float2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(gumHash(i), gumHash(i + float2(1, 0)), u.x),
+               mix(gumHash(i + float2(0, 1)), gumHash(i + float2(1, 1)), u.x), u.y);
+}
+
+} // namespace
+
+/**
+ * The gum a sticker leaves on its backing paper where it's been peeled off. Not its outline: gum
+ * tears, so it's torn patches, big and small, here and there and nowhere else, bunched darker at
+ * their rims, grainy inside, with stray specks between. It stays a few points inside the sticker's
+ * edge, so its cut shape never shows. `seed` makes each sticker's gum its own. What's only just been
+ * bared, right behind the curl, is still wet: darker and amber; it dries paler further from the curl.
+ * The peel runs from the bottom-right corner along the diagonal: the line is `flap` points in, the
+ * curl `radius` round, so the gum is bared up to `flap - radius`. Applied as a layer effect over the
+ * sticker itself, drawn underneath it on the paper.
+ */
+[[ stitchable ]] half4 gumMark(float2 position, SwiftUI::Layer layer, float2 size, float flap, float radius, float seed) {
+    // well inside the sticker only
+    const float inset = 5.0;
+    float inside = float(layer.sample(position).a);
+    inside = min(inside, float(layer.sample(position + float2(inset, 0)).a));
+    inside = min(inside, float(layer.sample(position - float2(inset, 0)).a));
+    inside = min(inside, float(layer.sample(position + float2(0, inset)).a));
+    inside = min(inside, float(layer.sample(position - float2(0, inset)).a));
+    float cover = smoothstep(0.5, 0.95, inside);
+    if (cover <= 0.0) return half4(0);
+
+    float2 at = position + seed * float2(37.3, 91.7);
+    // torn patches: big blobs broken up by smaller ones
+    float field = 0.55 * gumNoise(at / 22.0) + 0.3 * gumNoise(at / 9.0 + 5.2) + 0.15 * gumNoise(at / 4.0 + 9.1);
+    const float edge = 0.6;
+    float patch = smoothstep(edge, edge + 0.03, field);
+    // gum bunches up at a patch's rim
+    float rim = patch * (1.0 - smoothstep(edge + 0.02, edge + 0.09, field));
+    // stray specks between them
+    float2 cell = floor(at / 2.5);
+    float speck = gumHash(cell + 3.7) > 0.985 ? 1.0 : 0.0;
+
+    float grain = gumNoise(at / 2.5);
+    float alpha = patch * (0.13 + 0.12 * grain) + rim * 0.12 + speck * (1.0 - patch) * 0.22;
+
+    // freshly bared, it's wet
+    float d = dot(size - position, float2(M_SQRT1_2_F));
+    float bared = flap - radius;
+    float fresh = d < bared ? exp(-(bared - d) / max(radius * 2.5, 10.0)) : 0.0;
+    alpha *= 1.0 + 0.7 * fresh;
+    float3 colour = mix(float3(0.42, 0.38, 0.32), float3(0.7, 0.5, 0.25), 0.8 * fresh);
+
+    alpha = min(alpha, 0.5) * cover;
+    return half4(half3(colour * alpha), half(alpha));
+}

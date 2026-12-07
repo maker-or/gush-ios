@@ -74,7 +74,7 @@ struct RootView: View {
                     still.disablesAnimations = true
                     withTransaction(still) { store.stick(slot.id, at: center, width: width) }
                 } onDone: {
-                    withAnimation(.smooth(duration: 0.3)) { revealing = nil }
+                    withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.25)) { revealing = nil }
                 }
                 .transition(.opacity)
             }
@@ -173,7 +173,7 @@ struct RootView: View {
     /** Open a sticker over home: it's off the countdown (and the pile) until it's stuck down. */
     private func reveal(_ slot: DaySlot) {
         store.opening = slot.id
-        withAnimation(.smooth(duration: 0.3)) { revealing = slot }
+        withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.3)) { revealing = slot }
     }
 
     /** Open one screen or state by name (the states gallery and `-screen`). */
