@@ -67,6 +67,8 @@ struct HomeScreen: View {
     var isFront = true
     /** a waiting sticker is ready and "open it" was tapped */
     var onOpen: (DaySlot) -> Void = { _ in }
+    /** for trying the opening over and over while it's being designed: open a sticker again */
+    var onReplay: (() -> Void)?
 
     @State private var tilt = Tilt()
     /** where stickers have been moved to, as fractions of the canvas (missing: where they start) */
@@ -92,8 +94,16 @@ struct HomeScreen: View {
 
     private var art: StickerArt { .shared }
 
-    /** the pile: opened stickers only (waiting ones are the countdown) */
-    private var ids: [Int] { store.slots.filter(\.isOpen).map(\.id) }
+    /** the pile: opened stickers only (waiting ones are the countdown, the one opening is over home) */
+    private var ids: [Int] { store.slots.filter { $0.isOpen && $0.id != store.opening }.map(\.id) }
+
+    /** how wide a sticker is on home, as a fraction of the sheet */
+    private static let stickerWidth: CGFloat = 0.36
+
+    /** How wide a newly opened sticker is on a home screen this size. */
+    static func newStickerWidth(in canvas: CGSize) -> CGFloat {
+        min(480, canvas.width, canvas.height / sheetAspect) * stickerWidth
+    }
     private var isLightWall: Bool { surface == .wall }
     private var homeInk: Color {
         switch surface {
@@ -112,8 +122,9 @@ struct HomeScreen: View {
         GeometryReader { geo in
             let canvas = geo.size
             let sheetWidth = min(480, canvas.width, canvas.height / sheetAspect)
+            let origin = geo.frame(in: .global).origin
             let layout = Dictionary(uniqueKeysWithValues: ids.enumerated().map { index, id in
-                (id, placement(for: id, index: index, sheetWidth: sheetWidth, canvas: canvas))
+                (id, placement(for: id, index: index, sheetWidth: sheetWidth, canvas: canvas, origin: origin))
             })
             let centers = spread ? spreadCenters(layout, canvas: canvas) : currentCenters(layout, canvas: canvas)
             let orderedIDs = stackOrderedIDs
@@ -215,6 +226,13 @@ struct HomeScreen: View {
                 .ignoresSafeArea()
         }
         .toolbar {
+            // while the opening's being designed: peel and stick one of today's stickers again
+            ToolbarItemGroup(placement: .topBarLeading) {
+                if let onReplay, picked == nil, !ids.isEmpty {
+                    Button("Open a sticker again", systemImage: "arrow.counterclockwise", action: onReplay)
+                        .tint(.secondary)
+                }
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 // pile the day back up: the same as pinching a spread day together. It joins the
                 // other two in the same pill while the day is spread, and leaves when it's stacked.
@@ -283,15 +301,23 @@ struct HomeScreen: View {
         return Place(
             dx: CGFloat(cos(angle) * radius),
             dy: CGFloat(sin(angle) * radius),
-            width: 0.36,
+            width: Self.stickerWidth,
             rotation: Double((index % 5) - 2) * 5.5
         )
     }
 
-    private func placement(for id: Int, index: Int, sheetWidth: CGFloat, canvas: CGSize) -> Placement {
+    /** `origin`: where the canvas is on screen, for stickers stuck down by hand (kept on screen) */
+    private func placement(for id: Int, index: Int, sheetWidth: CGFloat, canvas: CGSize, origin: CGPoint) -> Placement {
+        let aspect = slot(id).map { art.aspect($0.kind) } ?? 1
+        if let placed = store.placed[id] {
+            // straight, where it was let go, the size it was stuck down at
+            let size = CGSize(width: placed.width, height: placed.width / aspect)
+            let extent = CGSize(width: min(size.width / 2, canvas.width / 2), height: min(size.height / 2, canvas.height / 2))
+            let center = CGPoint(x: placed.center.x - origin.x, y: placed.center.y - origin.y)
+            return Placement(size: size, extent: extent, start: center, rotation: 0)
+        }
         let p = place(for: id, index: index)
         let width = sheetWidth * p.width
-        let aspect = slot(id).map { art.aspect($0.kind) } ?? 1
         let size = CGSize(width: width, height: width / aspect)
         let angle = p.rotation * .pi / 180
         let extent = CGSize(

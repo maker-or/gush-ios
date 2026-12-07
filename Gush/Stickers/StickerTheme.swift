@@ -124,3 +124,37 @@ struct StickerTheme {
         Color(red: Double(shadow.x), green: Double(shadow.y), blue: Double(shadow.z)).opacity(opacity)
     }
 }
+
+extension StickerTheme {
+    /**
+     * The confetti a sticker bursts with as it's stuck down: bits of its own colours in this theme,
+     * the ones it's mostly made of coming up more often, and last its brightest, for the sparkles.
+     */
+    func confetti(for kind: StickerKind) -> [Color] {
+        func c(_ v: SIMD3<Float>) -> Color { Color(red: Double(v.x), green: Double(v.y), blue: Double(v.z)) }
+        func mix(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ t: Float) -> SIMD3<Float> { a + (b - a) * t }
+        switch kind {
+        case .candy:
+            return [candy.deep, mix(candy.deep, candy.bright, 0.5), mix(candy.deep, candy.bright, 0.5), candy.bright].map(c)
+        case .chrome:
+            // silver in a few lights, and its ink
+            return [foil * 0.55, foil * 0.72, foil * 0.72, foil * 0.86, ink, foil].map(c)
+        case .label:
+            return [label.backing, label.backing, label.outline, label.outline, label.letters, label.outline].map(c)
+        case .diecut:
+            return [diecut.heart, diecut.heart, diecut.letters, diecut.border, diecut.heart].map(c)
+        case .pixel:
+            return [pixel.fill, pixel.fill, pixel.border, pixel.border, pixel.ink, pixel.fill].map(c)
+        case .disc:
+            return [disc.paper, disc.paper, disc.ink, disc.paper].map(c)
+        case .badge:
+            return [badge.ground, badge.ground, badge.grid, badge.grid, badge.ink, badge.letters, badge.grid].map(c)
+        case .collage:
+            return (collage.scraps + collage.letters + [collage.scraps[0]]).map(c)
+        case .texts:
+            return [texts.mine, texts.mine, texts.mine, texts.theirs, texts.border, texts.mine].map(c)
+        case .arcade:
+            return [arcade.top, arcade.bottom, arcade.bottom, arcade.stripeA, arcade.outline, arcade.top].map(c)
+        }
+    }
+}
