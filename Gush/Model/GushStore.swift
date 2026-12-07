@@ -27,6 +27,13 @@ struct DaySlot: Identifiable {
     var said: String = ""
 }
 
+/** Where a sticker was stuck down on home by hand as it was opened. */
+struct Placed {
+    /** its middle, on screen (global) */
+    var center: CGPoint
+    var width: CGFloat
+}
+
 /** A milestone: celebrated once, kept forever, never lost. */
 struct Milestone: Identifiable {
     let id: String
@@ -47,6 +54,10 @@ final class GushStore {
     var milestones: [Milestone]
     /** every moment ever kept: only ever goes up */
     var moments = 37
+    /** the sticker being opened right now: off the countdown and the pile until it's stuck down */
+    var opening: Int?
+    /** stickers stuck down by hand as they were opened, where they were put */
+    var placed: [Int: Placed] = [:]
 
     @ObservationIgnored @AppStorage("onboarded") var onboarded = false
 
@@ -133,9 +144,16 @@ final class GushStore {
         ReadyNotice.schedule(id: nextID, at: until)
     }
 
-    /** Waiting stickers, soonest first. */
+    /** Waiting stickers, soonest first (not the one being opened). */
     var waiting: [DaySlot] {
-        slots.filter { $0.until != nil }.sorted { $0.until! < $1.until! }
+        slots.filter { $0.until != nil && $0.id != opening }.sorted { $0.until! < $1.until! }
+    }
+
+    /** Opened and stuck down on home by hand, right where it was let go. */
+    func stick(_ id: Int, at center: CGPoint, width: CGFloat) {
+        placed[id] = Placed(center: center, width: width)
+        open(id)
+        opening = nil
     }
 
     /** Opened: it joins the pile, stamped with when it was said rather than when it was opened. */

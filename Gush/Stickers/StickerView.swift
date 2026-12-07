@@ -148,6 +148,8 @@ struct StickerView: View {
     var lift: CGFloat = 0
     /** set for a sticker that isn't open yet: only its shape shows, never its words */
     var blank: BlankLook?
+    /** false to leave its shadow off, for a view that casts one itself */
+    var shadowed = true
 
     private var art: StickerArt { .shared }
 
@@ -163,7 +165,7 @@ struct StickerView: View {
                     ))
                     .compositingGroup()
                     .shadow(
-                        color: .black.opacity((blank.ready ? 0.25 : 0.14) + Double(lift) * 0.14),
+                        color: shade(.black.opacity((blank.ready ? 0.25 : 0.14) + Double(lift) * 0.14)),
                         radius: height * (0.025 + 0.045 * lift),
                         y: height * (0.025 + 0.055 * lift)
                     )
@@ -171,56 +173,56 @@ struct StickerView: View {
             } else if !isBlank, case let .arcade(words) = kind {
                 ArcadeSticker(words: words, width: width)
                     .shadow(
-                        color: StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12),
+                        color: shade(StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12)),
                         radius: height * (0.03 + 0.06 * lift),
                         y: height * (0.04 + 0.08 * lift)
                     )
             } else if !isBlank, case let .texts(words) = kind {
                 TextsSticker(words: words, width: width)
                     .shadow(
-                        color: StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12),
+                        color: shade(StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12)),
                         radius: height * (0.03 + 0.06 * lift),
                         y: height * (0.04 + 0.08 * lift)
                     )
             } else if !isBlank, case let .collage(words) = kind {
                 CollageSticker(words: words, width: width)
                     .shadow(
-                        color: StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12),
+                        color: shade(StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12)),
                         radius: height * (0.03 + 0.06 * lift),
                         y: height * (0.04 + 0.08 * lift)
                     )
             } else if !isBlank, case let .badge(words) = kind {
                 BadgeSticker(words: words, width: width)
                     .shadow(
-                        color: StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12),
+                        color: shade(StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12)),
                         radius: height * (0.03 + 0.06 * lift),
                         y: height * (0.04 + 0.08 * lift)
                     )
             } else if !isBlank, case let .disc(words) = kind {
                 DiscSticker(words: words, width: width)
                     .shadow(
-                        color: StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12),
+                        color: shade(StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12)),
                         radius: height * (0.03 + 0.06 * lift),
                         y: height * (0.04 + 0.08 * lift)
                     )
             } else if !isBlank, case let .pixel(words) = kind {
                 PixelSticker(words: words, width: width)
                     .shadow(
-                        color: StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12),
+                        color: shade(StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12)),
                         radius: height * (0.03 + 0.06 * lift),
                         y: height * (0.04 + 0.08 * lift)
                     )
             } else if !isBlank, case let .diecut(words) = kind {
                 DieCutSticker(words: words, width: width)
                     .shadow(
-                        color: StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12),
+                        color: shade(StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12)),
                         radius: height * (0.03 + 0.06 * lift),
                         y: height * (0.04 + 0.08 * lift)
                     )
             } else if !isBlank, case let .label(words) = kind {
                 LabelSticker(words: words, width: width)
                     .shadow(
-                        color: StickerTheme.current.shadowColor(0.3 + Double(lift) * 0.12),
+                        color: shade(StickerTheme.current.shadowColor(0.3 + Double(lift) * 0.12)),
                         radius: height * (0.03 + 0.06 * lift),
                         y: height * (0.04 + 0.08 * lift)
                     )
@@ -229,7 +231,7 @@ struct StickerView: View {
                     .colorEffect(shader(built.image, CGSize(width: width, height: height)))
                     .compositingGroup()
                     .shadow(
-                        color: (kind.shadow ?? .black.opacity(0.25 * lift)).opacity(1 + Double(lift) * 0.4),
+                        color: shade((kind.shadow ?? .black.opacity(0.25 * lift)).opacity(1 + Double(lift) * 0.4)),
                         radius: height * (0.045 + 0.06 * lift),
                         y: height * (0.04 + 0.08 * lift)
                     )
@@ -246,6 +248,7 @@ struct StickerView: View {
     }
 
     private var theme: StickerTheme { .current }
+    private func shade(_ color: Color) -> Color { shadowed ? color : .clear }
     private static func f3(_ v: SIMD3<Float>) -> Shader.Argument { .float3(v.x, v.y, v.z) }
     private static func pair(_ p: StickerTheme.Pair) -> [Shader.Argument] { [f3(p.deep), f3(p.bright)] }
 

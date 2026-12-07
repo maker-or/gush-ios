@@ -2,12 +2,13 @@ import SwiftUI
 
 /**
  * How the screens hang together. Home is the root; pinching it together zooms out to your life;
- * your profile slides in from the side; talking, opening a sticker and the welcome cover the whole
- * screen. The welcome shows on first launch. "every screen and state" (in profile) jumps anywhere.
+ * your profile slides in from the side; talking and the welcome cover the whole screen. Opening a
+ * sticker is drawn over home, which shows through as it's peeled, so it can be stuck down there. The welcome shows on first launch. "every screen and state" (in profile) jumps anywhere.
  *
  * Launching with `-screen <name>` opens one screen straight away (for screenshots): home,
  * firstday, spread, waiting, ready, ticking (ready in 6 seconds), talk, micoff, keep, reveal, life, life-moment, profile, states, or onboarding,
  * packs (the sticker wrapper concept), intro, nudges, nudge-times, moment, gift, surface, icon, paywall, youre-in.
+ * Add `-reveal-slot <id>` to `-screen reveal` to preview a specific sticker from today's sheet.
  */
 struct RootView: View {
     @AppStorage("homeSurfaceV2") private var surface: HomeSurface = .wall
@@ -17,6 +18,8 @@ struct RootView: View {
     @State private var path: [Route] = []
     @State private var talk: TalkMode?
     @State private var revealing: DaySlot?
+    /** how many times the opening's been replayed from home, to take each of today's stickers in turn */
+    @State private var replays = 0
     @State private var onboarding: OnboardingFlow.Step?
     @State private var states = false
     @State private var life = false
@@ -64,6 +67,19 @@ struct RootView: View {
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: life)
         .overlay {
+            if let slot = revealing {
+                RevealScreen(slot: slot) { center, width in
+                    // home takes it exactly where it's lying, so nothing moves
+                    var still = Transaction()
+                    still.disablesAnimations = true
+                    withTransaction(still) { store.stick(slot.id, at: center, width: width) }
+                } onDone: {
+                    withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.25)) { revealing = nil }
+                }
+                .transition(.opacity)
+            }
+        }
+        .overlay {
             if firstRun {
                 OnboardingFlow {
                     store.onboarded = true
@@ -93,13 +109,6 @@ struct RootView: View {
                 .environment(store)
                 .environment(recordings)
                 .preferredColorScheme(surface.colorScheme(matColor: matColor))
-        }
-        .fullScreenCover(item: $revealing) { slot in
-            RevealScreen(slot: slot) {
-                revealing = nil
-                withAnimation(.spring(duration: 0.5, bounce: 0.4).delay(0.35)) { store.open(slot.id) }
-            }
-            .preferredColorScheme(.light)
         }
         .fullScreenCover(item: $onboarding) { step in
             OnboardingFlow(startAt: step, startAtNudgeTimes: Self.screen == "nudge-times") {
@@ -139,7 +148,8 @@ struct RootView: View {
                 onZoomOut: { withAnimation(zoom) { life = true } },
                 startSpread: Self.screen == "spread",
                 isFront: talk == nil && revealing == nil && onboarding == nil && !states && !life && !firstRun && path.isEmpty,
-                onOpen: { revealing = $0 }
+                onOpen: reveal,
+                onReplay: replayReveal
             )
             .navigationDestination(for: Route.self) { route in
                 switch route {
@@ -152,6 +162,20 @@ struct RootView: View {
 
     private var zoom: Animation { .spring(duration: 0.5, bounce: 0.15) }
 
+    /** Open one of today's stickers again, face down, each in turn, to try the opening over and over. */
+    private func replayReveal() {
+        let opened = store.slots.filter(\.isOpen)
+        guard !opened.isEmpty else { return }
+        reveal(opened[replays % opened.count])
+        replays += 1
+    }
+
+    /** Open a sticker over home: it's off the countdown (and the pile) until it's stuck down. */
+    private func reveal(_ slot: DaySlot) {
+        store.opening = slot.id
+        withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.3)) { revealing = slot }
+    }
+
     /** Open one screen or state by name (the states gallery and `-screen`). */
     private func open(_ name: String) {
         switch name {
@@ -159,7 +183,9 @@ struct RootView: View {
         case "micoff": talk = .micOff
         case "keep": talk = .keep
         case "feel": talk = .feel
-        case "reveal": revealing = store.slots.first ?? GushStore.midDaySlots[0]
+        case "reveal":
+            let slotID = UserDefaults.standard.string(forKey: "reveal-slot").flatMap(Int.init)
+            reveal(store.slots.first { $0.id == slotID } ?? store.slots.first ?? GushStore.midDaySlots[0])
         case "profile": path = [.profile]
         case "life", "life-moment": life = true
         case "states": states = true

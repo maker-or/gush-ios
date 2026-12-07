@@ -323,3 +323,179 @@ float hash21(float2 q) {
     }
     return result;
 }
+
+// MARK: - laying a sticker down
+
+namespace {
+
+/**
+ * Where the point `s` points along the sticker's diagonal (from its top-left corner) is, side on:
+ * how far along (x) and how high off the page (z). Behind `contact` it lies flat at `base`; past it
+ * the sticker curves up round `radius` until it's at `angle`, then runs straight on.
+ */
+float2 layBend(float s, float contact, float base, float angle, float radius) {
+    float a = s - contact;
+    if (a <= 0.0) return float2(s, base);
+    float arc = radius * angle;
+    if (a <= arc) {
+        float phi = a / radius;
+        return float2(contact + radius * sin(phi), base + radius * (1.0 - cos(phi)));
+    }
+    float straight = a - arc;
+    return float2(contact + radius * sin(angle) + straight * cos(angle),
+                  base + radius * (1.0 - cos(angle)) + straight * sin(angle));
+}
+
+} // namespace
+
+/**
+ * A sticker in the air, or being laid down from its top-left corner. Seen side on along its
+ * diagonal, it's flat on the page up to `contact` and lifted `base` off it, then curves up (see
+ * layBend). What's higher is nearer: it's drawn larger by `depth` per point of height. The light is
+ * in front, so what lies flat (on the page or held flat above it) is in full colour, and what's
+ * tilted up turns away from it, greying and darkening the steeper it is, with a glint where it
+ * first rolls off the page. Its shadow is drawn here too: the same as home's under what's stuck down, further
+ * out and softer under what's in the air. `shadow` is its
+ * resting shadow's colour. Applied as a layer effect over the sticker drawn without its own shadow,
+ * padded by `inset` on every side so there's room for it to grow and for the shadow.
+ */
+[[ stitchable ]] half4 laySticker(float2 position, SwiftUI::Layer layer, float2 size, float inset,
+                                  float base, float contact, float angle, float radius, float depth,
+                                  half4 shadow) {
+    const float2 along = float2(M_SQRT1_2_F);
+    const float2 across = float2(M_SQRT1_2_F, -M_SQRT1_2_F);
+    float2 local = position - inset;
+    float u = dot(local, along);
+    float v = dot(local, across);
+    float span = dot(size, along);
+    float2 centre = float2(span * 0.5, dot(size * 0.5, across));
+    radius = max(radius, 1.0);
+
+    // the face: find the point on the sticker that lands on this pixel. Seen in perspective it
+    // moves monotonically along the diagonal, so it can be searched for.
+    auto seen = [&](float s) {
+        float2 p = layBend(s, contact, base, angle, radius);
+        return centre.x + (p.x - centre.x) * (1.0 + depth * p.y);
+    };
+    half4 face = half4(0);
+    if (u >= seen(0.0) && u <= seen(span)) {
+        float lo = 0.0, hi = span;
+        for (int i = 0; i < 16; i++) {
+            float mid = (lo + hi) * 0.5;
+            if (seen(mid) < u) lo = mid; else hi = mid;
+        }
+        float s = (lo + hi) * 0.5;
+        float height = layBend(s, contact, base, angle, radius).y;
+        float across0 = centre.y + (v - centre.y) / (1.0 + depth * height);
+        face = layer.sample(inset + s * along + across0 * across);
+        // tilted away from the light it greys and darkens, with a glint where it rolls off the page
+        float phi = s > contact ? min((s - contact) / radius, angle) : 0.0;
+        float away = smoothstep(0.0, 0.75, phi);
+        float glint = 0.1 * smoothstep(0.0, 0.08, phi) * (1.0 - smoothstep(0.08, 0.28, phi));
+        half grey = dot(face.rgb, half3(0.3h, 0.59h, 0.11h));
+        face.rgb = mix(face.rgb, half3(grey), half(0.6 * away)) * half(1.0 - 0.38 * away) + face.a * half(glint);
+        face.rgb = min(face.rgb, half3(face.a));
+    }
+
+    // the shadow: where each point's shadow falls on the page, searched for the same way
+    float restDrop = size.y * 0.04;
+    float2 rest = float2(dot(float2(0.0, restDrop), along), dot(float2(0.0, restDrop), across));
+    float2 perHeight = float2(dot(float2(0.25, 1.0), along), dot(float2(0.25, 1.0), across)) * 0.55;
+    auto cast = [&](float s) {
+        float2 p = layBend(s, contact, base, angle, radius);
+        return p.x + rest.x + p.y * perHeight.x;
+    };
+    float s = 0.0;
+    float beyond = 0.0;
+    float first = cast(0.0), last = cast(span);
+    if (u <= first) {
+        beyond = u - first;
+    } else if (u >= last) {
+        s = span;
+        beyond = u - last;
+    } else {
+        float lo = 0.0, hi = span;
+        for (int i = 0; i < 16; i++) {
+            float mid = (lo + hi) * 0.5;
+            if (cast(mid) < u) lo = mid; else hi = mid;
+        }
+        s = (lo + hi) * 0.5;
+    }
+    float height = layBend(s, contact, base, angle, radius).y;
+    float2 source = inset + (s + beyond) * along + (v - rest.y - height * perHeight.y) * across;
+    float blur = size.y * 0.035 + height * 0.14;
+    float cover = 0.0;
+    for (int i = 0; i < 12; i++) {
+        float r = blur * sqrt((float(i) + 0.5) / 12.0);
+        float t = float(i) * 2.39996;
+        cover += float(layer.sample(source + r * float2(cos(t), sin(t))).a);
+    }
+    cover *= 1.0 / 12.0;
+    // fainter the higher it is
+    cover /= 1.0 + height / (span * 0.3);
+
+    return face + shadow * half(cover) * (1.0h - face.a);
+}
+
+// MARK: - gum left on the backing paper
+
+namespace {
+
+float gumHash(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+
+/** smooth value noise */
+float gumNoise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    float2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(gumHash(i), gumHash(i + float2(1, 0)), u.x),
+               mix(gumHash(i + float2(0, 1)), gumHash(i + float2(1, 1)), u.x), u.y);
+}
+
+} // namespace
+
+/**
+ * The gum a sticker leaves on its backing paper where it's been peeled off. Not its outline: gum
+ * tears, so it's torn patches, big and small, here and there and nowhere else, bunched darker at
+ * their rims, grainy inside, with stray specks between. It stays a few points inside the sticker's
+ * edge, so its cut shape never shows. `seed` makes each sticker's gum its own. What's only just been
+ * bared, right behind the curl, is still wet: darker and amber; it dries paler further from the curl.
+ * The peel runs from the bottom-right corner along the diagonal: the line is `flap` points in, the
+ * curl `radius` round, so the gum is bared up to `flap - radius`. Applied as a layer effect over the
+ * sticker itself, drawn underneath it on the paper.
+ */
+[[ stitchable ]] half4 gumMark(float2 position, SwiftUI::Layer layer, float2 size, float flap, float radius, float seed) {
+    // well inside the sticker only
+    const float inset = 5.0;
+    float inside = float(layer.sample(position).a);
+    inside = min(inside, float(layer.sample(position + float2(inset, 0)).a));
+    inside = min(inside, float(layer.sample(position - float2(inset, 0)).a));
+    inside = min(inside, float(layer.sample(position + float2(0, inset)).a));
+    inside = min(inside, float(layer.sample(position - float2(0, inset)).a));
+    float cover = smoothstep(0.5, 0.95, inside);
+    if (cover <= 0.0) return half4(0);
+
+    float2 at = position + seed * float2(37.3, 91.7);
+    // torn patches: big blobs broken up by smaller ones
+    float field = 0.55 * gumNoise(at / 22.0) + 0.3 * gumNoise(at / 9.0 + 5.2) + 0.15 * gumNoise(at / 4.0 + 9.1);
+    const float edge = 0.6;
+    float patch = smoothstep(edge, edge + 0.03, field);
+    // gum bunches up at a patch's rim
+    float rim = patch * (1.0 - smoothstep(edge + 0.02, edge + 0.09, field));
+    // stray specks between them
+    float2 cell = floor(at / 2.5);
+    float speck = gumHash(cell + 3.7) > 0.985 ? 1.0 : 0.0;
+
+    float grain = gumNoise(at / 2.5);
+    float alpha = patch * (0.13 + 0.12 * grain) + rim * 0.12 + speck * (1.0 - patch) * 0.22;
+
+    // freshly bared, it's wet
+    float d = dot(size - position, float2(M_SQRT1_2_F));
+    float bared = flap - radius;
+    float fresh = d < bared ? exp(-(bared - d) / max(radius * 2.5, 10.0)) : 0.0;
+    alpha *= 1.0 + 0.7 * fresh;
+    float3 colour = mix(float3(0.42, 0.38, 0.32), float3(0.7, 0.5, 0.25), 0.8 * fresh);
+
+    alpha = min(alpha, 0.5) * cover;
+    return half4(half3(colour * alpha), half(alpha));
+}
