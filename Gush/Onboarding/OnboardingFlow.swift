@@ -11,24 +11,23 @@ import SwiftUI
  *   5. welcome: their name sticker pasted up like a poster, half curling off, rolled flat
  *   6. what Gush does
  *   7. how often to check in and when it fits into the day
- *   8. their first moment (simulated): hold to talk, then listening
- *   9. a first try sticker for showing up
- *  10. where their stickers live: a phone with their sheet, and its backgrounds
- *  11. their app icon
- *  12. the plans: weekly first, then monthly
- *  13. you're in: a sticker with your name, to share
+ *   8. record their first moment and choose a mood color
+ *   9. choose the background for Home
+ *  10. choose their app icon, then reveal and place their sticker on Home
+ * The plans are presented by Home after the first sticker lands.
  * Every step sits on plain cream paper, Home's wall colour, with black ink and black buttons.
  * Sign-in and purchases are simulated.
  */
 struct OnboardingFlow: View {
-    @Environment(GushStore.self) private var store
     var startAt: Step = .name
     var startAtNudgeTimes = false
-    let onDone: () -> Void
+    var starterStickerID: Int? = nil
+    let onDone: (Int?) -> Void
 
-    enum Step: Int, CaseIterable { case name, promise, yourName, birthday, hello, intro, nudges, moment, gift, surface, icon, paywall, done }
+    enum Step: Int, CaseIterable { case name, promise, yourName, birthday, hello, intro, nudges, moment, surface, icon, done }
 
     @State private var step: Step = .name
+    @State private var keptStickerID: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var forward = true
     @State private var fromSplash = false
@@ -46,12 +45,14 @@ struct OnboardingFlow: View {
                 case .hello: Hello { go(.intro) }
                 case .intro: JournalIntro { go(.nudges) }
                 case .nudges: NudgeFrequency(choosingTimes: $choosingNudgeTimes) { go(.moment) }
-                case .moment: Moment { go(.gift) }
-                case .gift: Gift { go(.surface) }
+                case .moment:
+                    Moment { stickerID in
+                        keptStickerID = stickerID
+                        go(.surface)
+                    }
                 case .surface: PickSurface { go(.icon) }
-                case .icon: PickIcon { go(.paywall) }
-                case .paywall: Paywall(onBack: back, onClose: onDone) { go(.done) }
-                case .done: YoureIn(onDone: onDone)
+                case .icon: PickIcon { onDone(keptStickerID ?? starterStickerID) }
+                case .done: YoureIn { onDone(nil) }
                 }
             }
             .id(step)
@@ -61,7 +62,7 @@ struct OnboardingFlow: View {
         }
         .overlay(alignment: .top) {
             // Temporary for previewing the full flow, including the splash.
-            if step != .name && step != .paywall {
+            if step != .name {
                 HStack {
                     Button { back() } label: {
                         Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)).frame(width: 30, height: 30)
@@ -119,11 +120,6 @@ struct OnboardingFlow: View {
 
 extension OnboardingFlow.Step {
     var isLight: Bool { rawValue >= Self.yourName.rawValue }
-}
-
-/** Their first moment: whatever they say, it becomes the same first try sticker. */
-private enum FirstMoment {
-    static let kind = StickerKind.chrome(block: "first", script: "try")
 }
 
 extension GushStore {
@@ -275,7 +271,7 @@ private struct Promise: View {
                 signedIn = true
                 signingIn = false
             }
-            .presentationDetents([.height(320)])
+            .presentationDetents([.height(375), .large])
             .presentationDragIndicator(.visible)
         }
     }
@@ -286,31 +282,37 @@ private struct SignInSheet: View {
     let onSignedIn: () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            Text("yours, and only yours.")
-                .font(.system(size: 28, weight: .semibold))
-                .tracking(-0.7)
-                .foregroundStyle(Gush.ink)
-                .padding(.top, 36)
-            Text("so nothing's lost, even on a new phone.")
-                .font(.system(size: 16))
-                .foregroundStyle(Gush.ink.opacity(0.6))
-                .padding(.top, 8)
-            Spacer(minLength: 0)
-            SignInWithAppleButton(.continue) { _ in } onCompletion: { _ in onSignedIn() }
-                .signInWithAppleButtonStyle(.black)
-                .frame(height: 56)
-                .clipShape(.capsule)
-                .simultaneousGesture(TapGesture().onEnded { onSignedIn() })
-            Text("by continuing, you agree to our\n\(Text("terms").fontWeight(.semibold).underline().foregroundStyle(Gush.ink.opacity(0.9))) and \(Text("privacy policy").fontWeight(.semibold).underline().foregroundStyle(Gush.ink.opacity(0.9)))")
-                .font(.system(size: 13))
-                .foregroundStyle(Gush.ink.opacity(0.6))
-                .multilineTextAlignment(.center)
-                .lineSpacing(3)
-                .padding(.top, 20)
-                .padding(.bottom, 14)
+        ScrollView {
+            VStack(spacing: 0) {
+                Text("yours, and only yours.")
+                    .font(.system(size: 28, weight: .semibold))
+                    .tracking(-0.7)
+                    .foregroundStyle(Gush.ink)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, 30)
+                Text("so nothing's lost, even on a new phone.")
+                    .font(.system(size: 16))
+                    .foregroundStyle(Gush.ink.opacity(0.6))
+                    .padding(.top, 8)
+                PrivacySticker()
+                    .padding(.top, 12)
+                    .padding(.bottom, 16)
+                SignInWithAppleButton(.continue) { _ in } onCompletion: { _ in onSignedIn() }
+                    .signInWithAppleButtonStyle(.black)
+                    .frame(height: 56)
+                    .clipShape(.capsule)
+                    .simultaneousGesture(TapGesture().onEnded { onSignedIn() })
+                Text("by continuing, you agree to our\n\(Text("terms").fontWeight(.semibold).underline().foregroundStyle(Gush.ink.opacity(0.9))) and \(Text("privacy policy").fontWeight(.semibold).underline().foregroundStyle(Gush.ink.opacity(0.9)))")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Gush.ink.opacity(0.6))
+                    .lineSpacing(3)
+                    .padding(.top, 16)
+                    .padding(.bottom, 14)
+            }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 28)
         }
-        .padding(.horizontal, 28)
+        .scrollBounceBehavior(.basedOnSize)
         .presentationBackground { OnboardingPaper.color }
         .preferredColorScheme(.light)
     }
@@ -318,8 +320,10 @@ private struct SignInSheet: View {
 
 // MARK: - 3. your name
 
-private struct YourName: View {
+struct YourName: View {
     @Environment(GushStore.self) private var store
+    var saveTitle = "that's me"
+    var onCancel: (() -> Void)? = nil
     let onNext: () -> Void
     @State private var typed = ""
     @FocusState private var focused: Bool
@@ -339,6 +343,7 @@ private struct YourName: View {
                 .multilineTextAlignment(.center)
                 .textInputAutocapitalization(.words)
                 .autocorrectionDisabled()
+                .accessibilityIdentifier("profileNameInput")
                 .submitLabel(.continue)
                 .focused($focused)
                 .padding(.vertical, 12)
@@ -356,19 +361,29 @@ private struct YourName: View {
                 .animation(.easeOut(duration: 0.2), value: typed.count >= Self.limit - 5)
                 .accessibilityHidden(typed.count < Self.limit - 5)
             Spacer(minLength: 8)
-            InkButton(title: "that's me") { next() }
+            InkButton(title: saveTitle) { next() }
                 .padding(.horizontal, 28)
                 .padding(.bottom, 12)
                 .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
                 .opacity(typed.trimmingCharacters(in: .whitespaces).isEmpty ? 0.3 : 1)
         }
-        .onAppear { focused = true }
+        .overlay(alignment: .topTrailing) {
+            if let onCancel {
+                CloseButton(action: onCancel)
+                    .padding(.trailing, 18)
+                    .padding(.top, 8)
+            }
+        }
+        .onAppear {
+            typed = store.profileName ?? ""
+            focused = true
+        }
     }
 
     private func next() {
-        let name = typed.trimmingCharacters(in: .whitespaces)
+        let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
-        store.name = name
+        store.setProfileName(name)
         onNext()
     }
 }
@@ -1002,7 +1017,7 @@ private struct NudgeFrequency: View {
 
 private struct Moment: View {
     @Environment(GushStore.self) private var store
-    let onNext: () -> Void
+    let onNext: (Int) -> Void
 
     /**
      * 8: the same as Home. Hold the talk pill until the orange fills, and the app's own recording
@@ -1011,7 +1026,7 @@ private struct Moment: View {
      */
     @State private var pressing = false
     @State private var talking = false
-    @State private var keptBefore = 0
+    @State private var recordedStickerID: Int?
 
     var body: some View {
         StoryPage(
@@ -1022,17 +1037,17 @@ private struct Moment: View {
         } footer: {
             VStack(spacing: 0) {
                 HoldHint()
-                TalkPill(pressing: $pressing, surface: .wall) {
-                    keptBefore = store.moments
+                TalkPill(pressing: $pressing, surface: .wall, accessibilityID: "welcomeHoldToTalk") {
+                    recordedStickerID = nil
                     talking = true
                 }
             }
             .frame(maxWidth: .infinity)
         }
         .fullScreenCover(isPresented: $talking, onDismiss: {
-            if store.moments > keptBefore { onNext() }
+            if let recordedStickerID { onNext(recordedStickerID) }
         }) {
-            TalkScreen(plainPaper: true)
+            TalkScreen(plainPaper: true, onWelcomeRecording: { recordedStickerID = $0 })
         }
     }
 }
@@ -1106,69 +1121,12 @@ private struct HandArrow: Shape {
     }
 }
 
-// MARK: - 9. A reward for showing up
+// MARK: - 9. Where their stickers live
 
-private struct Gift: View {
-    @Environment(GushStore.self) private var store
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let onNext: () -> Void
-    @State private var shown = false
-
-    /** the confetti: the sticker's own foil, dark silver to pale, a cool chrome glint, and silver sparkles */
-    private static let chrome: [Color] = [
-        Color(white: 0.4), Color(white: 0.56), Color(white: 0.7), Color(white: 0.82),
-        Color(red: 0.72, green: 0.77, blue: 0.84), Color(white: 0.62),
-    ]
-
-    var body: some View {
-        StoryPage(
-            title: "here's to your first try.",
-            highlightedName: store.callName,
-            artNearTop: true
-        ) {
-            VStack(spacing: 12) {
-                StickerView(kind: FirstMoment.kind, width: 252)
-                    .rotationEffect(.degrees(shown ? -8 : 6))
-                    .scaleEffect(shown ? 1 : 0.85)
-                    .opacity(shown ? 1 : 0)
-                    .frame(height: 220)
-                    .accessibilityLabel("First try sticker")
-            }
-        } footer: {
-            InkButton(title: "save this entry") {
-                if !store.slots.contains(where: { $0.kind == FirstMoment.kind }) {
-                    store.keep(FirstMoment.kind, said: "", followUp: "how’s the rest of the day going?")
-                    if let slot = store.slots.first(where: { $0.kind == FirstMoment.kind }) {
-                        store.open(slot.id)
-                    }
-                }
-                onNext()
-            }
-        }
-        .overlay {
-            if !reduceMotion { Confetti(trigger: shown ? 1 : 0, origin: UnitPoint(x: 0.5, y: 0.36), colours: Self.chrome) }
-        }
-        .sensoryFeedback(.success, trigger: shown)
-        .task {
-            if !reduceMotion {
-                do { try await Task.sleep(for: .milliseconds(180)) }
-                catch { return }
-            }
-            withAnimation(reduceMotion ? nil : .spring(duration: 0.55, bounce: 0.34)) { shown = true }
-        }
-    }
-}
-
-// MARK: - 10. Where their stickers live
-
-/**
- * Their home in miniature: a phone with today's sheet on it, their name sticker and their first try
- * stuck down. Under it, what the sheet can sit on: the cutting mat in each colour, or the sky. A pick
- * changes the phone at once and is what home opens on (the same setting as home's surface picker).
- */
+/** Choose the actual Home surface, without previewing the sticker before it's revealed. */
 private struct PickSurface: View {
     @Environment(GushStore.self) private var store
-    @AppStorage("homeSurface") private var surface: HomeSurface = .mat
+    @AppStorage("homeSurfaceV2") private var surface: HomeSurface = .wall
     @AppStorage("homeMatColor") private var matColor = MatColor.green
     let onNext: () -> Void
 
@@ -1187,6 +1145,11 @@ private struct PickSurface: View {
                             surface = .mat
                             matColor = swatch.rgb
                         }
+                    }
+                    swatchButton("Wall", selected: surface == .wall) {
+                        Circle().fill(OnboardingPaper.color)
+                    } action: {
+                        surface = .wall
                     }
                     swatchButton("Sky", selected: surface == .sky) {
                         Image(.homeSky).resizable().scaledToFill().clipShape(.circle)
@@ -1222,7 +1185,7 @@ private struct PickSurface: View {
 }
 
 /**
- * The top of a phone showing home: the chosen surface, today's date and their two stickers. Drawn at a
+ * The top of a phone showing Home: the chosen surface, today's date, and a name sticker. Drawn at a
  * real phone's size and shrunk, so it looks like home does; the bottom fades into the page.
  */
 private struct PhoneMockup: View {
@@ -1266,7 +1229,7 @@ private struct PhoneMockup: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Your home on the \(surface == .sky ? "sky" : "cutting mat"), with your two stickers")
+        .accessibilityLabel("Your home on \(surface.title.lowercased())")
     }
 
     private var home: some View {
@@ -1286,77 +1249,18 @@ private struct PhoneMockup: View {
             StickerView(kind: .candy(name.isEmpty ? "you" : name), width: 236)
                 .rotationEffect(.degrees(-8))
                 .position(x: 266, y: 250)
-            StickerView(kind: FirstMoment.kind, width: 168)
-                .rotationEffect(.degrees(9))
-                .position(x: 136, y: 392)
         }
     }
 }
 
-// MARK: - 11. Their app icon
+// MARK: - 10. Their app icon
 
-/** The icons Gush can wear: the GUSH sticker on something of Gush's own. */
-enum AppIconStyle: String, CaseIterable, Identifiable {
-    case night, orange, lemon, mat, sky, paper
-
-    var id: Self { self }
-
-    var title: String {
-        switch self {
-        case .night: "night"
-        case .orange: "orange"
-        case .lemon: "lemon"
-        case .mat: "mat"
-        case .sky: "sky"
-        case .paper: "paper"
-        }
-    }
-}
-
-/** One app icon: the GUSH sticker on its background, in an icon's rounded square. */
-struct GushIcon: View {
-    let style: AppIconStyle
-    let size: CGFloat
-    /** off for the asset catalog's square artwork; iOS rounds it itself */
-    var rounded = true
-
-    var body: some View {
-        ZStack {
-            background
-            StickerView(kind: .label("GUSH"), width: size * 0.8)
-                .rotationEffect(.degrees(-7))
-        }
-        .frame(width: size, height: size)
-        .clipShape(.rect(cornerRadius: rounded ? size * 0.225 : 0, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
-                .strokeBorder(Gush.ink.opacity(style == .paper ? 0.12 : 0), lineWidth: 1)
-        }
-    }
-
-    @ViewBuilder
-    private var background: some View {
-        switch style {
-        case .night:
-            RadialGradient(colors: [Color(red: 0.40, green: 0.15, blue: 0.09), Color(white: 0.085)],
-                           center: .center, startRadius: 0, endRadius: size * 0.7)
-        case .orange: Gush.orange
-        case .lemon: Gush.yellow
-        case .mat: MatColor.color(MatColor.green)
-        case .sky: Image(.homeSky).resizable().scaledToFill()
-        case .paper: Color.white
-        }
-    }
-}
-
-/**
- * Pick the icon on their home screen: the chosen one big, as it'll sit among their apps, and the
- * others under it. Only the choice is kept for now: switching the real icon needs each one's artwork
- * in the asset catalog for setAlternateIconName.
- */
+/** Preview the choices before applying one to the real Home Screen. */
 private struct PickIcon: View {
     @Environment(GushStore.self) private var store
-    @AppStorage("appIcon") private var icon = AppIconStyle.night
+    @State private var icon = AppIconStyle.current
+    @State private var applying = false
+    @State private var cannotApply = false
     let onNext: () -> Void
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
@@ -1374,6 +1278,7 @@ private struct PickIcon: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Gush icon, \(icon.title)")
+            .accessibilityIdentifier("selectedAppIcon")
         } footer: {
             VStack(spacing: 18) {
                 LazyVGrid(columns: columns, spacing: 14) {
@@ -1381,38 +1286,56 @@ private struct PickIcon: View {
                         Button {
                             withAnimation(.spring(duration: 0.35, bounce: 0.3)) { icon = style }
                         } label: {
-                            VStack(spacing: 6) {
-                                GushIcon(style: style, size: 64)
-                                    .padding(4)
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 64 * 0.225 + 4, style: .continuous)
-                                            .strokeBorder(Gush.ink, lineWidth: 2)
-                                            .opacity(icon == style ? 1 : 0)
-                                    }
-                                Text(style.title)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(Gush.ink.opacity(icon == style ? 1 : StoryHeadline.restOpacity))
-                            }
-                            .frame(maxWidth: .infinity)
-                            .contentShape(.rect)
+                            GushIcon(style: style, size: 64)
+                                .padding(4)
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 64 * 0.225 + 4, style: .continuous)
+                                        .strokeBorder(Gush.ink, lineWidth: 2)
+                                        .opacity(icon == style ? 1 : 0)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(style.title)
                         .accessibilityAddTraits(icon == style ? .isSelected : [])
                     }
                 }
-                InkButton(title: "continue", action: onNext)
+                InkButton(title: "continue", action: apply)
+                    .disabled(applying)
             }
         }
         .sensoryFeedback(.selection, trigger: icon)
+        .alert("Couldn’t change the app icon", isPresented: $cannotApply) {
+            Button("Try again", action: apply)
+            Button("Continue without changing", role: .cancel, action: onNext)
+        }
+    }
+
+    private func apply() {
+        guard !applying else { return }
+        let app = UIApplication.shared
+        guard app.supportsAlternateIcons, app.alternateIconName != icon.alternateName else {
+            onNext()
+            return
+        }
+        applying = true
+        Task { @MainActor in
+            defer { applying = false }
+            do {
+                try await app.setAlternateIconName(icon.alternateName)
+                onNext()
+            } catch {
+                cannotApply = true
+            }
+        }
     }
 }
 
-// MARK: - 12. Choose a plan
+// MARK: - Choose a plan after the reveal
 
-private struct Paywall: View {
+struct Paywall: View {
     @Environment(GushStore.self) private var store
-    let onBack: () -> Void
     let onClose: () -> Void
     let onNext: () -> Void
     @State private var selected = Plan.weekly
@@ -1429,19 +1352,12 @@ private struct Paywall: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Button(action: onBack) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 17, weight: .semibold))
-                        .frame(width: 30, height: 30)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .accessibilityLabel("Back")
                 Spacer()
                 CloseButton(action: onClose)
             }
             .padding(.horizontal, 18)
-            .padding(.vertical, 6)
+            .padding(.top, 14)
+            .padding(.bottom, 6)
 
             GeometryReader { geometry in
                 ScrollView {
@@ -1519,7 +1435,7 @@ private struct Paywall: View {
     }
 }
 
-// MARK: - 13. you're in
+// MARK: - you're in (preview)
 
 private struct YoureIn: View {
     @Environment(GushStore.self) private var store

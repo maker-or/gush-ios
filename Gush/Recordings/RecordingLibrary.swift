@@ -1,7 +1,7 @@
 import AVFoundation
 import Observation
 
-struct VoiceRecording: Codable, Identifiable {
+struct VoiceRecording: Codable, Identifiable, Equatable {
     let id: UUID
     let recordedAt: Date
     let duration: TimeInterval
@@ -24,10 +24,12 @@ final class RecordingLibrary {
     private(set) var recordings: [VoiceRecording] = []
     private(set) var loadError: String?
 
-    private let directory = URL.applicationSupportDirectory.appending(path: "VoiceRecordings", directoryHint: .isDirectory)
+    static let defaultDirectory = URL.applicationSupportDirectory.appending(path: "VoiceRecordings", directoryHint: .isDirectory)
+    private let directory: URL
     private var index: URL { directory.appending(path: "index.json") }
 
-    init() {
+    init(directory: URL = RecordingLibrary.defaultDirectory) {
+        self.directory = directory
         do {
             let data = try Data(contentsOf: index)
             recordings = try JSONDecoder().decode([VoiceRecording].self, from: data).sorted { $0.recordedAt > $1.recordedAt }
@@ -40,12 +42,13 @@ final class RecordingLibrary {
 
     func audioURL(for recording: VoiceRecording) -> URL { directory.appending(path: recording.filename) }
 
-    func keep(_ draft: RecordingDraft) throws {
+    func keep(_ draft: RecordingDraft, commitMoment: () throws -> Void) throws {
         guard loadError == nil else { throw VoiceAudioError.libraryUnavailable }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let recording = draft.recording
         let destination = audioURL(for: recording)
         let updated = ([recording] + recordings).sorted { $0.recordedAt > $1.recordedAt }
+        let previousIndex = try JSONEncoder().encode(recordings)
         let indexData = try JSONEncoder().encode(updated)
         try FileManager.default.copyItem(at: draft.url, to: destination)
         do {
@@ -53,6 +56,21 @@ final class RecordingLibrary {
         } catch {
             try? FileManager.default.removeItem(at: destination)
             throw error
+        }
+        do {
+            try commitMoment()
+        } catch let journalError {
+            do {
+                try previousIndex.write(to: index, options: .atomic)
+            } catch {
+                // The index may still point to the copied audio. Preserve it for recovery.
+                recordings = updated
+                let failure = VoiceAudioError.rollbackFailed
+                loadError = failure.localizedDescription
+                throw failure
+            }
+            try? FileManager.default.removeItem(at: destination)
+            throw journalError
         }
         try? FileManager.default.removeItem(at: draft.url)
         recordings = updated
@@ -69,13 +87,14 @@ enum AudioSession {
 }
 
 enum VoiceAudioError: LocalizedError {
-    case capture, playback, libraryUnavailable
+    case capture, playback, libraryUnavailable, rollbackFailed
 
     var errorDescription: String? {
         switch self {
         case .capture: "Gush couldn’t capture that recording."
         case .playback: "This recording couldn’t be played."
         case .libraryUnavailable: "Gush couldn’t save to your recording library."
+        case .rollbackFailed: "Gush kept your audio, but couldn’t finish saving the moment or restore the recording library. Please reopen Gush."
         }
     }
 }
@@ -202,11 +221,7 @@ final class RecordingPlayer {
         }
 
         do {
-            if activeID != recording.id {
-                stop()
-                audio = try AVAudioPlayer(contentsOf: url)
-                activeID = recording.id
-            }
+            try prepare(recording, url: url)
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .spokenAudio)
             try session.setActive(true)
@@ -224,6 +239,22 @@ final class RecordingPlayer {
         elapsed = audio.currentTime
         isPlaying = false
         AudioSession.restore()
+    }
+
+    private func prepare(_ recording: VoiceRecording, url: URL) throws {
+        guard activeID != recording.id else { return }
+        stop()
+        audio = try AVAudioPlayer(contentsOf: url)
+        activeID = recording.id
+    }
+
+    func seek(_ recording: VoiceRecording, url: URL, to seconds: TimeInterval) {
+        do {
+            try prepare(recording, url: url)
+            seek(to: seconds)
+        } catch {
+            self.error = VoiceAudioError.playback.localizedDescription
+        }
     }
 
     func seek(to seconds: TimeInterval) {

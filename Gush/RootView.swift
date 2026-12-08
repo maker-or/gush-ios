@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /**
  * How the screens hang together. Home is the root; pinching it together zooms out to your life;
@@ -7,26 +8,37 @@ import SwiftUI
  *
  * Launching with `-screen <name>` opens one screen straight away (for screenshots): home,
  * firstday, spread, waiting, ready, ticking (ready in 6 seconds), talk, micoff, keep, reveal, life, life-moment, profile, states, or onboarding,
- * packs (the sticker wrapper concept), intro, nudges, nudge-times, moment, gift, surface, icon, paywall, youre-in.
+ * packs (the sticker wrapper concept), intro, nudges, nudge-times, moment, surface, icon, paywall, youre-in.
  * Add `-reveal-slot <id>` to `-screen reveal` to preview a specific sticker from today's sheet.
  */
 struct RootView: View {
     @AppStorage("homeSurfaceV2") private var surface: HomeSurface = .wall
     @AppStorage("homeMatColor") private var matColor = MatColor.green
+    @Environment(\.scenePhase) private var scenePhase
     @State private var store: GushStore
-    @State private var recordings = RecordingLibrary()
+    @State private var recordings: RecordingLibrary
     @State private var path: [Route] = []
     @State private var talk: TalkMode?
     @State private var revealing: DaySlot?
-    /** how many times the opening's been replayed from home, to take each of today's stickers in turn */
-    @State private var replays = 0
     @State private var onboarding: OnboardingFlow.Step?
+    @State private var paywall = false
+    @State private var trayVisible = false
+    @State private var homeMomentID: Int?
+    #if DEBUG
+    @State private var publishedFixtureID: UUID?
+    #endif
     @State private var states = false
     @State private var life = false
     /** the very first welcome: drawn over home from the first frame, not slid up as a sheet */
     @State private var firstRun: Bool
+    private let resumeWelcomeID: Int?
 
     enum Route: Hashable { case profile }
+
+    private enum WelcomeAction: Equatable {
+        case reveal(Int)
+        case showPlans(Int)
+    }
 
     enum TalkMode: String, Identifiable {
         case talk, previewTalk, micOff, keep, feel
@@ -39,16 +51,46 @@ struct RootView: View {
         return args[i + 1]
     }()
 
+    private static var profileDefaults: UserDefaults {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let index = args.firstIndex(of: "-test-profile"),
+           let key = args.dropFirst(index + 1).first.flatMap(UUID.init(uuidString:)),
+           let defaults = UserDefaults(suiteName: "gush.profile-ui.\(key)") {
+            return defaults
+        }
+        #endif
+        return .standard
+    }
+
+    #if DEBUG
+    private static let messagesPublishFixtureID: UUID? = {
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("-test-journal"), let flag = args.firstIndex(of: "-test-messages-publish") else { return nil }
+        return args.dropFirst(flag + 1).first.flatMap(UUID.init(uuidString:))
+    }()
+    #endif
+
     init() {
-        let firstDay = Self.screen == "firstday"
+        let previewSamples = Self.screen.map { !["firstday", "onboarding", "moment"].contains($0) } ?? false
         let waitingFor: [TimeInterval] = switch Self.screen {
-        case "waiting": [1 * 3600 + 42 * 60 + 7, 1 * 3600 + 58 * 60]
+        case "waiting": [82, 116]
         case "ready": [-600]
+        case "queue": [-60, 120]
         case "ticking": [6]
         default: []
         }
-        let store = GushStore(firstDay: firstDay, showcase: Self.screen == "stickers", waitingFor: waitingFor)
+        let directory = ProcessInfo.processInfo.arguments.contains("-test-journal")
+            ? FileManager.default.temporaryDirectory.appending(path: "gush-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
+            : RecordingLibrary.defaultDirectory
+        let store = GushStore(previewSamples: previewSamples, showcase: Self.screen == "stickers",
+                              waitingFor: waitingFor, directory: directory, profileDefaults: Self.profileDefaults)
+        #if DEBUG
+        if let id = Self.messagesPublishFixtureID { store.seedMessagesPublishFixture(id: id) }
+        #endif
         _store = State(initialValue: store)
+        _recordings = State(initialValue: RecordingLibrary(directory: directory))
+        resumeWelcomeID = Self.screen == nil ? store.unplacedWelcomeSticker?.id : nil
         // the welcome is already on screen at the first frame, straight on from the launch screen
         _firstRun = State(initialValue: Self.screen == "onboarding" || (Self.screen == nil && !store.onboarded))
     }
@@ -68,7 +110,7 @@ struct RootView: View {
         .sensoryFeedback(.impact(weight: .medium), trigger: life)
         .overlay {
             if let slot = revealing {
-                RevealScreen(slot: slot) { center, width in
+                RevealScreen(slot: slot, allowsReplay: Self.screen == "reveal") { center, width in
                     // home takes it exactly where it's lying, so nothing moves
                     var still = Transaction()
                     still.disablesAnimations = true
@@ -81,10 +123,8 @@ struct RootView: View {
         }
         .overlay {
             if firstRun {
-                OnboardingFlow {
-                    store.onboarded = true
-                    withAnimation(.smooth(duration: 0.5)) { firstRun = false }
-                }
+                OnboardingFlow(startAt: resumeWelcomeID == nil ? .name : .surface,
+                               starterStickerID: resumeWelcomeID, onDone: finishOnboarding)
                 .environment(store)
                 .environment(recordings)
                 .transition(.opacity)
@@ -93,6 +133,16 @@ struct RootView: View {
         .overlay {
             if Self.screen == "export" { StickerExport() }
         }
+        #if DEBUG
+        .overlay(alignment: .bottomLeading) {
+            if let publishedFixtureID {
+                Text(publishedFixtureID.uuidString)
+                    .font(.caption2)
+                    .accessibilityIdentifier("publishedMessagesFixture")
+                    .allowsHitTesting(false)
+            }
+        }
+        #endif
         .preferredColorScheme(.light)
         .tint(Gush.orange)
         .environment(store)
@@ -111,12 +161,16 @@ struct RootView: View {
                 .preferredColorScheme(surface.colorScheme(matColor: matColor))
         }
         .fullScreenCover(item: $onboarding) { step in
-            OnboardingFlow(startAt: step, startAtNudgeTimes: Self.screen == "nudge-times") {
-                store.onboarded = true
-                onboarding = nil
-            }
-            .environment(store)
-            .environment(recordings)
+            OnboardingFlow(startAt: step, startAtNudgeTimes: Self.screen == "nudge-times", onDone: finishOnboarding)
+                .environment(store)
+                .environment(recordings)
+        }
+        .sheet(isPresented: $paywall) {
+            Paywall(onClose: { paywall = false }, onNext: { paywall = false })
+                .environment(store)
+                .presentationDetents([.fraction(0.84), .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(OnboardingPaper.color)
         }
         .fullScreenCover(isPresented: $states) {
             StatesGallery(
@@ -131,6 +185,16 @@ struct RootView: View {
             )
             .preferredColorScheme(.light)
         }
+        .task { store.resumeGeneration(using: recordings) }
+        .task(id: store.messagesStickers.map(\.id)) { await publishMessagesStickers() }
+        .task(id: welcomeAction) { await presentNextWelcomeAction() }
+        .alert("Saved moments", isPresented: Binding(
+            get: { store.saveError != nil }, set: { if !$0 { store.saveError = nil } }
+        )) {
+            Button("OK", role: .cancel) { store.saveError = nil }
+        } message: {
+            Text(store.saveError ?? "")
+        }
         .onAppear {
             if let screen = Self.screen {
                 open(screen)
@@ -143,13 +207,14 @@ struct RootView: View {
             HomeScreen(
                 surface: $surface,
                 matColor: $matColor,
+                picked: $homeMomentID,
                 onTalk: { talk = .talk },
                 onProfile: { path.append(.profile) },
                 onZoomOut: { withAnimation(zoom) { life = true } },
                 startSpread: Self.screen == "spread",
-                isFront: talk == nil && revealing == nil && onboarding == nil && !states && !life && !firstRun && path.isEmpty,
+                isFront: isHomeInFront,
                 onOpen: reveal,
-                onReplay: replayReveal
+                onTrayVisibility: { trayVisible = $0 }
             )
             .navigationDestination(for: Route.self) { route in
                 switch route {
@@ -160,18 +225,76 @@ struct RootView: View {
         }
     }
 
-    private var zoom: Animation { .spring(duration: 0.5, bounce: 0.15) }
-
-    /** Open one of today's stickers again, face down, each in turn, to try the opening over and over. */
-    private func replayReveal() {
-        let opened = store.slots.filter(\.isOpen)
-        guard !opened.isEmpty else { return }
-        reveal(opened[replays % opened.count])
-        replays += 1
+    private var isHomeInFront: Bool {
+        talk == nil && revealing == nil && onboarding == nil && !states && !life && !firstRun && !trayVisible && !paywall && path.isEmpty
     }
+
+    private var welcomeAction: WelcomeAction? {
+        guard isHomeInFront, homeMomentID == nil, scenePhase == .active, store.saveError == nil,
+              let id = store.welcomeRevealID, let slot = store.welcomeSticker(id: id) else { return nil }
+        if slot.isOpen { return .showPlans(id) }
+        if let until = slot.until, until <= .now { return .reveal(id) }
+        return nil
+    }
+
+    private func finishOnboarding(firstStickerID: Int?) {
+        if firstRun || Self.screen == nil || firstStickerID != nil { store.finishWelcome(reveal: firstStickerID) }
+        withAnimation(.smooth(duration: 0.35)) {
+            firstRun = false
+            onboarding = nil
+            path.removeAll()
+        }
+    }
+
+    private func presentNextWelcomeAction() async {
+        switch welcomeAction {
+        case let .reveal(id):
+            if let sticker = store.welcomeSticker(id: id) { reveal(sticker) }
+        case let .showPlans(id):
+            // Reveal stays above Home for two beats after handoff; wait for its final fade, too.
+            do { try await Task.sleep(for: .milliseconds(280)) } catch { return }
+            guard welcomeAction == .showPlans(id) else { return }
+            paywall = true
+            store.didShowWelcomePaywall(for: id)
+        case nil:
+            break
+        }
+    }
+
+    private func publishMessagesStickers() async {
+        let args = ProcessInfo.processInfo.arguments
+        guard let directory = MessagesStickerLibrary.directory else { return }
+        #if DEBUG
+        if args.contains("-test-messages-render") {
+            // Smoke-test every renderer without writing sample art to the real Messages tray.
+            let fixtures = GushStore.showcaseSlots.enumerated().map { index, slot in
+                MessagesStickerSource(id: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, UInt8(index))), kind: slot.kind)
+            }
+            await MessagesStickerPublisher.publish(fixtures, to: directory.deletingLastPathComponent()
+                .appending(path: "MessagesStickerExportTest", directoryHint: .isDirectory))
+            return
+        }
+        #endif
+        if args.contains("-test-journal") {
+            #if DEBUG
+            if let id = Self.messagesPublishFixtureID, store.messagesStickers.contains(where: { $0.id == id }) {
+                let isolated = directory.deletingLastPathComponent()
+                    .appending(path: "MessagesStickerPublishTest", directoryHint: .isDirectory)
+                await MessagesStickerPublisher.publish(store.messagesStickers, to: isolated)
+                let png = MessagesStickerLibrary.imageURL(for: id, in: isolated)
+                if UIImage(contentsOfFile: png.path)?.cgImage != nil { publishedFixtureID = id }
+            }
+            #endif
+            return
+        }
+        await MessagesStickerPublisher.publish(store.messagesStickers, to: directory)
+    }
+
+    private var zoom: Animation { .spring(duration: 0.5, bounce: 0.15) }
 
     /** Open a sticker over home: it's off the countdown (and the pile) until it's stuck down. */
     private func reveal(_ slot: DaySlot) {
+        guard revealing == nil else { return }
         store.opening = slot.id
         withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.3)) { revealing = slot }
     }
@@ -191,10 +314,10 @@ struct RootView: View {
         case "states": states = true
         case "onboarding": break // shown as the first-run welcome
         case "nudge-times": onboarding = .nudges
-        case "paywall", "timeline", "trial": onboarding = .paywall
+        case "paywall", "timeline", "trial": paywall = true
         case "sunday": onboarding = .surface
         case "youre-in": onboarding = .done
-        case "home", "firstday", "stickers", "spread", "export", "waiting", "ready", "ticking": break
+        case "home", "firstday", "stickers", "spread", "export", "waiting", "ready", "queue", "ticking": break
         default:
             if let step = OnboardingFlow.Step.allCases.first(where: { "\($0)" == name }) { onboarding = step }
         }

@@ -79,87 +79,20 @@ struct TalkPill: View {
     @Binding var pressing: Bool
     var surface: HomeSurface = .dusk
     var matColor: Int = MatColor.green
+    var accessibilityID = "holdToTalk"
     var onTalk: () -> Void = {}
     @State private var progress: CGFloat = 0
     @State private var finished = 0
     /** bumped on a tap too short to count: wobbles the pill */
     @State private var nudges = 0
-    @State private var pressedAt: Date?
-
-    /** the colour that rises as you hold: a warm stone grey from the cream wall, lighter at the top */
-    private var fill: LinearGradient {
-        LinearGradient(colors: [Color(red: 0.44, green: 0.42, blue: 0.39), Color(red: 0.62, green: 0.60, blue: 0.56)],
-                       startPoint: .bottom, endPoint: .top)
-    }
+    @State private var pressedAt: ContinuousClock.Instant?
+    @State private var fillReset: Task<Void, Never>?
 
     static let width: CGFloat = 114
     static let height: CGFloat = 172
 
-    /** the blue used on the dusk and sky surfaces */
-    static let blue = Color(red: 0.36, green: 0.53, blue: 0.70)
-
-    private var isWall: Bool { surface == .wall }
-
-    private var tintColor: Color {
-        switch surface {
-        case .wall: Color(red: 0.86, green: 0.84, blue: 0.80)
-        case .dusk, .sky: Self.blue
-        case .mat: MatColor.color(matColor)
-        }
-    }
-
     var body: some View {
-        let inset: CGFloat = 7
-        Group {
-            if isWall {
-                // Native Liquid Glass pill on the whitewashed wall: warm stone frosted panes
-                ZStack {
-                    Capsule()
-                        .fill(tintColor.opacity(0.26))
-                        .glassEffect(.regular, in: .capsule)
-                    ZStack(alignment: .bottom) {
-                        Capsule()
-                            .fill(Color.white.opacity(0.45))
-                            .overlay {
-                                Capsule().strokeBorder(
-                                    LinearGradient(
-                                        colors: [.white.opacity(0.95), Color.black.opacity(0.08)],
-                                        startPoint: .top, endPoint: .bottom
-                                    ),
-                                    lineWidth: 1
-                                )
-                            }
-                        GeometryReader { geo in
-                            Rectangle()
-                                .fill(fill)
-                                .frame(height: geo.size.height * progress)
-                                .frame(maxHeight: .infinity, alignment: .bottom)
-                        }
-                        .clipShape(Capsule())
-                    }
-                    .shadow(color: .black.opacity(0.08), radius: 6, y: 3)
-                    .padding(inset)
-                }
-            } else {
-                ZStack {
-                    // the back pane: wide, faint
-                    pane(tint: 0.24, rim: 0.55)
-                    // the front pane, laid on top of it: deeper, and lit from above
-                    ZStack(alignment: .bottom) {
-                        pane(tint: 0.42, rim: 0.72)
-                        GeometryReader { geo in
-                            Rectangle()
-                                .fill(fill)
-                                .frame(height: geo.size.height * progress)
-                                .frame(maxHeight: .infinity, alignment: .bottom)
-                        }
-                        .clipShape(Capsule())
-                    }
-                    .shadow(color: tintColor.opacity(0.32), radius: 8, y: 4)
-                    .padding(inset)
-                }
-            }
-        }
+        TalkPillGlass(surface: surface, matColor: matColor, progress: progress)
         .frame(width: Self.width, height: Self.height)
         // pressed like jelly: wider and shorter the longer you hold, sitting on its base
         .scaleEffect(x: 1 + 0.08 * progress, y: 1 - 0.08 * progress, anchor: .bottom)
@@ -183,28 +116,21 @@ struct TalkPill: View {
         }
         .contentShape(Capsule())
         .onLongPressGesture(minimumDuration: TalkButton.holdSeconds, maximumDistance: 60) {
-            // full to the very top before anything moves on: no sliver left empty
-            withAnimation(.linear(duration: 0.05)) { progress = 1 }
-            finished += 1
-            pressing = false
-            pressedAt = nil
-            // let them see it full and feel the pop, then open talking
-            Task {
-                try? await Task.sleep(for: .seconds(0.28))
-                onTalk()
-                try? await Task.sleep(for: .seconds(0.5))
-                withAnimation(.easeOut(duration: 0.4)) { progress = 0 }
-            }
+            completeHold()
         } onPressingChanged: { down in
             pressing = down
             if down {
+                fillReset?.cancel()
                 pressedAt = .now
-                // the fill reaches the top a beat before the hold counts, so it's always full first
-                withAnimation(.linear(duration: TalkButton.holdSeconds * 0.9)) { progress = 1 }
-            } else if progress < 1 {
-                let quick = pressedAt.map { Date.now.timeIntervalSince($0) < 0.35 } ?? false
+                // Only a recognised hold can fill the last sliver or open the recorder.
+                withAnimation(.linear(duration: TalkButton.holdSeconds)) { progress = 0.98 }
+            } else if let start = pressedAt {
                 pressedAt = nil
-                if quick { nudge() } else { withAnimation(.easeOut(duration: 0.22)) { progress = 0 } }
+                if start.duration(to: .now) < .milliseconds(350) {
+                    nudge()
+                } else {
+                    withAnimation(.easeOut(duration: 0.22)) { progress = 0 }
+                }
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: pressing) { _, down in down }
@@ -216,37 +142,39 @@ struct TalkPill: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Talk")
+        .accessibilityIdentifier(accessibilityID)
         .accessibilityAddTraits(.isButton)
-        // VoiceOver: a plain double-tap starts, no holding
-        .accessibilityAction {
-            finished += 1
-            onTalk()
-        }
+        // VoiceOver: a plain double-tap starts, no holding.
+        .accessibilityAction { completeHold() }
+    }
+
+    private func completeHold() {
+        pressedAt = nil
+        pressing = false
+        progress = 1
+        finished += 1
+        // The visual feedback does not gate presentation.
+        onTalk()
+        resetFill(after: .milliseconds(350))
     }
 
     /** Lift a little grey and let it fall, with a wobble: this one wants holding. */
     private func nudge() {
         nudges += 1
         withAnimation(.spring(duration: 0.22)) { progress = 0.28 }
-        Task {
-            try? await Task.sleep(for: .seconds(0.22))
+        resetFill(after: .milliseconds(220))
+    }
+
+    private func resetFill(after delay: Duration) {
+        fillReset?.cancel()
+        fillReset = Task { @MainActor in
+            do { try await Task.sleep(for: delay) } catch { return }
+            guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.35)) { progress = 0 }
+            fillReset = nil
         }
     }
 
-    /** one pane of glass: frosted, washed with the surface tint, a bright rim catching the light at the top */
-    private func pane(tint: Double, rim: Double) -> some View {
-        ZStack {
-            Capsule().fill(.ultraThinMaterial)
-            Capsule().fill(tintColor.opacity(tint))
-            Capsule().fill(LinearGradient(colors: [.white.opacity(0.28), .clear, .clear],
-                                          startPoint: .top, endPoint: .bottom))
-            Capsule().strokeBorder(
-                LinearGradient(colors: [.white.opacity(rim), .white.opacity(0.08), .white.opacity(rim * 0.45)],
-                               startPoint: .top, endPoint: .bottom),
-                lineWidth: 1.2)
-        }
-    }
 }
 
 /**

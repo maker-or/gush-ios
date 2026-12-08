@@ -1,12 +1,6 @@
 import SwiftUI
 
-/**
- * Gush on iPhone: a native SwiftUI visual exploration of the whole app, with made-up data
- * (Model/GushStore.swift). Recording and model processing are simulated. The stickers are drawn
- * live with Metal: the words become a height map (Stickers/StickerMaps.swift) and a shader lights
- * it as the website's materials
- * (Stickers/StickerShaders.metal).
- */
+/** Gush on iPhone: an on-device voice journal with a daily sticker sheet. */
 @main
 struct GushApp: App {
     init() {

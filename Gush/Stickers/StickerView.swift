@@ -10,7 +10,7 @@ import SwiftUI
  */
 
 /** What a sticker is: its material and words. */
-enum StickerKind: Hashable {
+enum StickerKind: Hashable, Codable {
     case candy(String)
     case chrome(block: String, script: String)
     /** the printed label: block capitals, lines broken at "|" (LabelSticker) */

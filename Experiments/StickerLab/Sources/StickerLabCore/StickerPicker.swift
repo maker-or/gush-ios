@@ -31,7 +31,7 @@ public struct StickerPick: Codable, Sendable, Equatable {
         self.description = description
     }
 
-    static func schema(for styles: [StickerStyle], structuredLabel: Bool = false) -> GenerationSchema {
+    public static func schema(for styles: [StickerStyle], structuredLabel: Bool = false) -> GenerationSchema {
         let label = structuredLabel ? styles.first { $0.material == "label" } : nil
         let separateLines = label.map { " Use line1 and line2 for \($0.id), leaving this field empty." } ?? ""
         var properties: [GenerationSchema.Property] = [
@@ -146,6 +146,17 @@ public enum StickerPicker {
             Use validate_sticker_text to check a draft before returning. If it fails, shorten and re-check.
             If a draft is too long, shorten it before returning.
             """
+    }
+
+    /// Simulator and device fallback. Random copy still obeys the selected style's rules.
+    public static func testCopy(for style: StickerStyle) -> StickerPick {
+        let entries: [(String, String)] = switch style.material {
+        case "chrome": [("today", "a little"), ("quiet", "for once"), ("sunny", "side up")]
+        case "texts": [("well then|yeah same", ""), ("still here|me too", ""), ("big day|you got this", "")]
+        default: [("small win", ""), ("good day", ""), ("hey|again", ""), ("still here", ""), ("oh wow", "")]
+        }
+        let candidates = entries.map { StickerPick(stickerID: style.id, text: $0.0, secondText: $0.1, description: "") }
+        return candidates.filter { PickCheck.problems($0).isEmpty }.randomElement() ?? candidates[0]
     }
 
     public static func prompt(for scenario: Scenario) -> String {
@@ -355,6 +366,7 @@ public struct RunResult: Codable, Sendable {
     public var firstSeconds: Double { firstPassSeconds ?? seconds }
 }
 
+#if os(macOS)
 public enum Runner {
     public static var model: SystemLanguageModel { .default }
 
@@ -565,3 +577,4 @@ public enum Runner {
         Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18
     }
 }
+#endif
