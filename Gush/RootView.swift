@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /**
  * How the screens hang together. Home is the root; pinching it together zooms out to your life;
@@ -22,6 +23,10 @@ struct RootView: View {
     @State private var onboarding: OnboardingFlow.Step?
     @State private var paywall = false
     @State private var trayVisible = false
+    @State private var homeMomentID: Int?
+    #if DEBUG
+    @State private var publishedFixtureID: UUID?
+    #endif
     @State private var states = false
     @State private var life = false
     /** the very first welcome: drawn over home from the first frame, not slid up as a sheet */
@@ -58,6 +63,14 @@ struct RootView: View {
         return .standard
     }
 
+    #if DEBUG
+    private static let messagesPublishFixtureID: UUID? = {
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("-test-journal"), let flag = args.firstIndex(of: "-test-messages-publish") else { return nil }
+        return args.dropFirst(flag + 1).first.flatMap(UUID.init(uuidString:))
+    }()
+    #endif
+
     init() {
         let previewSamples = Self.screen.map { !["firstday", "onboarding", "moment"].contains($0) } ?? false
         let waitingFor: [TimeInterval] = switch Self.screen {
@@ -73,10 +86,7 @@ struct RootView: View {
         let store = GushStore(previewSamples: previewSamples, showcase: Self.screen == "stickers",
                               waitingFor: waitingFor, directory: directory, profileDefaults: Self.profileDefaults)
         #if DEBUG
-        let args = ProcessInfo.processInfo.arguments
-        if args.contains("-test-journal") && args.contains("-test-messages-publish") {
-            store.seedMessagesPublishFixture()
-        }
+        if let id = Self.messagesPublishFixtureID { store.seedMessagesPublishFixture(id: id) }
         #endif
         _store = State(initialValue: store)
         _recordings = State(initialValue: RecordingLibrary(directory: directory))
@@ -123,6 +133,16 @@ struct RootView: View {
         .overlay {
             if Self.screen == "export" { StickerExport() }
         }
+        #if DEBUG
+        .overlay(alignment: .bottomLeading) {
+            if let publishedFixtureID {
+                Text(publishedFixtureID.uuidString)
+                    .font(.caption2)
+                    .accessibilityIdentifier("publishedMessagesFixture")
+                    .allowsHitTesting(false)
+            }
+        }
+        #endif
         .preferredColorScheme(.light)
         .tint(Gush.orange)
         .environment(store)
@@ -187,6 +207,7 @@ struct RootView: View {
             HomeScreen(
                 surface: $surface,
                 matColor: $matColor,
+                picked: $homeMomentID,
                 onTalk: { talk = .talk },
                 onProfile: { path.append(.profile) },
                 onZoomOut: { withAnimation(zoom) { life = true } },
@@ -209,7 +230,7 @@ struct RootView: View {
     }
 
     private var welcomeAction: WelcomeAction? {
-        guard isHomeInFront, scenePhase == .active, store.saveError == nil,
+        guard isHomeInFront, homeMomentID == nil, scenePhase == .active, store.saveError == nil,
               let id = store.welcomeRevealID, let slot = store.welcomeSticker(id: id) else { return nil }
         if slot.isOpen { return .showPlans(id) }
         if let until = slot.until, until <= .now { return .reveal(id) }
@@ -256,9 +277,12 @@ struct RootView: View {
         #endif
         if args.contains("-test-journal") {
             #if DEBUG
-            if args.contains("-test-messages-publish") {
-                await MessagesStickerPublisher.publish(store.messagesStickers, to: directory.deletingLastPathComponent()
-                    .appending(path: "MessagesStickerPublishTest", directoryHint: .isDirectory))
+            if let id = Self.messagesPublishFixtureID, store.messagesStickers.contains(where: { $0.id == id }) {
+                let isolated = directory.deletingLastPathComponent()
+                    .appending(path: "MessagesStickerPublishTest", directoryHint: .isDirectory)
+                await MessagesStickerPublisher.publish(store.messagesStickers, to: isolated)
+                let png = MessagesStickerLibrary.imageURL(for: id, in: isolated)
+                if UIImage(contentsOfFile: png.path)?.cgImage != nil { publishedFixtureID = id }
             }
             #endif
             return

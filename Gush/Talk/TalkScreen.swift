@@ -323,6 +323,9 @@ struct TalkScreen: View {
                                                isWelcomeRecording: onWelcomeRecording != nil)
                 self.draft = nil
                 onWelcomeRecording?(stickerID)
+            } catch let error as VoiceAudioError {
+                recordingError = error.localizedDescription
+                return false
             } catch {
                 recordingError = "Gush couldn’t save your recording. Try again."
                 return false

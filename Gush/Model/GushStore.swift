@@ -163,8 +163,8 @@ final class GushStore {
     }
 
     #if DEBUG
-    func seedMessagesPublishFixture() {
-        let recording = VoiceRecording(id: UUID(), recordedAt: .now, duration: 1)
+    func seedMessagesPublishFixture(id: UUID) {
+        let recording = VoiceRecording(id: id, recordedAt: .now, duration: 1)
         entries.append(DaySlot(id: 1000, kind: .candy("little win"), moment: "today", state: .waiting(until: .distantPast),
                                recording: recording, keptAt: .now))
     }

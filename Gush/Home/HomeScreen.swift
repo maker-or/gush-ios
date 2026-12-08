@@ -57,6 +57,8 @@ struct HomeScreen: View {
     @Environment(GushStore.self) private var store
     @Binding var surface: HomeSurface
     @Binding var matColor: Int
+    /** The open moment is shared with Root so an automatic presentation cannot interrupt it. */
+    @Binding var picked: Int?
     var onTalk: () -> Void = {}
     var onProfile: () -> Void = {}
     /** pinch the day together to zoom out to your life */
@@ -103,8 +105,6 @@ struct HomeScreen: View {
     /** how far the spread canvas has been dragged from centred */
     @State private var pan: CGSize = .zero
     @State private var panStart: CGSize?
-    /** the spread sticker lifted onto its moment's sheet */
-    @State private var picked: Int?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -201,6 +201,7 @@ struct HomeScreen: View {
                     MomentSheet(
                         moment: slot.lifeMoment,
                         stickerOverlap: liftedWidth(canvas) / art.aspect(slot.kind) / 2,
+                        allowsPlayback: isFront,
                         onClose: put
                     )
                     .frame(height: canvas.height - sheetTop + geo.safeAreaInsets.bottom)
@@ -648,7 +649,8 @@ private struct SlotView: View {
  * toolbar buttons in Photos and Mail. Each half is its own button and reacts on its own.
  */
 #Preview {
-    HomeScreen(surface: .constant(.mat), matColor: .constant(MatColor.green))
+    @Previewable @State var picked: Int?
+    HomeScreen(surface: .constant(.mat), matColor: .constant(MatColor.green), picked: $picked)
         .environment(GushStore(previewSamples: true))
         .environment(RecordingLibrary())
         .preferredColorScheme(.light)

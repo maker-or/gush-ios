@@ -14,6 +14,7 @@ final class HoldToTalkUITests: XCTestCase {
 
         for attempt in 1...5 {
             talk.press(forDuration: 1.2)
+            if attempt == 1 { allowMicrophoneIfPrompted() }
             XCTAssertTrue(close.waitForExistence(timeout: 2), "Hold \(attempt) should present Talk promptly")
             close.tap()
             XCTAssertTrue(talk.waitForExistence(timeout: 3))

@@ -9,10 +9,12 @@ final class WelcomeRevealUITests: XCTestCase {
         let talk = app.buttons["welcomeHoldToTalk"]
         XCTAssertTrue(talk.waitForExistence(timeout: 5))
         talk.press(forDuration: 1.22)
+        allowMicrophoneIfPrompted()
         let done = app.buttons["Done"]
         XCTAssertTrue(done.waitForExistence(timeout: 6))
         let recording = NSPredicate(format: "enabled == true")
-        wait(for: [XCTNSPredicateExpectation(predicate: recording, object: done)], timeout: 5)
+        let started = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: recording, object: done)], timeout: 5)
+        guard started == .completed else { return XCTFail("The simulator microphone did not start") }
         done.tap()
 
         let mood = app.buttons["this one"]

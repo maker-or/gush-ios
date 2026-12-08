@@ -3,11 +3,14 @@ import XCTest
 final class MessagesStickerPublishUITests: XCTestCase {
     func testPlacedStickerIsExportedFromAnIsolatedJournal() {
         let app = XCUIApplication()
-        app.launchArguments = ["-test-journal", "-test-messages-publish", "-screen", "firstday"]
+        let fixture = UUID().uuidString
+        app.launchArguments = ["-test-journal", "-test-messages-publish", fixture, "-screen", "firstday"]
         app.launch()
 
         let tray = app.buttons["pendingStickerQueue"]
         XCTAssertTrue(tray.waitForExistence(timeout: 5))
+        let exported = app.staticTexts["publishedMessagesFixture"]
+        XCTAssertFalse(exported.exists, "Unopened stickers must not be exported")
         tray.tap()
         app.buttons["readyStickerRow"].tap()
         let back = app.descendants(matching: .any)["A new sticker, face down"]
@@ -17,6 +20,7 @@ final class MessagesStickerPublishUITests: XCTestCase {
         XCTAssertTrue(front.waitForExistence(timeout: 5))
         front.tap()
         XCTAssertTrue(app.buttons["daySticker-1000"].waitForExistence(timeout: 8))
-        // The simulator smoke check inspects the separate MessagesStickerPublishTest App Group folder.
+        XCTAssertTrue(exported.waitForExistence(timeout: 8), "Placement must produce a readable PNG in the App Group")
+        XCTAssertEqual(exported.label, fixture)
     }
 }

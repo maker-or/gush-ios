@@ -48,6 +48,7 @@ final class RecordingLibrary {
         let recording = draft.recording
         let destination = audioURL(for: recording)
         let updated = ([recording] + recordings).sorted { $0.recordedAt > $1.recordedAt }
+        let previousIndex = try JSONEncoder().encode(recordings)
         let indexData = try JSONEncoder().encode(updated)
         try FileManager.default.copyItem(at: draft.url, to: destination)
         do {
@@ -58,10 +59,18 @@ final class RecordingLibrary {
         }
         do {
             try commitMoment()
-        } catch {
-            if let previous = try? JSONEncoder().encode(recordings) { try? previous.write(to: index, options: .atomic) }
+        } catch let journalError {
+            do {
+                try previousIndex.write(to: index, options: .atomic)
+            } catch {
+                // The index may still point to the copied audio. Preserve it for recovery.
+                recordings = updated
+                let failure = VoiceAudioError.rollbackFailed
+                loadError = failure.localizedDescription
+                throw failure
+            }
             try? FileManager.default.removeItem(at: destination)
-            throw error
+            throw journalError
         }
         try? FileManager.default.removeItem(at: draft.url)
         recordings = updated
@@ -78,13 +87,14 @@ enum AudioSession {
 }
 
 enum VoiceAudioError: LocalizedError {
-    case capture, playback, libraryUnavailable
+    case capture, playback, libraryUnavailable, rollbackFailed
 
     var errorDescription: String? {
         switch self {
         case .capture: "Gush couldn’t capture that recording."
         case .playback: "This recording couldn’t be played."
         case .libraryUnavailable: "Gush couldn’t save to your recording library."
+        case .rollbackFailed: "Gush kept your audio, but couldn’t finish saving the moment or restore the recording library. Please reopen Gush."
         }
     }
 }

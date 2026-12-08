@@ -12,6 +12,7 @@ struct MomentSheet: View {
     let moment: LifeMoment
     /** how far the sticker hangs down into the sheet, so the words start below it */
     let stickerOverlap: CGFloat
+    var allowsPlayback = true
     let onClose: () -> Void
 
     @Environment(RecordingLibrary.self) private var recordings
@@ -86,11 +87,19 @@ struct MomentSheet: View {
         }
         .task(id: recordingPlayer.isPlaying) { await recordingPlayer.trackProgress() }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { recordingPlayer.pause(); playing = false }
+            if phase != .active { pausePlayback() }
+        }
+        .onChange(of: allowsPlayback) { _, allowed in
+            if !allowed { pausePlayback() }
         }
         .onDisappear { recordingPlayer.stop() }
         .recordingPlaybackAlert(recordingPlayer)
         .sensoryFeedback(.selection, trigger: isPlaying)
+    }
+
+    private func pausePlayback() {
+        recordingPlayer.pause()
+        playing = false
     }
 
     // MARK: - what was said
@@ -132,6 +141,7 @@ struct MomentSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(isPlaying ? "Pause" : "Play")
+            .disabled(!allowsPlayback)
 
             VStack(spacing: 6) {
                 GeometryReader { geo in
