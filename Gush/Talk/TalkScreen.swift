@@ -26,9 +26,8 @@ struct TalkScreen: View {
     /** start straight at how it felt (`-screen feel`) */
     var startFeeling = false
     var isPreview = false
-    var surface: HomeSurface = .wall
-    var matColor: Int = MatColor.green
-    /** plain cream paper behind, no faded posters (the welcome's first moment) */
+    var surface: HomeSurface = .white
+    /** plain paper behind instead of the theme's background (the welcome's first moment) */
     var plainPaper = false
     /** Welcome records a real sticker, ready for its reveal after setup. */
     var onWelcomeRecording: ((Int) -> Void)? = nil
@@ -62,17 +61,9 @@ struct TalkScreen: View {
     static let sticker = StickerKind.chrome(block: "meeting", script: "nailed it")
     static let followUp = "how's the rest of the day after that meeting?"
 
+    /** Ink follows the theme: navy on the sky, otherwise the page's own ink (dark on White, light on Dark). */
     private var talkInk: Color {
-        switch surface {
-        case .wall:
-            Color(red: 0.14, green: 0.14, blue: 0.15)
-        case .dusk, .sky:
-            Gush.text
-        case .mat:
-            surface.colorScheme(matColor: matColor) == .dark
-                ? Color(red: 1, green: 0.97, blue: 0.83)
-                : Gush.text
-        }
+        surface == .sky && !plainPaper ? Gush.text : Gush.ink
     }
 
     var body: some View {
@@ -81,15 +72,9 @@ struct TalkScreen: View {
                 if plainPaper {
                     OnboardingPaper.color
                 } else {
-                    HomeSurfaceBackground(surface: surface, matColor: matColor)
+                    HomeSurfaceBackground(surface: surface)
                 }
             }
-                .overlay {
-                    if surface == .wall && !plainPaper {
-                        Color(red: 0.955, green: 0.945, blue: 0.922).opacity(0.45)
-                            .ignoresSafeArea()
-                    }
-                }
                 .ignoresSafeArea()
             switch phase {
             case .talking:
@@ -118,8 +103,8 @@ struct TalkScreen: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
         }
-        .preferredColorScheme(surface.colorScheme(matColor: matColor))
-        .tint(Gush.orange)
+        .gushTheme()
+        .tint(Gush.accent)
         .overlay(alignment: .topLeading) {
             if !stuck && ((phase != .talking && phase != .settling) || micOff || permissionDenied) {
                 CloseButton { dismiss() }
@@ -543,7 +528,7 @@ private struct WordsBack: View {
                     .padding(.vertical, i == lit ? 3 : 0)
                     .background {
                         if i == lit && shown > i {
-                            RoundedRectangle(cornerRadius: 8).fill(Gush.orange)
+                            RoundedRectangle(cornerRadius: 8).fill(Gush.accent)
                         }
                     }
                     .opacity(shown > i ? 1 : 0)
@@ -683,7 +668,7 @@ private struct Feel: View {
             } label: {
                 Text("this one")
                     .font(.headline)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Gush.onInk)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 17)
                     .background(Gush.ink, in: Capsule())

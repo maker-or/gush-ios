@@ -70,15 +70,14 @@ struct TalkArch: Shape {
 
 /**
  * Home's talk button: a tall pill, two panes of glass, one laid on the other, nothing written on it.
- * Adapts its tint and glass treatment to the active home surface. Hold it and a warm grey rises
+ * Adapts its tint and glass treatment to the theme. Hold it and a warm grey rises
  * from the bottom while the pill squishes down like jelly; full, it pops back and starts listening.
  * A quick tap wobbles it and lifts a little grey, a nudge to keep holding. VoiceOver starts
  * talking on a plain double-tap.
  */
 struct TalkPill: View {
     @Binding var pressing: Bool
-    var surface: HomeSurface = .dusk
-    var matColor: Int = MatColor.green
+    var surface: HomeSurface = .white
     var accessibilityID = "holdToTalk"
     var onTalk: () -> Void = {}
     @State private var progress: CGFloat = 0
@@ -92,7 +91,7 @@ struct TalkPill: View {
     static let height: CGFloat = 172
 
     var body: some View {
-        TalkPillGlass(surface: surface, matColor: matColor, progress: progress)
+        TalkPillGlass(surface: surface, progress: progress)
         .frame(width: Self.width, height: Self.height)
         // pressed like jelly: wider and shorter the longer you hold, sitting on its base
         .scaleEffect(x: 1 + 0.08 * progress, y: 1 - 0.08 * progress, anchor: .bottom)

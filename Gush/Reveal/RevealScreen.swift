@@ -67,9 +67,12 @@ struct RevealScreen: View {
     /** bumped on replay, so a finish still in flight stops */
     @State private var run = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(GushStore.self) private var store
+    /** the free spot home has made for it, if home's showing one */
+    private var landingSpot: CGRect? { store.landingSpot }
 
     /** the corner it shows turned back before you touch it: a dog-ear, so you know where to take it */
-    private static let corner: CGFloat = 0.2
+    private static let corner: CGFloat = 0.24
     /** let go past this and it comes away by itself */
     private static let away: CGFloat = 0.42
     /** a steady drag at this point starts releasing the last corner */
@@ -106,7 +109,7 @@ struct RevealScreen: View {
                         card(side: side)
                         // drawn, unseen, from the moment it's face up: its shader is ready before the hand-off
                         if stage != .back && !handedOff {
-                            freeSticker(width: stickerWidth(side: side), settled: HomeScreen.newStickerWidth(in: geo.size))
+                            freeSticker(width: stickerWidth(side: side), settled: homeWidth(in: geo.size))
                                 .modifier(PeelFade(peel: peel, from: 0.8))
                         }
                     }
@@ -224,7 +227,7 @@ struct RevealScreen: View {
     private func landing(side: CGFloat) -> CGPoint {
         let width = stickerWidth(side: side)
         let height = width / StickerArt.shared.aspect(slot.kind)
-        let shrink = 1 - HomeScreen.newStickerWidth(in: screen.size) / width
+        let shrink = 1 - homeWidth(in: screen.size) / width
         return CGPoint(x: cardSpace.midX + dragOffset.width + width / 2 * shrink,
                        y: cardSpace.midY + dragOffset.height + height / 2 * shrink)
     }
@@ -478,9 +481,23 @@ struct RevealScreen: View {
         return (width + width / StickerArt.shared.aspect(slot.kind)) / sqrt(2)
     }
 
+    /** how wide it is on home, where it ends up */
+    private func homeWidth(in size: CGSize) -> CGFloat {
+        HomeScreen.newStickerWidth(in: size, aspect: StickerArt.shared.aspect(slot.kind))
+    }
+
     private func layDown() {
         guard stage == .held else { return }
-        let at = landing(side: min(screen.width * 0.74, 310))
+        let side = min(screen.width * 0.74, 310)
+        // home has kept a spot free for it: wherever it's let go, it glides there as it lays down
+        if let spot = landingSpot {
+            let now = landing(side: side)
+            let to = CGSize(width: dragOffset.width + spot.midX - now.x, height: dragOffset.height + spot.midY - now.y)
+            withAnimation(reduceMotion ? nil : .spring(duration: StickerLaydown.dropTime + layTime, bounce: 0)) {
+                dragOffset = to
+            }
+        }
+        let at = landing(side: side)
         releasedFrom = pose(at: .now, span: freeSpan)
         landedAt = .now
         stage = .off
@@ -499,7 +516,7 @@ struct RevealScreen: View {
             try? await Task.sleep(for: .seconds(reduceMotion ? 0.2 : Self.glintTime))
             guard run == current else { return }
             // home takes it, right where it is, and this screen just lets its confetti finish
-            onPlace(at, HomeScreen.newStickerWidth(in: screen.size))
+            onPlace(at, homeWidth(in: screen.size))
             glint = nil
             // this copy stays over home's for a beat, while home brings it to the top of the pile
             try? await Task.sleep(for: .seconds(0.1))
@@ -742,7 +759,7 @@ private struct PeelingSticker: View, Animatable {
             .layerEffect(
                 ShaderLibrary.peel(.float(Float(bottom - flap)), .float(Float(radius)), .float(-1), .float(Float(flap)),
                                    .color(Color(red: 1, green: 0.98, blue: 1))),
-                maxSampleOffset: CGSize(width: 0, height: reach),
+                maxSampleOffset: CGSize(width: 8, height: reach),
                 isEnabled: flap > 0.5
             )
             .rotationEffect(.degrees(-45))

@@ -1,45 +1,64 @@
 import XCTest
 
+/** Home's stickers sit in a two-column grid. Hold one and drag it to move it; the rest make room. */
 final class StickerMoveUITests: XCTestCase {
-    func testHoldAndReleaseKeepsHomeStackedAndDragLeavesStickerAtDestination() {
+    private func launch() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-test-journal", "-screen", "home"]
+        // a fresh journal and fresh settings, so no order from an earlier run carries over
+        app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString, "-screen", "home"]
         app.launch()
-
-        let sticker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "chrome:sunny|walk")).firstMatch
-        XCTAssertTrue(sticker.waitForExistence(timeout: 5))
-        let before = sticker.frame
-        sticker.press(forDuration: 0.55)
-        XCTAssertFalse(app.buttons["Stack the day back up"].exists, "A hold and release isn't a tap to spread")
-        XCTAssertEqual(sticker.frame.midX, before.midX, accuracy: 5)
-        XCTAssertEqual(sticker.frame.midY, before.midY, accuracy: 5)
-
-        let start = sticker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        let end = start.withOffset(CGVector(dx: 85, dy: -115))
-        start.press(forDuration: 0.55, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
-        let moved = NSPredicate { _, _ in sticker.frame.midY < before.midY - 70 }
-        let expectation = XCTNSPredicateExpectation(predicate: moved, object: nil)
-        let result = XCTWaiter.wait(for: [expectation], timeout: 5)
-        XCTAssertEqual(result, .completed, "Before: \(before), after: \(sticker.frame)")
-        XCTAssertFalse(app.buttons["Stack the day back up"].exists)
+        return app
     }
 
-    func testDraggingASpreadStickerDoesNotStackTheDay() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-test-journal", "-screen", "spread"]
-        app.launch()
+    /** the grid's stickers, top left first, row by row */
+    private func stickers(_ app: XCUIApplication) -> [XCUIElement] {
+        let all = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "daySticker-")).allElementsBoundByIndex
+        return all.filter { $0.frame.height > 0 }.sorted {
+            abs($0.frame.minY - $1.frame.minY) > 10 ? $0.frame.minY < $1.frame.minY : $0.frame.minX < $1.frame.minX
+        }
+    }
 
-        let stack = app.buttons["Stack the day back up"]
-        XCTAssertTrue(stack.waitForExistence(timeout: 5))
-        let sticker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "label:car cry|again")).firstMatch
-        XCTAssertTrue(sticker.waitForExistence(timeout: 5))
+    func testHoldAndReleaseLeavesTheStickerWhereItWas() {
+        let app = launch()
+        let first = app.buttons["daySticker-0"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        let grid = stickers(app)
+        XCTAssertGreaterThanOrEqual(grid.count, 2)
+        let sticker = grid[0]
         let before = sticker.frame
-        let start = sticker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        let end = start.withOffset(CGVector(dx: 90, dy: -85))
-        start.press(forDuration: 0.55, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
-        let moved = NSPredicate { _, _ in sticker.frame.midY < before.midY - 55 }
-        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 5)
-        XCTAssertEqual(result, .completed, "Before: \(before), after: \(sticker.frame)")
-        XCTAssertTrue(stack.exists)
+        sticker.press(forDuration: 0.6)
+        XCTAssertFalse(app.buttons["Play"].waitForExistence(timeout: 1), "A hold isn't a tap: no moment opens")
+        XCTAssertEqual(sticker.frame.midX, before.midX, accuracy: 3)
+        XCTAssertEqual(sticker.frame.midY, before.midY, accuracy: 3)
+    }
+
+    func testDraggingTheFirstStickerOntoTheSecondSwapsThem() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["daySticker-0"].waitForExistence(timeout: 5))
+        let grid = stickers(app)
+        XCTAssertGreaterThanOrEqual(grid.count, 2)
+        let first = grid[0], second = grid[1]
+        let firstID = first.identifier, secondID = second.identifier
+        let firstSpot = first.frame, secondSpot = second.frame
+
+        let start = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = second.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.6, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+
+        let moved = app.buttons[firstID], made = app.buttons[secondID]
+        let swapped = NSPredicate { _, _ in
+            abs(moved.frame.midX - secondSpot.midX) < 5 && abs(made.frame.midX - firstSpot.midX) < 5
+        }
+        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: swapped, object: nil)], timeout: 5)
+        XCTAssertEqual(result, .completed, "Moved: \(moved.frame), other: \(made.frame)")
+        XCTAssertFalse(app.buttons["Play"].exists, "Moving a sticker doesn't open its moment")
+    }
+
+    func testTappingAStickerStillOpensItsMoment() {
+        let app = launch()
+        let sticker = app.buttons["daySticker-0"]
+        XCTAssertTrue(sticker.waitForExistence(timeout: 5))
+        sticker.tap()
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5))
     }
 }

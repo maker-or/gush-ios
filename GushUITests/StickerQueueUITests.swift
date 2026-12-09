@@ -15,24 +15,23 @@ final class StickerQueueUITests: XCTestCase {
         wait(for: [XCTNSPredicateExpectation(predicate: ticks, object: nil)], timeout: 5)
     }
 
-    func testRevealRestacksASpreadHomeBeforePlacingSticker() {
+    func testRevealedStickerLandsFirstInTheGrid() {
         let app = XCUIApplication()
         app.launchArguments = ["-test-journal", "-screen", "ready"]
         app.launch()
 
-        let topSticker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "chrome:sunny|walk")).firstMatch
-        XCTAssertTrue(topSticker.waitForExistence(timeout: 5))
-        topSticker.tap()
-        let stackButton = app.buttons["Stack the day back up"]
-        XCTAssertTrue(stackButton.waitForExistence(timeout: 5))
+        let stickers = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "daySticker-"))
+        XCTAssertTrue(stickers.firstMatch.waitForExistence(timeout: 5))
+        let before = stickers.count
 
         let pocket = app.buttons["pendingStickerQueue"]
         XCTAssertTrue(pocket.waitForExistence(timeout: 5))
         pocket.tap()
-        app.buttons["readyStickerRow"].tap()
+        let ready = app.buttons["readyStickerRow"]
+        XCTAssertTrue(ready.waitForExistence(timeout: 5))
+        ready.tap()
         let back = app.descendants(matching: .any)["A new sticker, face down"]
         XCTAssertTrue(back.waitForExistence(timeout: 5))
-        XCTAssertFalse(stackButton.exists)
         back.tap()
 
         let front = app.descendants(matching: .any)["Your sticker, on its backing paper"]
@@ -40,7 +39,12 @@ final class StickerQueueUITests: XCTestCase {
         front.tap()
         let landed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "candy:sun's out")).firstMatch
         XCTAssertTrue(landed.waitForExistence(timeout: 8))
-        XCTAssertFalse(stackButton.exists)
+        XCTAssertEqual(stickers.count, before + 1)
+        // newest first: the new sticker takes the top-left spot
+        let topLeft = stickers.allElementsBoundByIndex.min { a, b in
+            (a.frame.minY, a.frame.minX) < (b.frame.minY, b.frame.minX)
+        }
+        XCTAssertEqual(topLeft?.label, landed.label)
     }
 
     func testQueueShowsBothStatesAndOpensTheReadySticker() {

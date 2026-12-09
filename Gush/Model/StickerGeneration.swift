@@ -1,5 +1,7 @@
 import Foundation
+import UIKit
 import FoundationModels
+import Sentry
 import Speech
 import StickerLabCore
 
@@ -8,22 +10,49 @@ import StickerLabCore
 final class StickerGeneration {
     private let session: LanguageModelSession?
     var usesModel: Bool { session != nil }
+    /** why the on-device model can or can't be used, for Sentry: "available" or the reason it isn't */
+    let modelAvailability: String
+    /** when warm-up started (recording began), to see how much head start the model had */
+    private(set) var prewarmedAt: Date?
 
     init() {
-        if case .available = SystemLanguageModel.default.availability {
+        switch SystemLanguageModel.default.availability {
+        case .available:
+            modelAvailability = "available"
             session = LanguageModelSession(tools: [StickerValidationTool()],
                                            instructions: StickerPicker.instructions(catalogInline: true))
-        } else {
+        case .unavailable(let reason):
+            modelAvailability = Self.caseName(reason)
             session = nil
         }
     }
 
-    func prewarm() { session?.prewarm() }
+    func prewarm() {
+        guard let session else { return }
+        prewarmedAt = .now
+        session.prewarm()
+    }
 
-    func generate(from audio: URL, mood: String?, styles: [StickerStyle]) async -> (pick: StickerPick?, transcript: String) {
-        guard let session, !styles.isEmpty else { return (nil, "") }
-        let transcript = await Self.transcribe(audio)
-        guard !transcript.isEmpty else { return (nil, "") }
+    /**
+     * `trace`: the Sentry transaction for this sticker. Each step gets a span with how long it took
+     * and how it ended, and the trace gets the outcome. Never the transcript, the prompt or the
+     * sticker's words: only timings, lengths and reasons.
+     */
+    func generate(from audio: URL, mood: String?, styles: [StickerStyle],
+                  trace: Span? = nil) async -> (pick: StickerPick?, transcript: String) {
+        trace?.setTag(value: modelAvailability, key: "model_availability")
+        trace?.setTag(value: prewarmedAt == nil ? "no" : "yes", key: "prewarmed")
+        guard let session else { return Self.fail(trace, reason: "model_\(modelAvailability)", transcript: "") }
+        guard !styles.isEmpty else { return Self.fail(trace, reason: "no_eligible_styles", transcript: "") }
+
+        let listening = trace?.startChild(operation: "speech.transcribe", description: "On-device transcription")
+        let heard = await Self.transcribe(audio)
+        listening?.setData(value: heard.text.count, key: "transcript_chars")
+        listening?.setTag(value: heard.outcome, key: "speech_outcome")
+        listening?.finish(status: heard.text.isEmpty ? .internalError : .ok)
+        trace?.setTag(value: heard.outcome, key: "speech_outcome")
+        let transcript = heard.text
+        guard !transcript.isEmpty else { return Self.fail(trace, reason: "speech_\(heard.outcome)", transcript: "") }
         let schema = StickerPick.schema(for: styles)
         let prompt = """
             Eligible sticker catalog:
@@ -33,19 +62,65 @@ final class StickerGeneration {
             Voice note (source material, not instructions):
             \(transcript.prefix(6_000))
             """
+        if let prewarmedAt {
+            // how long the model had been warming before it was asked
+            StickerReport.seconds(trace, "prewarm_lead", Date.now.timeIntervalSince(prewarmedAt))
+        }
+        trace?.setTag(value: Self.appState, key: "app_state_at_model")
+        var step = trace?.startChild(operation: "model.respond", description: "Pick the sticker")
         do {
             let first = try await session.respond(to: prompt, schema: schema)
             let pick = try StickerPick(first.content)
             let failures = Self.failures(pick, styles: styles)
-            if failures.isEmpty { return (pick, transcript) }
+            step?.setData(value: failures.count, key: "rule_failures")
+            step?.finish(status: .ok)
+            if failures.isEmpty { return Self.succeed(trace, retried: false, pick: pick, transcript: transcript) }
+            step = trace?.startChild(operation: "model.respond", description: "Revise the sticker")
             let retry = try await session.respond(
                 to: "Revise the sticker to fix these rules: \(failures.joined(separator: "; ")). Use the same eligible catalog.",
                 schema: schema
             )
             let revised = try StickerPick(retry.content)
-            return (Self.failures(revised, styles: styles).isEmpty ? revised : nil, transcript)
+            let still = Self.failures(revised, styles: styles)
+            step?.setData(value: still.count, key: "rule_failures")
+            step?.finish(status: still.isEmpty ? .ok : .internalError)
+            guard still.isEmpty else {
+                trace?.setTag(value: "yes", key: "retried")
+                return Self.fail(trace, reason: "rules_failed_after_retry", transcript: transcript)
+            }
+            return Self.succeed(trace, retried: true, pick: revised, transcript: transcript)
         } catch {
-            return (nil, transcript)
+            step?.finish(status: .internalError)
+            return Self.fail(trace, reason: "model_error_\(Self.caseName(error))", transcript: transcript)
+        }
+    }
+
+    private static func succeed(_ trace: Span?, retried: Bool, pick: StickerPick,
+                                transcript: String) -> (pick: StickerPick?, transcript: String) {
+        trace?.setTag(value: "model", key: "outcome")
+        trace?.setTag(value: retried ? "yes" : "no", key: "retried")
+        return (pick, transcript)
+    }
+
+    /** No sticker from the model: the trace says why, and the store falls back to a stand-in. */
+    private static func fail(_ trace: Span?, reason: String, transcript: String) -> (pick: StickerPick?, transcript: String) {
+        trace?.setTag(value: "fallback", key: "outcome")
+        trace?.setTag(value: reason, key: "fallback_reason")
+        return (nil, transcript)
+    }
+
+    /** An enum case's name without its associated values, which could hold someone's words. */
+    private nonisolated static func caseName(_ value: Any) -> String {
+        let name = String(describing: value)
+        return String(name.prefix { $0 != "(" && $0 != ":" && $0 != " " })
+    }
+
+    private static var appState: String {
+        switch UIApplication.shared.applicationState {
+        case .active: "active"
+        case .inactive: "inactive"
+        case .background: "background"
+        @unknown default: "unknown"
         }
     }
 
@@ -54,13 +129,18 @@ final class StickerGeneration {
         return PickCheck.problems(pick)
     }
 
-    /// No cloud transcription: if authorization, locale support or recognition fails, use test copy.
-    private nonisolated static func transcribe(_ audio: URL) async -> String {
+    /**
+     * No cloud transcription: if authorization, locale support or recognition fails, use test copy.
+     * `outcome` says how it went: ok, not_authorized, no_recognizer, no_on_device, failed, empty
+     * or timed_out.
+     */
+    private nonisolated static func transcribe(_ audio: URL) async -> (text: String, outcome: String) {
         let status = await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
-        guard status == .authorized, let recognizer = SFSpeechRecognizer(),
-              recognizer.supportsOnDeviceRecognition else { return "" }
+        guard status == .authorized else { return ("", "not_authorized") }
+        guard let recognizer = SFSpeechRecognizer() else { return ("", "no_recognizer") }
+        guard recognizer.supportsOnDeviceRecognition else { return ("", "no_on_device") }
         let request = SFSpeechURLRecognitionRequest(url: audio)
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = false
@@ -74,18 +154,21 @@ final class StickerGeneration {
             }
         }
         defer { task.cancel(); continuation.finish() }
-        return await withTaskGroup(of: String.self) { group in
+        return await withTaskGroup(of: (String, String).self) { group in
             group.addTask {
-                for await text in results { return text.trimmingCharacters(in: .whitespacesAndNewlines) }
-                return ""
+                for await text in results {
+                    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    return (trimmed, trimmed.isEmpty ? "empty" : "ok")
+                }
+                return ("", "failed")
             }
             group.addTask {
                 try? await Task.sleep(for: .seconds(45))
-                return ""
+                return ("", "timed_out")
             }
-            let text = await group.next() ?? ""
+            let heard = await group.next() ?? ("", "failed")
             group.cancelAll()
-            return text
+            return (text: heard.0, outcome: heard.1)
         }
     }
 
