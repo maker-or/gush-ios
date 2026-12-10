@@ -115,7 +115,7 @@ struct RevealScreen: View {
                     }
                     .frame(height: max(side * 1.1, geo.size.height * 0.36))
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardSpace = $0 }
-                    // It arrives from the sticker tray by the talk pill.
+                    // It arrives from the sticker queue above the grid.
                     .scaleEffect(entered || reduceMotion ? 1 : 0.96, anchor: entryAnchor)
                     Spacer(minLength: 0)
                     Text(stage == .back ? "swipe to flip" : "peel from the corner")
@@ -233,10 +233,9 @@ struct RevealScreen: View {
     }
 
     private var entryAnchor: UnitPoint {
-        guard cardSpace.width > 0, cardSpace.height > 0, screen.height > 0 else { return .center }
-        let pocketX = screen.midX + TalkPill.width / 2 + 13 + StickerPocket.hitWidth / 2
-        let pocketY = screen.maxY - 12 - TalkPill.height / 2
-        return UnitPoint(x: (pocketX - cardSpace.minX) / cardSpace.width, y: (pocketY - cardSpace.minY) / cardSpace.height)
+        guard cardSpace.width > 0, cardSpace.height > 0, let origin = store.revealOrigin else { return .center }
+        return UnitPoint(x: (origin.x - cardSpace.minX) / cardSpace.width,
+                         y: (origin.y - cardSpace.minY) / cardSpace.height)
     }
 
     // MARK: - the card

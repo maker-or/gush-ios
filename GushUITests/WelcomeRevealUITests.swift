@@ -52,6 +52,7 @@ final class WelcomeRevealUITests: XCTestCase {
         XCTAssertTrue(plans.waitForExistence(timeout: 8), "The plans sheet appears only after placement")
         app.buttons["Close"].tap()
         XCTAssertTrue(sticker.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.descendants(matching: .any)["sheetDate"].value as? String, "Moment saved today")
         XCTAssertFalse(plans.exists)
     }
 }

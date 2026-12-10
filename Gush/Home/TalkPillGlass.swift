@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// The two glass panes and rising fill used by both Home buttons.
-/// A square frame makes the same capsule a circle for the pocket timer.
+/// Glass with a rising fill, shaped for Talk or the tray timer.
 struct TalkPillGlass: View {
     let surface: HomeSurface
     let progress: CGFloat
     var scale: CGFloat = 1
+    var isSmiling = false
     static let paneInset: CGFloat = 7
+
+    static let smileInk = Color(light: Color(red: 0.25, green: 0.25, blue: 0.51),
+                                dark: Color(red: 0.90, green: 0.89, blue: 1))
 
     private var tintColor: Color {
         switch surface {
@@ -17,7 +20,12 @@ struct TalkPillGlass: View {
     }
 
     var body: some View {
-        if surface == .white {
+        if isSmiling {
+            Color.clear
+                .glassEffect(.clear, in: TalkArch())
+                .overlay { smileFinish }
+                .overlay { risingFill(in: TalkArch()) }
+        } else if surface == .white {
             ZStack {
                 Capsule()
                     .fill(tintColor.opacity(0.26))
@@ -32,7 +40,7 @@ struct TalkPillGlass: View {
                                 lineWidth: scale
                             )
                         }
-                    risingFill
+                    risingFill(in: Capsule())
                 }
                 .shadow(color: .black.opacity(0.08), radius: 6 * scale, y: 3 * scale)
                 .padding(Self.paneInset * scale)
@@ -42,7 +50,7 @@ struct TalkPillGlass: View {
                 pane(tint: 0.24, rim: 0.55)
                 ZStack(alignment: .bottom) {
                     pane(tint: 0.42, rim: 0.72)
-                    risingFill
+                    risingFill(in: Capsule())
                 }
                 .shadow(color: tintColor.opacity(0.32), radius: 8 * scale, y: 4 * scale)
                 .padding(Self.paneInset * scale)
@@ -50,7 +58,22 @@ struct TalkPillGlass: View {
         }
     }
 
-    private var risingFill: some View {
+    private var smileFinish: some View {
+        TalkArch()
+            .fill(.linearGradient(stops: [
+                .init(color: Color(red: 0.61, green: 0.76, blue: 0.98), location: 0),
+                .init(color: Color(red: 0.91, green: 0.98, blue: 1), location: 0.48),
+                .init(color: Color(red: 0.69, green: 0.72, blue: 0.97), location: 0.84),
+                .init(color: Color(red: 0.91, green: 0.78, blue: 0.97), location: 1)
+            ], startPoint: .bottomLeading, endPoint: .topTrailing))
+            .opacity(surface == .dark ? 0.29 : 0.55)
+            .overlay {
+                TalkArch()
+                    .stroke(Color(red: 0.54, green: 0.57, blue: 0.82).opacity(0.43), lineWidth: 0.8)
+            }
+    }
+
+    private func risingFill(in shape: some Shape) -> some View {
         GeometryReader { geo in
             Rectangle()
                 .fill(LinearGradient(colors: [Color(red: 0.44, green: 0.42, blue: 0.39), Color(red: 0.62, green: 0.60, blue: 0.56)],
@@ -58,7 +81,7 @@ struct TalkPillGlass: View {
                 .frame(height: geo.size.height * progress)
                 .frame(maxHeight: .infinity, alignment: .bottom)
         }
-        .clipShape(Capsule())
+        .clipShape(shape)
     }
 
     private func pane(tint: Double, rim: Double) -> some View {

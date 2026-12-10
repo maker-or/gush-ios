@@ -81,9 +81,9 @@ struct HomeScreen: View {
     private static let gridSpace = "stickerGrid"
     @State private var scroll = ScrollPosition(edge: .top)
 
-    /** Rounder at the bottom so it follows the screen's own corners. */
+    /** The sheet runs flush to the bottom edge, with only its top corners rounded. */
     private static let panelShape = UnevenRoundedRectangle(
-        topLeadingRadius: 44, bottomLeadingRadius: 56, bottomTrailingRadius: 56, topTrailingRadius: 44,
+        topLeadingRadius: 46, topTrailingRadius: 46,
         style: .continuous)
 
     private static let gridPadding: CGFloat = 16
@@ -111,39 +111,14 @@ struct HomeScreen: View {
             let sheetTop = canvas.height * 0.4
 
             ZStack(alignment: .topLeading) {
-                ScrollView {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gridSpacing), count: 2),
-                              spacing: Self.gridSpacing) {
-                        ForEach(gridIDs, id: \.self) { id in
-                            if id == Self.spotID {
-                                spotView(cell: cell)
-                            } else if let slot = slot(id) {
-                                cellView(slot, cell: cell)
-                            }
-                        }
-                    }
-                    .coordinateSpace(.named(Self.gridSpace))
-                    // the sticker in your fingers, lifted over the grid
-                    .overlay(alignment: .topLeading) {
-                        if let moving, let slot = slot(moving) {
-                            LiftedSticker(kind: slot.kind, width: stickerWidth(slot, cell: cell), tilt: tilt,
-                                          releasedAt: releasedAt, plain: reduceMotion)
-                                .position(movingAt)
-                                .allowsHitTesting(false)
-                                .transition(.identity)
-                        }
-                    }
-                    .padding(.horizontal, Self.gridPadding)
-                    .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.2), value: store.opening)
+                VStack(spacing: 0) {
+                    dateTicket
+                        .padding(.horizontal, 24)
+                        .frame(height: max(120, min(250, canvas.height * 0.31)))
+                    stickerQueue
+                    stickerPanel(cell: cell)
                 }
-                .scrollPosition($scroll)
-                .scrollDisabled(moving != nil)
-                .contentMargins(.top, 20, for: .scrollContent)
-                // the last row scrolls clear of Talk
-                .contentMargins(.bottom, TalkPill.height + 32, for: .scrollContent)
-                .scrollIndicators(.hidden)
-                .opacity(picked == nil ? 1 : 0.35)
-                .allowsHitTesting(picked == nil)
+                .accessibilityHidden(picked != nil)
 
                 // a moment opened: the day dims, its sheet rises, the sticker sticks across its top
                 Color.black.opacity(picked == nil ? 0 : 0.18)
@@ -173,12 +148,9 @@ struct HomeScreen: View {
                         .allowsHitTesting(false)
                         .zIndex(170)
                 }
-
-                controls(canvas: canvas)
-                    .zIndex(100)
             }
             .frame(width: canvas.width, height: canvas.height, alignment: .topLeading)
-            .contentShape(Self.panelShape)
+            .contentShape(.rect)
             .simultaneousGesture(
                 MagnifyGesture()
                     .onChanged { value in
@@ -189,15 +161,8 @@ struct HomeScreen: View {
                     .onEnded { _ in pinchFired = false }
             )
         }
-        // the day's stickers and the talk controls live on one pane of glass, like a sheet that
-        // stays up, over the theme's background
-        .clipShape(Self.panelShape)
-        .glassEffect(.regular, in: Self.panelShape)
-        // starts a little way under the top bar, so the background shows above it
-        .padding(.top, 40)
-        .ignoresSafeArea(edges: .bottom)
         .background {
-            HomeSurfaceBackground(surface: surface)
+            HomeBackdrop(surface: surface)
                 .ignoresSafeArea()
         }
         .sheet(isPresented: $queuePresented, onDismiss: {
@@ -213,8 +178,7 @@ struct HomeScreen: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                HomeDate(size: 58)
-                    .opacity(picked == nil ? 1 : 0)
+                collectibleCount
             }
             .sharedBackgroundVisibility(.hidden)
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -389,29 +353,112 @@ struct HomeScreen: View {
             .accessibilityHidden(true)
     }
 
-    /** Talk in the middle, the sticker pocket on its right, an empty slot on its left to balance it. */
-    private func controls(canvas: CGSize) -> some View {
-        let waiting = store.waiting
-        return HStack(spacing: 13) {
-            Color.clear.frame(width: StickerPocket.hitWidth, height: 1)
-                .accessibilityHidden(true)
-                .allowsHitTesting(false)
-            TalkPill(pressing: $talking, surface: surface, onTalk: onTalk)
-            ZStack {
-                if let next = waiting.first {
-                    StickerPocket(next: next, count: waiting.count, surface: surface,
-                                  isFront: isFront && !queuePresented && picked == nil) {
-                        onTrayVisibility(true)
-                        queuePresented = true
+    private var dateTicket: some View {
+        TimelineView(.everyMinute) { context in
+            HomeDateTicket(date: context.date, isStamped: store.hasSavedMoment(on: context.date))
+        }
+    }
+
+    private var collectibleCount: some View {
+        let count = store.earnedCollectibleCount
+        return Text("\(Image(systemName: "ticket"))  \(count.formatted())")
+            .font(.subheadline.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(Gush.ink)
+            .fixedSize()
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .glassEffect(.regular, in: .capsule)
+            .accessibilityIdentifier("collectibleCount")
+            .accessibilityLabel("Collectibles earned")
+            .accessibilityValue(Text(count, format: .number))
+    }
+
+    private func stickerPanel(cell: CGFloat) -> some View {
+        ScrollView {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gridSpacing), count: 2),
+                      spacing: Self.gridSpacing) {
+                ForEach(gridIDs, id: \.self) { id in
+                    if id == Self.spotID {
+                        spotView(cell: cell)
+                    } else if let slot = slot(id) {
+                        cellView(slot, cell: cell)
                     }
-                    .transition(reduceMotion ? .opacity : .offset(y: 14).combined(with: .opacity))
                 }
             }
-            .frame(width: StickerPocket.hitWidth, height: 76)
-            .animation(reduceMotion ? nil : .spring(duration: 0.38, bounce: 0.2), value: waiting.isEmpty)
+            .coordinateSpace(.named(Self.gridSpace))
+            // the sticker in your fingers, lifted over the grid
+            .overlay(alignment: .topLeading) {
+                if let moving, let slot = slot(moving) {
+                    LiftedSticker(kind: slot.kind, width: stickerWidth(slot, cell: cell), tilt: tilt,
+                                  releasedAt: releasedAt, plain: reduceMotion)
+                        .position(movingAt)
+                        .allowsHitTesting(false)
+                        .transition(.identity)
+                }
+            }
+            .padding(.horizontal, Self.gridPadding)
+            .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.2), value: store.opening)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .padding(.bottom, 12)
+        .scrollPosition($scroll)
+        .scrollDisabled(moving != nil)
+        .contentMargins(.top, 20, for: .scrollContent)
+        .contentMargins(.bottom, 12, for: .scrollContent)
+        .scrollIndicators(.hidden)
+        .frame(maxHeight: .infinity)
+        .ignoresSafeArea(edges: .bottom)
+        // Talk floats above the scroll view while keeping its own safe-area position.
+        .overlay(alignment: .bottom) {
+            TalkPill(pressing: $talking, surface: surface, compact: true, onTalk: onTalk)
+                .padding(.horizontal, 28)
+                .padding(.bottom, 8)
+        }
+        .background {
+            sheetBackground
+                .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    @ViewBuilder private var sheetBackground: some View {
+        if surface == .dark {
+            Self.panelShape
+                .fill(.regularMaterial)
+                .overlay { Self.panelShape.fill(Color(white: 0.14).opacity(0.80)) }
+        } else {
+            Self.panelShape
+                .fill(.white)
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .white.opacity(0.55), location: 0.42),
+                            .init(color: .white, location: 1)
+                        ], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 56)
+                        Color.white
+                    }
+                }
+        }
+    }
+
+    private var stickerQueue: some View {
+        let waiting = store.waiting
+        return ZStack {
+            if !waiting.isEmpty {
+                StickerPocket(slots: waiting, isFront: isFront && !queuePresented && picked == nil) {
+                    onTrayVisibility(true)
+                    queuePresented = true
+                }
+                .transition(.opacity)
+            }
+        }
+        .frame(height: 44)
+        .onGeometryChange(for: CGPoint.self) { geometry in
+            let frame = geometry.frame(in: .global)
+            return CGPoint(x: frame.midX, y: frame.midY)
+        } action: { store.revealOrigin = $0 }
+        .padding(.bottom, 4)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: waiting.isEmpty)
     }
 
     private func slot(_ id: Int) -> DaySlot? { store.slots.first { $0.id == id } }

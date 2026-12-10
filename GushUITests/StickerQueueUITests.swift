@@ -26,6 +26,7 @@ final class StickerQueueUITests: XCTestCase {
 
         let pocket = app.buttons["pendingStickerQueue"]
         XCTAssertTrue(pocket.waitForExistence(timeout: 5))
+        XCTAssertEqual(pocket.staticTexts["stickerQueueTime"].label, "0:00")
         pocket.tap()
         let ready = app.buttons["readyStickerRow"]
         XCTAssertTrue(ready.waitForExistence(timeout: 5))
@@ -54,6 +55,9 @@ final class StickerQueueUITests: XCTestCase {
 
         let queue = app.buttons["pendingStickerQueue"]
         XCTAssertTrue(queue.waitForExistence(timeout: 5))
+        XCTAssertTrue(queue.staticTexts["stickerQueueTime"].exists)
+        XCTAssertTrue((queue.value as? String)?.contains("left") == true)
+        XCTAssertTrue((queue.value as? String)?.contains("ready to peel") == true)
         queue.tap()
         XCTAssertTrue(app.staticTexts["sticker tray"].waitForExistence(timeout: 5))
         let tray = XCTAttachment(screenshot: app.screenshot())

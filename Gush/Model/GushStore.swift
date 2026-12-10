@@ -77,6 +77,20 @@ final class GushStore {
     var slots: [DaySlot] { opened(on: .now, includeRecentPlacements: true) + waiting }
     var journalDates: [Date] { entries.compactMap(\.date) }
 
+    var earnedCollectibleCount: Int {
+        let calendar = Calendar.current
+        let recordingsByDay = Dictionary(grouping: journalDates, by: calendar.startOfDay(for:))
+        return recordingsByDay.values.count { $0.count >= 4 }
+    }
+
+    func hasSavedMoment(on day: Date) -> Bool {
+        let calendar = Calendar.current
+        return entries.contains { slot in
+            guard let saved = slot.keptAt ?? slot.date else { return false }
+            return calendar.isDate(saved, inSameDayAs: day)
+        }
+    }
+
     var messagesStickers: [MessagesStickerSource] {
         entries.compactMap { slot in
             guard slot.isOpen, let recording = slot.recording else { return nil }
@@ -107,6 +121,8 @@ final class GushStore {
     var moments: Int { entries.count + previews.count }
     /** the sticker being opened right now: off the countdown and the pile until it's stuck down */
     var opening: Int?
+    /** Center of Home's queue, where the reveal animation begins. */
+    @ObservationIgnored var revealOrigin: CGPoint?
     /** where on screen (global) home has made room for the sticker being opened, so it lands there */
     @ObservationIgnored var landingSpot: CGRect?
     /** stickers stuck down by hand as they were opened, where they were put */

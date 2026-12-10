@@ -62,4 +62,27 @@ final class StickerMoveUITests: XCTestCase {
         sticker.tap()
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5))
     }
+
+    func testGridScrollsBehindTalkToTheBottomOfTheSheet() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString, "-screen", "stickers"]
+        app.launch()
+
+        let grid = app.scrollViews.firstMatch
+        let talk = app.buttons["holdToTalk"]
+        XCTAssertTrue(talk.waitForExistence(timeout: 5))
+        let talkFrame = talk.frame
+        XCTAssertEqual(grid.frame.maxY, app.frame.maxY, accuracy: 2)
+
+        let last = grid.buttons["daySticker-10"]
+        let start = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+        let end = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+        for _ in 0..<5 {
+            start.press(forDuration: 0.01, thenDragTo: end)
+        }
+
+        XCTAssertTrue(last.exists)
+        XCTAssertGreaterThan(last.frame.maxY, talkFrame.maxY)
+        XCTAssertEqual(talk.frame.minY, talkFrame.minY, accuracy: 2)
+    }
 }

@@ -1133,7 +1133,7 @@ private struct PickSurface: View {
 
     var body: some View {
         StoryPage(title: "pick where your stickers live.", highlightedName: store.callName) {
-            PhoneMockup(surface: surface, name: store.callName)
+            PhoneMockup(surface: surface, name: store.callName, isStamped: store.hasSavedMoment(on: .now))
         } footer: {
             VStack(spacing: 18) {
                 HStack(spacing: 28) {
@@ -1184,6 +1184,7 @@ private struct PickSurface: View {
 private struct PhoneMockup: View {
     let surface: HomeSurface
     let name: String
+    let isStamped: Bool
     var width: CGFloat = 214
 
     /** a phone's screen in points */
@@ -1225,10 +1226,10 @@ private struct PhoneMockup: View {
 
     private var home: some View {
         ZStack(alignment: .topLeading) {
-            HomeSurfaceBackground(surface: surface)
-            HomeDate(size: 58)
-                .padding(.leading, 20)
-                .padding(.top, 62)
+            HomeBackdrop(surface: surface)
+            HomeDateTicket(date: .now, isStamped: isStamped)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 104)
             StickerView(kind: .candy(name.isEmpty ? "you" : name), width: 236)
                 .rotationEffect(.degrees(-8))
                 .position(x: 220, y: 330)
