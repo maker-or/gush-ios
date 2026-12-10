@@ -17,7 +17,7 @@ struct RecordingPlaybackRow: View {
                         .font(.system(size: 14, weight: .semibold))
                         .frame(width: 44, height: 44)
                         .foregroundStyle(Gush.ink)
-                        .background(Gush.orange, in: .circle)
+                        .background(Gush.accent, in: .circle)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(playing ? "Pause \(title)" : "Play \(title)")

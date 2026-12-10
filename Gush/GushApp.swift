@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct GushApp: App {
     init() {
+        Monitoring.start()
         StickerFonts.register()
     }
 

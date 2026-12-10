@@ -3,7 +3,7 @@ import XCTest
 final class HomeMomentUITests: XCTestCase {
     func testOpeningTheArchivePausesTheSelectedHomeMoment() {
         let app = XCUIApplication()
-        app.launchArguments = ["-test-journal", "-screen", "spread"]
+        app.launchArguments = ["-test-journal", "-screen", "home"]
         app.launch()
 
         let sticker = app.buttons["daySticker-0"]

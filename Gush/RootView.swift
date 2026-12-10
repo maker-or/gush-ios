@@ -12,8 +12,7 @@ import UIKit
  * Add `-reveal-slot <id>` to `-screen reveal` to preview a specific sticker from today's sheet.
  */
 struct RootView: View {
-    @AppStorage("homeSurfaceV2") private var surface: HomeSurface = .wall
-    @AppStorage("homeMatColor") private var matColor = MatColor.green
+    @AppStorage(HomeSurface.storageKey) private var surface: HomeSurface = .white
     @Environment(\.scenePhase) private var scenePhase
     @State private var store: GushStore
     @State private var recordings: RecordingLibrary
@@ -119,6 +118,7 @@ struct RootView: View {
                     withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.25)) { revealing = nil }
                 }
                 .transition(.opacity)
+                .monitored("Peel", operation: "ui.peel")
             }
         }
         .overlay {
@@ -143,8 +143,8 @@ struct RootView: View {
             }
         }
         #endif
-        .preferredColorScheme(.light)
-        .tint(Gush.orange)
+        .gushTheme()
+        .tint(Gush.accent)
         .environment(store)
         .environment(recordings)
         .fullScreenCover(item: $talk) { mode in
@@ -153,12 +153,11 @@ struct RootView: View {
                 startKeeping: mode == .keep,
                 startFeeling: mode == .feel,
                 isPreview: mode != .talk,
-                surface: surface,
-                matColor: matColor
+                surface: surface
             )
                 .environment(store)
                 .environment(recordings)
-                .preferredColorScheme(surface.colorScheme(matColor: matColor))
+                .gushTheme()
         }
         .fullScreenCover(item: $onboarding) { step in
             OnboardingFlow(startAt: step, startAtNudgeTimes: Self.screen == "nudge-times", onDone: finishOnboarding)
@@ -183,7 +182,7 @@ struct RootView: View {
                 },
                 onClose: { states = false }
             )
-            .preferredColorScheme(.light)
+            .gushTheme()
         }
         .task { store.resumeGeneration(using: recordings) }
         .task(id: store.messagesStickers.map(\.id)) { await publishMessagesStickers() }
@@ -206,12 +205,10 @@ struct RootView: View {
         NavigationStack(path: $path) {
             HomeScreen(
                 surface: $surface,
-                matColor: $matColor,
                 picked: $homeMomentID,
                 onTalk: { talk = .talk },
                 onProfile: { path.append(.profile) },
                 onZoomOut: { withAnimation(zoom) { life = true } },
-                startSpread: Self.screen == "spread",
                 isFront: isHomeInFront,
                 onOpen: reveal,
                 onTrayVisibility: { trayVisible = $0 }

@@ -322,8 +322,32 @@ float hash21(float2 q) {
         half3 seen = mix(own, back.rgb, 0.42h) * half(shade);
         return half4(min(seen, half3(1)) * a, a);
     };
+    // how much of the folded-back flap covers `p`: what casts its shadow
+    auto folded = [&](float2 p) {
+        float qq = dir * (line - p.y);
+        if (qq >= 0.0) return 0.0;
+        float a = M_PI_F * radius - qq;
+        if (a > flap) return 0.0;
+        return float(smoothstep(0.45, 0.85, float(layer.sample(float2(p.x, line - dir * a)).a)));
+    };
 
     half4 result = stuck;
+    // the folded flap stands a little off the sticker: a soft shadow round its edges, so on pale
+    // backing paper it reads as a corner turned back, never as a corner missing
+    if (q < 0.0 && folded(position) < 0.99) {
+        float r = 3.5;
+        float s = 0.0;
+        s += folded(position + float2(r, 0.0));
+        s += folded(position + float2(-r, 0.0));
+        s += folded(position + float2(0.0, r));
+        s += folded(position + float2(0.0, -r));
+        s += folded(position + float2(r, r) * 0.707 * 2.0);
+        s += folded(position + float2(-r, r) * 0.707 * 2.0);
+        s += folded(position + float2(r, -r) * 0.707 * 2.0);
+        s += folded(position + float2(-r, -r) * 0.707 * 2.0);
+        float shadow = s / 8.0 * 0.32 * float(min(flap / (radius * 2.0), 1.0));
+        result = over(half4(0, 0, 0, half(shadow)), result);
+    }
     // the curl's shadow on the screen, darkest at the line
     float shadowReach = radius * 1.2;
     if (q < 0.0 && q > -shadowReach * 2.0) {
@@ -347,8 +371,10 @@ float hash21(float2 q) {
     } else if (q < 0.0) {
         float a = M_PI_F * radius - q;
         if (a <= flap) {
-            // folded right back over the stuck part, back up
-            result = over(paper(from(a), 1.04), result);
+            // folded right back over the stuck part, back up: in the curl's shade at the crease,
+            // catching the light towards its tip
+            float tip = smoothstep(0.0, max(flap - M_PI_F * radius, 1.0), -q);
+            result = over(paper(from(a), 0.86 + 0.14 * tip), result);
         }
     }
     return result;

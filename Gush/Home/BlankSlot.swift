@@ -15,26 +15,6 @@ struct BlankPalette {
     static let plain = BlankPalette(light: Color(white: 0.965), cell: Color(white: 0.89),
                                     edge: Color(white: 0.79), shade: Color(white: 0.3))
 
-    /**
-     * On a cutting mat, tinted from the mat's own colour: light mats get pale sheets with an edge
-     * in a mid tint; dark mats get sheets only a little lighter than the mat.
-     */
-    static func mat(_ rgb: Int) -> BlankPalette {
-        let c = [Double((rgb >> 16) & 255), Double((rgb >> 8) & 255), Double(rgb & 255)].map { $0 / 255 }
-        func toward(_ amount: Double) -> Color {
-            let m = c.map { $0 + (1 - $0) * amount }
-            return Color(.sRGB, red: m[0], green: m[1], blue: m[2])
-        }
-        func darker(_ amount: Double) -> Color {
-            let m = c.map { $0 * (1 - amount) }
-            return Color(.sRGB, red: m[0], green: m[1], blue: m[2])
-        }
-        if MatColor.luminance(rgb) < 0.179 {
-            return BlankPalette(light: toward(0.22), cell: toward(0.12), edge: toward(0.34), shade: darker(0.6))
-        }
-        return BlankPalette(light: toward(0.86), cell: toward(0.7), edge: toward(0.45), shade: darker(0.5))
-    }
-
     /** On the sky: solid paper, never glass. */
     enum Sky: String, CaseIterable {
         case cloud, blue, peach
@@ -50,7 +30,10 @@ struct BlankPalette {
 
         var next: Sky { Self.allCases[(Self.allCases.firstIndex(of: self)! + 1) % Self.allCases.count] }
 
-        private static func hex(_ rgb: Int) -> Color { MatColor.color(rgb) }
+        private static func hex(_ rgb: Int) -> Color {
+            Color(.sRGB, red: Double((rgb >> 16) & 255) / 255, green: Double((rgb >> 8) & 255) / 255,
+                  blue: Double(rgb & 255) / 255)
+        }
     }
 }
 

@@ -61,7 +61,7 @@ struct StatesGallery: View {
                 }
             }
         }
-        .tint(Gush.orange)
+        .tint(Gush.accent)
     }
 
     private static func title(_ step: OnboardingFlow.Step) -> String {

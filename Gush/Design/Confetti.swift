@@ -26,7 +26,7 @@ struct Confetti: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let colours: [Color] = [
-        Gush.orange, Gush.yellow, Color(red: 1, green: 0.3, blue: 0.24), Color(red: 0.4, green: 0.8, blue: 1),
+        Color(red: 1, green: 0.416, blue: 0.141), Gush.yellow, Color(red: 1, green: 0.3, blue: 0.24), Color(red: 0.4, green: 0.8, blue: 1),
         Color(red: 0.8, green: 0.48, blue: 1), Color(red: 0.62, green: 1, blue: 0.3), .white,
     ]
     private var duration: Double { falling ? 4.2 : 2.6 }

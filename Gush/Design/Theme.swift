@@ -1,40 +1,50 @@
 import SwiftUI
 
 /**
- * The look: native iOS, always light, on one dusk-blue gradient (GushBackground) everywhere. SF
- * Rounded for headlines, the system font for everything else, Liquid Glass for controls, orange
- * for the one thing to press, deep night navy for words. The shiny Metal stickers bring the colour.
+ * The look: native iOS on one of three themes the person picks (White, Dark or Sky). Every screen,
+ * from the welcome to profile, follows it. SF Rounded for headlines, the system font for everything
+ * else, Liquid Glass for controls, the date's blue for the one thing to press. The shiny Metal stickers
+ * bring the colour. Colours here flip with the theme's light or dark appearance.
  */
 enum Gush {
-    /** the gradient's middle, for anywhere that needs one flat colour */
-    static let page = Color(red: 155 / 255, green: 181 / 255, blue: 206 / 255)
-    /** a card on the gradient: frosted white */
-    static let card = Color.white.opacity(0.42)
-    /** words: deep night navy */
-    static let text = Color(red: 0x04 / 255, green: 0x1A / 255, blue: 0x2E / 255)
-    /** the gradient's stops, top to bottom */
-    static let skyTop = Color(red: 93 / 255, green: 131 / 255, blue: 164 / 255)
-    static let skyMiddle = Color(red: 155 / 255, green: 181 / 255, blue: 206 / 255)
-    static let skyBottom = Color(red: 217 / 255, green: 233 / 255, blue: 243 / 255)
+    /** a flat page colour, for lab screens */
+    static let page = Color(light: .white, dark: .black)
+    /** a card on the page */
+    static let card = Color(light: .white.opacity(0.42), dark: .white.opacity(0.10))
+    /** a raised surface on the page: rows, sheets, selected options */
+    static let raised = Color(light: .white, dark: Color(white: 0.12))
+    /** words on screens with their own palette (Talk, Reveal) */
+    static let text = Color(light: Color(red: 0x04 / 255, green: 0x1A / 255, blue: 0x2E / 255), dark: Color(white: 0.96))
     static let yellow = Color(red: 1, green: 0.949, blue: 0)
-    static let orange = Color(red: 1, green: 0.416, blue: 0.141)
-    static let ink = Color(red: 0.078, green: 0.078, blue: 0.078)
+    /** the accent: the date's blue, for the one thing to press, toggles and links */
+    static let accent = Color(red: 0x14 / 255, green: 0x86 / 255, blue: 0xC8 / 255)
+    /** words and ink: near-black on light themes, near-white on dark */
+    static let ink = Color(light: Color(red: 0.078, green: 0.078, blue: 0.078), dark: Color(white: 0.96))
+    /** what sits on an ink fill: the page turned over */
+    static let onInk = Color(light: .white, dark: .black)
 }
 
-/** The one background: dusk blue at the top falling to nearly white at the bottom, edge to edge. */
-struct GushBackground: View {
-    var body: some View {
-        LinearGradient(
-            stops: [
-                .init(color: Gush.skyTop, location: 0),
-                .init(color: Gush.skyMiddle, location: 0.5),
-                .init(color: Gush.skyBottom, location: 1),
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .ignoresSafeArea()
+extension Color {
+    /** One colour for light appearance and another for dark, resolved by the theme in effect. */
+    init(light: Color, dark: Color) {
+        self.init(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark ? UIColor(dark) : UIColor(light)
+        })
     }
+}
+
+/** Applies the person's chosen theme (White, Dark or Sky) to a screen and everything it presents. */
+private struct GushThemeModifier: ViewModifier {
+    @AppStorage(HomeSurface.storageKey) private var surface: HomeSurface = .white
+
+    func body(content: Content) -> some View {
+        content.preferredColorScheme(surface.colorScheme)
+    }
+}
+
+extension View {
+    /** Follow the chosen theme's light or dark appearance. */
+    func gushTheme() -> some View { modifier(GushThemeModifier()) }
 }
 
 /** A screen's headline: SF Rounded, bold, navy. */
@@ -51,7 +61,7 @@ struct Headline: View {
     }
 }
 
-/** The one thing to press on a screen: an orange Liquid Glass capsule. */
+/** The one thing to press on a screen: an accent-blue Liquid Glass capsule. */
 struct PrimaryButton: View {
     let title: String
     var systemImage: String?
@@ -73,7 +83,7 @@ struct PrimaryButton: View {
             .padding(.vertical, 8)
         }
         .buttonStyle(.glassProminent)
-        .tint(Gush.orange)
+        .tint(Gush.accent)
         .controlSize(.large)
         .sensoryFeedback(.impact(weight: .light), trigger: title)
     }

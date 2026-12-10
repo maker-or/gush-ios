@@ -6,7 +6,6 @@ struct StickerPocket: View {
     let next: DaySlot
     let count: Int
     let surface: HomeSurface
-    let matColor: Int
     let isFront: Bool
     let onTap: () -> Void
 
@@ -18,7 +17,7 @@ struct StickerPocket: View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
             let state = StickerWaitState(slot: next, now: timeline.date)
             Button(action: onTap) {
-                StickerTimerGlass(state: state, diameter: 58, surface: surface, matColor: matColor)
+                StickerTimerGlass(state: state, diameter: 58, surface: surface)
                     .keyframeAnimator(initialValue: 1.0, trigger: pop) { glass, scale in
                         glass.scaleEffect(scale, anchor: .bottom)
                     } keyframes: { _ in
@@ -80,16 +79,15 @@ struct StickerWaitState {
 struct StickerTimerGlass: View {
     let state: StickerWaitState
     let diameter: CGFloat
-    var surface: HomeSurface = .wall
-    var matColor: Int = MatColor.green
+    var surface: HomeSurface = .white
     var showsReadout = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let progress = state.progress ?? 0
         let scale = diameter / TalkPill.width
-        let dark = surface.colorScheme(matColor: matColor) == .dark
-        TalkPillGlass(surface: surface, matColor: matColor, progress: 0, scale: scale)
+        let dark = surface == .dark
+        TalkPillGlass(surface: surface, progress: 0, scale: scale)
             .frame(width: diameter, height: diameter)
             .overlay { rim(progress: progress, scale: scale, dark: dark) }
             .overlay { readout.foregroundStyle(dark ? .white : Gush.ink) }

@@ -4,21 +4,20 @@ import SwiftUI
 /// A square frame makes the same capsule a circle for the pocket timer.
 struct TalkPillGlass: View {
     let surface: HomeSurface
-    let matColor: Int
     let progress: CGFloat
     var scale: CGFloat = 1
     static let paneInset: CGFloat = 7
 
     private var tintColor: Color {
         switch surface {
-        case .wall: Color(red: 0.86, green: 0.84, blue: 0.80)
-        case .dusk, .sky: Color(red: 0.36, green: 0.53, blue: 0.70)
-        case .mat: MatColor.color(matColor)
+        case .white: Color(red: 0.86, green: 0.84, blue: 0.80)
+        case .dark: Color(white: 0.30)
+        case .sky: Color(red: 0.36, green: 0.53, blue: 0.70)
         }
     }
 
     var body: some View {
-        if surface == .wall {
+        if surface == .white {
             ZStack {
                 Capsule()
                     .fill(tintColor.opacity(0.26))

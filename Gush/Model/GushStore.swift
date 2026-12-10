@@ -92,6 +92,7 @@ final class GushStore {
     private static let sampleKey = "gushShowTestData"
     private static let profileNameKey = "gushProfileName"
     private static let welcomeRevealKey = "gushWelcomeRevealID"
+    private static let gridOrderKey = "gushHomeGridOrder"
     private let profileDefaults: UserDefaults
     private let journalURL: URL
 
@@ -106,8 +107,18 @@ final class GushStore {
     var moments: Int { entries.count + previews.count }
     /** the sticker being opened right now: off the countdown and the pile until it's stuck down */
     var opening: Int?
+    /** where on screen (global) home has made room for the sticker being opened, so it lands there */
+    @ObservationIgnored var landingSpot: CGRect?
     /** stickers stuck down by hand as they were opened, where they were put */
     var placed: [Int: Placed] = [:]
+    /**
+     * The order Home's stickers have been moved into by hand. Stickers not in it (new ones) come
+     * before it, newest first.
+     */
+    var gridOrder: [Int] = [] {
+        // previews (negative ids) last only this session, and the next one reuses their ids
+        didSet { profileDefaults.set(gridOrder.filter { $0 >= 0 }, forKey: Self.gridOrderKey) }
+    }
 
     var onboarded: Bool { profileDefaults.bool(forKey: "onboarded") }
     private(set) var welcomeRevealID: Int?
@@ -141,6 +152,7 @@ final class GushStore {
         self.profileDefaults = profileDefaults
         profileName = profileDefaults.string(forKey: Self.profileNameKey)
         welcomeRevealID = profileDefaults.object(forKey: Self.welcomeRevealKey) as? Int
+        gridOrder = (profileDefaults.array(forKey: Self.gridOrderKey) as? [Int] ?? []).filter { $0 >= 0 }
         journalURL = directory.appending(path: "journal.json")
         self.previewSamples = previewSamples
         self.showcase = showcase
@@ -253,41 +265,56 @@ final class GushStore {
         var slot = DaySlot(id: id, kind: .candy("today"), moment: "today", state: .generating,
                            recording: draft.recording, mood: mood, keptAt: .now,
                            isWelcomeRecording: isWelcomeRecording ? true : nil)
-        if !generator.usesModel && submitted.isEmpty {
+        let standsIn = !generator.usesModel && submitted.isEmpty
+        if standsIn {
             finish(&slot, pick: StickerGeneration.randomPick(from: eligibleStyles()), transcript: "", usedModel: false)
         }
         let updated = entries + [slot]
         try library.keep(draft) { try persist(updated, placements: placed) }
         entries = updated
-        if slot.isGenerating { enqueue(slot, library: library, generator: generator) }
+        if standsIn {
+            // it never reaches the queue, so it's reported here, once it's saved
+            let trace = StickerReport.start(slot, resumed: false)
+            generator.reportUnavailable(trace)
+            StickerReport.finish(trace, slot: slot, resumed: false, result: .saved)
+        }
+        if slot.isGenerating { enqueue(slot, library: library, generator: generator, resumed: false) }
         else if let until = slot.until, until > .now { ReadyNotice.schedule(id: id, at: until) }
         return id
     }
 
     func resumeGeneration(using library: RecordingLibrary) {
         for slot in entries where slot.isGenerating {
-            enqueue(slot, library: library, generator: StickerGeneration())
+            // the app closed before this one finished: it starts again, with no warm-up
+            enqueue(slot, library: library, generator: StickerGeneration(), resumed: true)
         }
     }
 
-    private func enqueue(_ slot: DaySlot, library: RecordingLibrary, generator: StickerGeneration) {
+    private func enqueue(_ slot: DaySlot, library: RecordingLibrary, generator: StickerGeneration, resumed: Bool) {
         guard let recording = slot.recording, submitted.insert(slot.id).inserted else { return }
         let previous = generation
         generation = Task { [weak self] in
             await previous?.value
             guard let self else { return }
             defer { self.submitted.remove(slot.id) }
+            let trace = StickerReport.start(slot, resumed: resumed)
             let styles = self.eligibleStyles()
-            let result = await generator.generate(from: library.audioURL(for: recording), mood: slot.mood, styles: styles)
-            guard let i = self.entries.firstIndex(where: { $0.id == slot.id }) else { return }
+            let result = await generator.generate(from: library.audioURL(for: recording), mood: slot.mood,
+                                                  styles: styles, trace: trace)
+            guard let i = self.entries.firstIndex(where: { $0.id == slot.id }) else {
+                StickerReport.finish(trace, slot: slot, resumed: resumed, result: .lost)
+                return
+            }
             var updated = self.entries
             self.finish(&updated[i], pick: result.pick ?? StickerGeneration.randomPick(from: styles),
                         transcript: result.transcript, usedModel: result.pick != nil)
             do {
                 try self.persist(updated, placements: self.placed)
                 self.entries = updated
+                StickerReport.finish(trace, slot: updated[i], resumed: resumed, result: .saved)
                 if let until = updated[i].until, until > .now { ReadyNotice.schedule(id: slot.id, at: until) }
             } catch {
+                StickerReport.finish(trace, slot: updated[i], resumed: resumed, result: .notSaved)
                 self.saveError = "Gush couldn’t save your sticker. It will try again the next time you open the app."
             }
         }

@@ -170,8 +170,8 @@ struct BackButton: View {
     }
 }
 
-/** Home's whitewashed paper, plain: no faded poster wall, so the piles are all you see. */
-private let lifePaper = Color(red: 0.955, green: 0.945, blue: 0.922)
+/** The theme's plain paper, so the piles are all you see. */
+private let lifePaper = OnboardingPaper.color
 
 /** One day in your life. */
 struct LifeDay: Identifiable, Equatable {
