@@ -1,11 +1,8 @@
 import SwiftUI
 
-/// A pocket timer beside Talk. Tapping it always opens the tray.
+/// The compact timer above the sticker panel. Tapping it opens the tray.
 struct StickerPocket: View {
-    static let hitWidth: CGFloat = 72
-    let next: DaySlot
-    let count: Int
-    let surface: HomeSurface
+    let slots: [DaySlot]
     let isFront: Bool
     let onTap: () -> Void
 
@@ -15,30 +12,66 @@ struct StickerPocket: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            let state = StickerWaitState(slot: next, now: timeline.date)
+            let states = slots.map { StickerWaitState(slot: $0, now: timeline.date) }
+            let readyCount = states.count(where: \.isReady)
+            let countdown = states.first { $0.dialTime != nil }
+            let status = [readyCount > 0 ? "\(readyCount) ready to peel" : nil,
+                          countdown?.status].compactMap { $0 }.joined(separator: ", ")
             Button(action: onTap) {
-                StickerTimerGlass(state: state, diameter: 58, surface: surface)
-                    .keyframeAnimator(initialValue: 1.0, trigger: pop) { glass, scale in
-                        glass.scaleEffect(scale, anchor: .bottom)
+                readout(countdown: countdown?.dialTime, hasReady: readyCount > 0)
+                    .keyframeAnimator(initialValue: 1.0, trigger: pop) { chips, scale in
+                        chips.scaleEffect(scale)
                     } keyframes: { _ in
                         SpringKeyframe(1.1, duration: 0.18, spring: .snappy)
                         SpringKeyframe(1.0, duration: 0.45, spring: .bouncy)
                     }
-                    .frame(width: Self.hitWidth, height: 76)
+                    .frame(minWidth: 44, minHeight: 44)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("pendingStickerQueue")
             .accessibilityLabel("Sticker tray")
-            .accessibilityValue("\(count) \(count == 1 ? "sticker" : "stickers"), \(state.status)")
+            .accessibilityValue("\(slots.count) \(slots.count == 1 ? "sticker" : "stickers"), \(status.isEmpty ? "making your sticker…" : status)")
             .accessibilityHint("Shows pending and ready stickers")
-            .onChange(of: state.isReady) { _, ready in
-                guard ready, let until = next.until, until.timeIntervalSinceNow > -1.75,
+            .onChange(of: readyCount) { before, after in
+                guard after > before,
+                      slots.contains(where: { slot in
+                          guard let until = slot.until else { return false }
+                          return (0...1.75).contains(Date.now.timeIntervalSince(until))
+                      }),
                       isFront, scenePhase == .active, !reduceMotion else { return }
                 pop += 1
             }
         }
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: pop)
+    }
+
+    private func readout(countdown: String?, hasReady: Bool) -> some View {
+        let peelInk = Color(light: Color(red: 0.13, green: 0.40, blue: 0.26),
+                            dark: Color(red: 0.57, green: 0.80, blue: 0.64))
+        return HStack(spacing: 4) {
+            HStack(spacing: 8) {
+                Text(countdown ?? (hasReady ? "0:00" : "–:––"))
+                    .monospacedDigit()
+                    .accessibilityIdentifier("stickerQueueTime")
+                if hasReady {
+                    Text("Peel").foregroundStyle(peelInk)
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(minWidth: 60, minHeight: 28)
+            .glassEffect(.regular.interactive(), in: .capsule)
+
+            if slots.count > 1 {
+                Text("+\(slots.count - 1)")
+                    .monospacedDigit()
+                    .padding(.horizontal, 6)
+                    .frame(minWidth: 28, minHeight: 28)
+                    .glassEffect(.regular.interactive(), in: .capsule)
+            }
+        }
+        .font(.system(size: 13, weight: .semibold, design: .rounded))
+        .foregroundStyle(Gush.ink)
     }
 }
 

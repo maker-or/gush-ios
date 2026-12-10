@@ -24,6 +24,45 @@ enum HomeSurface: String, CaseIterable, Identifiable {
     var colorScheme: ColorScheme { self == .dark ? .dark : .light }
 }
 
+/// Home's sky bleeds from the status bar into the surface under the sticker sheet.
+struct HomeBackdrop: View {
+    let surface: HomeSurface
+
+    private var paper: Color { surface == .dark ? .black : .white }
+    private var skyOpacity: Double {
+        switch surface {
+        case .white: 0.82
+        case .dark: 0.25
+        case .sky: 1
+        }
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let headerHeight = geometry.size.height * 0.61
+            paper
+                .overlay(alignment: .top) {
+                    Image(.lavenderSky)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geometry.size.width, height: headerHeight)
+                        .clipped()
+                        .opacity(skyOpacity)
+                        .mask {
+                            LinearGradient(stops: [
+                                .init(color: .black, location: 0),
+                                .init(color: .black.opacity(0.86), location: 0.36),
+                                .init(color: .black.opacity(0.27), location: 0.71),
+                                .init(color: .clear, location: 1)
+                            ], startPoint: .top, endPoint: .bottom)
+                        }
+                }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 struct HomeSurfaceBackground: View {
     let surface: HomeSurface
 

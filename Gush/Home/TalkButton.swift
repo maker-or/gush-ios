@@ -69,7 +69,7 @@ struct TalkArch: Shape {
 }
 
 /**
- * Home's talk button: a tall pill, two panes of glass, one laid on the other, nothing written on it.
+ * Home's smile-shaped Talk button and the tall glass pill used during onboarding.
  * Adapts its tint and glass treatment to the theme. Hold it and a warm grey rises
  * from the bottom while the pill squishes down like jelly; full, it pops back and starts listening.
  * A quick tap wobbles it and lifts a little grey, a nudge to keep holding. VoiceOver starts
@@ -79,6 +79,7 @@ struct TalkPill: View {
     @Binding var pressing: Bool
     var surface: HomeSurface = .white
     var accessibilityID = "holdToTalk"
+    var compact = false
     var onTalk: () -> Void = {}
     @State private var progress: CGFloat = 0
     @State private var finished = 0
@@ -89,10 +90,21 @@ struct TalkPill: View {
 
     static let width: CGFloat = 114
     static let height: CGFloat = 172
-
     var body: some View {
-        TalkPillGlass(surface: surface, progress: progress)
-        .frame(width: Self.width, height: Self.height)
+        TalkPillGlass(surface: surface, progress: progress, isSmiling: compact)
+        .frame(width: compact ? nil : Self.width, height: compact ? 96 : Self.height)
+        .frame(maxWidth: compact ? 360 : nil)
+        .overlay {
+            if compact {
+                Text("Hold to Talk")
+                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .foregroundStyle(progress > 0.5 ? .white : TalkPillGlass.smileInk)
+                    .offset(y: 17)
+                    .allowsHitTesting(false)
+            }
+        }
         // pressed like jelly: wider and shorter the longer you hold, sitting on its base
         .scaleEffect(x: 1 + 0.08 * progress, y: 1 - 0.08 * progress, anchor: .bottom)
         // full: it springs back up past where it was, then settles
@@ -113,7 +125,7 @@ struct TalkPill: View {
                 CubicKeyframe(0, duration: 0.12)
             }
         }
-        .contentShape(Capsule())
+        .contentShape(compact ? AnyShape(TalkArch()) : AnyShape(Capsule()))
         .onLongPressGesture(minimumDuration: TalkButton.holdSeconds, maximumDistance: 60) {
             completeHold()
         } onPressingChanged: { down in
