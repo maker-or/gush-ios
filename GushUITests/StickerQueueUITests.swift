@@ -1,5 +1,6 @@
 import XCTest
 
+@MainActor
 final class StickerQueueUITests: XCTestCase {
     func testPocketCountsDownWithoutReplacingTheDate() {
         let app = XCUIApplication()

@@ -7,6 +7,27 @@ public enum Material: String, Codable, Sendable, CaseIterable {
     case candy, chrome, label, diecut, pixel, disc, badge, collage, texts, arcade
 }
 
+/**
+ * Keeps dictionaries keyed by material in the legacy object-shaped JSON
+ * (`{"candy": …}`) instead of Foundation's alternating key/value array form,
+ * so histories written before `Material` was typed still decode.
+ */
+extension Material: CodingKeyRepresentable {
+    public var codingKey: CodingKey { MaterialCodingKey(stringValue: rawValue)! }
+
+    public init?(codingKey: CodingKey) {
+        self.init(rawValue: codingKey.stringValue)
+    }
+}
+
+private struct MaterialCodingKey: CodingKey {
+    var stringValue: String
+    var intValue: Int?
+
+    init?(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { return nil }
+}
+
 public struct StickerStyle: Codable, Sendable, Identifiable {
     /** the id the model sees */
     public let id: String

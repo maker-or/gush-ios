@@ -1,5 +1,6 @@
 import XCTest
 
+@MainActor
 final class WelcomeRevealUITests: XCTestCase {
     func testFirstRecordingGoesThroughSetupAndPlacementBeforeThePlansSheet() {
         let app = XCUIApplication()

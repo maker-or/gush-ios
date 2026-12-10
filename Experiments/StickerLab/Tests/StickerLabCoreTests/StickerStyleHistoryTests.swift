@@ -31,6 +31,18 @@ struct StickerStyleHistoryTests {
         #expect(nextWeek)
     }
 
+    /** A history written when materials were plain strings: object-shaped `daysByMaterial`, string array for recents. */
+    @Test func legacyHistoryDecodesInObjectShape() throws {
+        let (calendar, days) = try testDays()
+        let legacy = #"{"daysByMaterial":{"candy":[{"era":1,"year":2026,"month":3,"day":7}]},"recentMaterials":["candy","chrome"]}"#
+        let history = try JSONDecoder().decode(StickerStyleHistory.self, from: Data(legacy.utf8))
+        #expect(!history.canShow(.candy, on: days[0], calendar: calendar))
+        #expect(history.canShow(.chrome, on: days[0], calendar: calendar))
+
+        let encoded = try JSONEncoder().encode(history)
+        #expect(String(data: encoded, encoding: .utf8)?.contains(#""candy":"#) == true)
+    }
+
     @Test func restoredHistoryBlocksThirdConsecutiveDisplayUntilAnotherStyleAppears() throws {
         let (calendar, days) = try testDays()
         let material = try #require(Catalog.styles.first?.material)

@@ -1,5 +1,6 @@
 import XCTest
 
+@MainActor
 final class SheetDateUITests: XCTestCase {
     func testHomeDateShowsToday() {
         let app = XCUIApplication()

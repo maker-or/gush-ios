@@ -1,6 +1,7 @@
 import XCTest
 
 /** Home's stickers sit in a two-column grid. Hold one and drag it to move it; the rest make room. */
+@MainActor
 final class StickerMoveUITests: XCTestCase {
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()

@@ -1,5 +1,6 @@
 import XCTest
 
+@MainActor
 final class AppIconUITests: XCTestCase {
     func testContinueAppliesTheColorwayAndCanRestoreThePreviousIcon() {
         let app = XCUIApplication()

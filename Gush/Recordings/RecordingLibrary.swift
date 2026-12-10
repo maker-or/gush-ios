@@ -141,6 +141,7 @@ final class RecordingCapture {
             resumedAt = now
             isPaused = false
         } catch let error as VoiceAudioError {
+            try? FileManager.default.removeItem(at: url)
             AudioSession.restore()
             throw error
         } catch {
