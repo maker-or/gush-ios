@@ -81,6 +81,7 @@ struct StickerLaydownEffect: ViewModifier {
     let kind: StickerKind
     let size: CGSize
     let pose: StickerLaydown.Pose
+    var shadowed = true
 
     func body(content: Content) -> some View {
         let span = StickerLaydown.span(size)
@@ -95,7 +96,7 @@ struct StickerLaydownEffect: ViewModifier {
                 ShaderLibrary.laySticker(
                     .float2(size.width, size.height), .float(Float(inset)),
                     .float(Float(pose.base)), .float(Float(pose.contact)), .float(Float(pose.angle)),
-                    .float(Float(pose.radius)), .float(Float(0.75 / span)), .color(shadow)
+                    .float(Float(pose.radius)), .float(Float(0.75 / span)), .color(shadowed ? shadow : .clear)
                 ),
                 maxSampleOffset: CGSize(width: inset, height: inset)
             )

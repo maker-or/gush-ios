@@ -83,12 +83,25 @@ final class GushStore {
         return recordingsByDay.values.count { $0.count >= 4 }
     }
 
-    func hasSavedMoment(on day: Date) -> Bool {
-        let calendar = Calendar.current
-        return entries.contains { slot in
-            guard let saved = slot.keptAt ?? slot.date else { return false }
-            return calendar.isDate(saved, inSameDayAs: day)
+    static let dailyTalkGoalKey = "dailyTalkGoal"
+    static let reminderCountKey = "nudgesPerDay"
+    static let dailyTalkGoals = 1...10
+    static let defaultDailyTalkGoal = 2
+
+    static func dailyTalkGoal(saved: Int, legacyReminders: Int) -> Int {
+        if dailyTalkGoals.contains(saved) { return saved }
+        if dailyTalkGoals.contains(legacyReminders) { return legacyReminders }
+        return defaultDailyTalkGoal
+    }
+
+    func ticketProgress(on day: Date, goal: Int, calendar: Calendar) -> (completed: Int, claimedAt: Date?) {
+        let times = entries.compactMap { slot -> Date? in
+            guard slot.recording != nil, let completed = slot.keptAt ?? slot.date,
+                  calendar.isDate(completed, inSameDayAs: day) else { return nil }
+            return completed
         }
+        let claimedAt = times.count >= goal ? times.sorted()[goal - 1] : nil
+        return (min(times.count, goal), claimedAt)
     }
 
     var messagesStickers: [MessagesStickerSource] {

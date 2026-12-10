@@ -4,7 +4,7 @@ import XCTest
 final class WelcomeRevealUITests: XCTestCase {
     func testFirstRecordingGoesThroughSetupAndPlacementBeforeThePlansSheet() {
         let app = XCUIApplication()
-        app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString, "-screen", "moment"]
+        app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString, "-screen", "moment", "-dailyTalkGoal", "1"]
         app.launch()
 
         let talk = app.buttons["welcomeHoldToTalk"]
@@ -53,7 +53,9 @@ final class WelcomeRevealUITests: XCTestCase {
         XCTAssertTrue(plans.waitForExistence(timeout: 8), "The plans sheet appears only after placement")
         app.buttons["Close"].tap()
         XCTAssertTrue(sticker.waitForExistence(timeout: 5))
-        XCTAssertEqual(app.descendants(matching: .any)["sheetDate"].value as? String, "Moment saved today")
+        let ticket = app.descendants(matching: .any)["sheetDate"]
+        XCTAssertTrue(ticket.label.hasPrefix("Golden Ticket for "))
+        XCTAssertTrue(ticket.label.contains("commitment kept at"))
         XCTAssertFalse(plans.exists)
     }
 }

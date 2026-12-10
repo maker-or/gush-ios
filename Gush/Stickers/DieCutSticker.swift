@@ -103,6 +103,7 @@ nonisolated enum DieCutArt {
 struct DieCutSticker: View {
     let words: String
     let width: CGFloat
+    var shadedEdge = true
 
     var body: some View {
         let layout = DieCutArt.layout(words)
@@ -112,8 +113,9 @@ struct DieCutSticker: View {
             gc.scaleBy(x: scale, y: scale)
             let border = Path(layout.border)
             gc.fill(border, with: .color(Self.color(colours.border)))
-            // the cut edge catches a little shade
-            gc.stroke(border, with: .color(.black.opacity(0.1)), lineWidth: 1.5 / scale)
+            if shadedEdge {
+                gc.stroke(border, with: .color(.black.opacity(0.1)), lineWidth: 1.5 / scale)
+            }
             gc.fill(Path(layout.letters), with: .color(Self.color(colours.letters)))
             gc.fill(Path(layout.heart), with: .color(Self.color(colours.heart)))
         }

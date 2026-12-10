@@ -25,8 +25,6 @@ struct StickerPocket: View {
                         SpringKeyframe(1.1, duration: 0.18, spring: .snappy)
                         SpringKeyframe(1.0, duration: 0.45, spring: .bouncy)
                     }
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("pendingStickerQueue")
@@ -46,32 +44,28 @@ struct StickerPocket: View {
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: pop)
     }
 
+    // one capsule at the navigation bar's standard item height, mirroring the
+    // collectible count on the leading side so all three bar items match
     private func readout(countdown: String?, hasReady: Bool) -> some View {
         let peelInk = Color(light: Color(red: 0.13, green: 0.40, blue: 0.26),
                             dark: Color(red: 0.57, green: 0.80, blue: 0.64))
-        return HStack(spacing: 4) {
-            HStack(spacing: 8) {
-                Text(countdown ?? (hasReady ? "0:00" : "–:––"))
-                    .monospacedDigit()
-                    .accessibilityIdentifier("stickerQueueTime")
-                if hasReady {
-                    Text("Peel").foregroundStyle(peelInk)
-                }
+        return HStack(spacing: 6) {
+            Text(countdown ?? (hasReady ? "0:00" : "–:––"))
+                .monospacedDigit()
+                .accessibilityIdentifier("stickerQueueTime")
+            if hasReady {
+                Text("Peel").foregroundStyle(peelInk)
             }
-            .padding(.horizontal, 12)
-            .frame(minWidth: 60, minHeight: 28)
-            .glassEffect(.regular.interactive(), in: .capsule)
-
             if slots.count > 1 {
                 Text("+\(slots.count - 1)")
                     .monospacedDigit()
-                    .padding(.horizontal, 6)
-                    .frame(minWidth: 28, minHeight: 28)
-                    .glassEffect(.regular.interactive(), in: .capsule)
             }
         }
-        .font(.system(size: 13, weight: .semibold, design: .rounded))
+        .font(.subheadline.weight(.semibold))
         .foregroundStyle(Gush.ink)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 44)
+        .glassEffect(.regular.interactive(), in: .capsule)
     }
 }
 

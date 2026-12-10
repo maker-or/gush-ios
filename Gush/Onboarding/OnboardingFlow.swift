@@ -851,7 +851,8 @@ private struct NudgeFrequency: View {
 
     @Environment(GushStore.self) private var store
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @AppStorage("nudgesPerDay") private var savedFrequency = 0
+    @AppStorage(GushStore.reminderCountKey) private var savedFrequency = 0
+    @AppStorage(GushStore.dailyTalkGoalKey) private var savedGoal = 0
     @AppStorage("nudgeRoutineTimes") private var savedTimes = Data()
     @State private var selection: Int?
     @State private var times: [String: Int] = [:]
@@ -861,13 +862,13 @@ private struct NudgeFrequency: View {
     var body: some View {
         Group {
             if choosingTimes, let selection {
-                schedule(count: selection)
+                schedule(count: min(selection, Routine.allCases.count))
             } else {
                 frequency
             }
         }
         .onAppear {
-            selection = (1...Self.most).contains(savedFrequency) ? savedFrequency : 2
+            selection = GushStore.dailyTalkGoal(saved: savedGoal, legacyReminders: savedFrequency)
             if savedTimes.isEmpty {
                 times = [:] // first run: nothing saved yet, not a failure
             } else {
@@ -885,13 +886,13 @@ private struct NudgeFrequency: View {
         Routine.allCases.filter { times[$0.id] != nil }
     }
 
-    /** 7a: one big number, Home's date type, and the five choices under it */
+    /** 7a: choose the daily commitment before choosing reminder times. */
     private var frequency: some View {
         StoryPage(
             title: "how often do you want to talk about your day?",
             highlightedName: store.callName
         ) {
-            let count = selection ?? 2
+            let count = selection ?? GushStore.defaultDailyTalkGoal
             VStack(spacing: 28) {
                 VStack(spacing: -18) {
                     Text(count, format: .number)
@@ -909,8 +910,8 @@ private struct NudgeFrequency: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(count == 1 ? "once a day" : "\(count) times a day")
 
-                HStack(spacing: 12) {
-                    ForEach(1...Self.most, id: \.self) { n in
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
+                    ForEach(GushStore.dailyTalkGoals, id: \.self) { n in
                         let on = n == count
                         Button {
                             withAnimation(.snappy) { selection = n }
@@ -927,12 +928,13 @@ private struct NudgeFrequency: View {
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
+                .frame(maxWidth: 328)
             }
             .frame(maxWidth: .infinity)
         } footer: {
             VStack(spacing: 4) {
                 InkButton(title: "continue") {
-                    let count = selection ?? 2
+                    let count = selection ?? GushStore.defaultDailyTalkGoal
                     selection = count
                     let keep = Set(chosenRoutines.prefix(count).map(\.id))
                     times = times.filter { keep.contains($0.key) }
@@ -947,15 +949,19 @@ private struct NudgeFrequency: View {
         }
     }
 
-    /** the most moments a day: five */
-    static let most = 5
-
     /** 7b: the moments of a day as a list; pick one and its reminder time shows beside it */
     private func schedule(count: Int) -> some View {
-        StoryPage(
-            title: count == 1
-                ? "pick a moment in your day to talk."
-                : "pick \(Self.spelled(count)) moments in your day to talk.",
+        let remindersAreOptional = (selection ?? count) > count
+        let title = if remindersAreOptional {
+            "pick up to \(Self.spelled(count)) reminders."
+        } else if count == 1 {
+            "pick a moment in your day to talk."
+        } else {
+            "pick \(Self.spelled(count)) moments in your day to talk."
+        }
+        let canContinue = remindersAreOptional || chosenRoutines.count == count
+        return StoryPage(
+            title: title,
             highlightedName: store.callName,
             artNearTop: true
         ) {
@@ -970,9 +976,9 @@ private struct NudgeFrequency: View {
                 }
             }
         } footer: {
-            InkButton(title: "continue") { save(count) }
-                .disabled(chosenRoutines.count != count)
-                .opacity(chosenRoutines.count == count ? 1 : 0.4)
+            InkButton(title: "continue") { save(chosenRoutines.count) }
+                .disabled(!canContinue)
+                .opacity(canContinue ? 1 : 0.4)
         }
     }
 
@@ -1033,6 +1039,7 @@ private struct NudgeFrequency: View {
     }
 
     private func save(_ count: Int) {
+        savedGoal = selection ?? GushStore.defaultDailyTalkGoal
         savedFrequency = count
         do { savedTimes = try JSONEncoder().encode(count == 0 ? [:] : times) }
         catch { onboardingLog.error("Nudge times couldn't be saved: \(error.localizedDescription, privacy: .public)") }
@@ -1160,7 +1167,7 @@ private struct PickSurface: View {
 
     var body: some View {
         StoryPage(title: "pick where your stickers live.", highlightedName: store.callName) {
-            PhoneMockup(surface: surface, name: store.callName, isStamped: store.hasSavedMoment(on: .now))
+            PhoneMockup(surface: surface, name: store.callName)
         } footer: {
             VStack(spacing: 18) {
                 HStack(spacing: 28) {
@@ -1211,7 +1218,6 @@ private struct PickSurface: View {
 private struct PhoneMockup: View {
     let surface: HomeSurface
     let name: String
-    let isStamped: Bool
     var width: CGFloat = 214
 
     /** a phone's screen in points */
@@ -1254,7 +1260,7 @@ private struct PhoneMockup: View {
     private var home: some View {
         ZStack(alignment: .topLeading) {
             HomeBackdrop(surface: surface)
-            HomeDateTicket(date: .now, isStamped: isStamped)
+            HomeDailyTicket(date: .now, isVisible: false)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 104)
             StickerView(kind: .candy(name.isEmpty ? "you" : name), width: 236)

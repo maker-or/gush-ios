@@ -80,6 +80,7 @@ struct HomeScreen: View {
     @GestureState private var holding = false
     private static let gridSpace = "stickerGrid"
     @State private var scroll = ScrollPosition(edge: .top)
+    @State private var gridFadeDepth = Self.gridTopMargin
 
     /** The sheet runs flush to the bottom edge, with only its top corners rounded. */
     private static let panelShape = UnevenRoundedRectangle(
@@ -88,6 +89,12 @@ struct HomeScreen: View {
 
     private static let gridPadding: CGFloat = 16
     private static let gridSpacing: CGFloat = 12
+    private static let gridTopMargin: CGFloat = 20
+    private static let gridFadeMaximum: CGFloat = 96
+    private static let ticketOffset: CGFloat = 15
+    private static let ticketFadeAboveSheet: CGFloat = 36
+    private static let ticketFadeIntoSheet: CGFloat = 90
+    private static let skyBlendDepth: CGFloat = 144
     /** how much of its cell a sticker fills */
     private static let stickerFill: CGFloat = 0.86
 
@@ -108,14 +115,15 @@ struct HomeScreen: View {
         GeometryReader { geo in
             let canvas = geo.size
             let cell = Self.cellWidth(in: canvas.width)
+            let ticketSlotHeight = max(140, min(300, canvas.height * 0.34))
             let sheetTop = canvas.height * 0.4
 
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 0) {
-                    dateTicket
+                    dateTicket(sheetEdge: ticketSlotHeight - Self.ticketOffset)
                         .padding(.horizontal, 24)
-                        .frame(height: max(120, min(250, canvas.height * 0.31)))
-                    stickerQueue
+                        .frame(height: ticketSlotHeight, alignment: .top)
+                        .offset(y: Self.ticketOffset)
                     stickerPanel(cell: cell)
                 }
                 .accessibilityHidden(picked != nil)
@@ -141,7 +149,7 @@ struct HomeScreen: View {
                     .transition(.move(edge: .bottom))
                     .zIndex(160)
 
-                    StickerView(kind: slot.kind, width: width, tilt: tilt.lean, lift: 0.6)
+                    StickerView(kind: slot.kind, width: width, tilt: tilt.lean, shadowed: false)
                         .matchedGeometryEffect(id: picked, in: lift)
                         .rotationEffect(.degrees(-3))
                         .position(x: canvas.width / 2, y: sheetTop)
@@ -181,6 +189,10 @@ struct HomeScreen: View {
                 collectibleCount
             }
             .sharedBackgroundVisibility(.hidden)
+            // the peel pill lives in the bar now, centered between count and calendar/profile
+            ToolbarItem(placement: .principal) {
+                stickerQueue
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 // the same place pinching the day together goes, for anyone who can't pinch
                 Button("Your life", systemImage: "calendar", action: onZoomOut)
@@ -189,6 +201,7 @@ struct HomeScreen: View {
                     .tint(.secondary)
             }
         }
+        .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         // frames dropped while Home is open, a minute at a time. (Sentry's own `.sentryTrace` resets
         // Home's state when its measurement ends, which closed the sticker tray.)
@@ -230,7 +243,7 @@ struct HomeScreen: View {
         ZStack {
             // while it's in your fingers its cell stays empty: that's where it'll go
             if picked != slot.id && moving != slot.id {
-                StickerView(kind: slot.kind, width: stickerWidth(slot, cell: cell), tilt: tilt.lean)
+                StickerView(kind: slot.kind, width: stickerWidth(slot, cell: cell), tilt: tilt.lean, shadowed: false)
                     .matchedGeometryEffect(id: slot.id, in: lift)
             }
         }
@@ -353,9 +366,26 @@ struct HomeScreen: View {
             .accessibilityHidden(true)
     }
 
-    private var dateTicket: some View {
+    private func dateTicket(sheetEdge: CGFloat) -> some View {
         TimelineView(.everyMinute) { context in
-            HomeDateTicket(date: context.date, isStamped: store.hasSavedMoment(on: context.date))
+            HomeDailyTicket(date: context.date, isVisible: isFront && picked == nil, fadesInPreview: false)
+                .frame(height: 430)
+        }
+        .mask(alignment: .top) {
+            VStack(spacing: 0) {
+                Color.white.frame(height: sheetEdge - Self.ticketFadeAboveSheet)
+                LinearGradient(stops: [
+                    .init(color: .white, location: 0),
+                    .init(color: .white.opacity(0.96), location: 0.14),
+                    .init(color: .white.opacity(0.79), location: 0.33),
+                    .init(color: .white.opacity(0.43), location: 0.57),
+                    .init(color: .white.opacity(0.13), location: 0.79),
+                    .init(color: .white.opacity(0.03), location: 0.92),
+                    .init(color: .clear, location: 1)
+                ], startPoint: .top, endPoint: .bottom)
+                .frame(height: Self.ticketFadeAboveSheet + Self.ticketFadeIntoSheet)
+                Spacer(minLength: 0)
+            }
         }
     }
 
@@ -402,10 +432,29 @@ struct HomeScreen: View {
         }
         .scrollPosition($scroll)
         .scrollDisabled(moving != nil)
-        .contentMargins(.top, 20, for: .scrollContent)
+        .contentMargins(.top, Self.gridTopMargin, for: .scrollContent)
         .contentMargins(.bottom, 12, for: .scrollContent)
         .scrollIndicators(.hidden)
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            let distance = max(0, geometry.contentOffset.y + geometry.contentInsets.top)
+            return min(Self.gridFadeMaximum, Self.gridTopMargin + (distance * 1.75).rounded(.down))
+        } action: { _, depth in
+            gridFadeDepth = depth
+        }
         .frame(maxHeight: .infinity)
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .white.opacity(0.06), location: 0.18),
+                    .init(color: .white.opacity(0.5), location: 0.50),
+                    .init(color: .white.opacity(0.94), location: 0.82),
+                    .init(color: .white, location: 1)
+                ], startPoint: .top, endPoint: .bottom)
+                .frame(height: gridFadeDepth)
+                Color.white
+            }
+        }
         .ignoresSafeArea(edges: .bottom)
         // Talk floats above the scroll view while keeping its own safe-area position.
         .overlay(alignment: .bottom) {
@@ -415,8 +464,22 @@ struct HomeScreen: View {
         }
         .background {
             sheetBackground
+                .mask(alignment: .top) {
+                    VStack(spacing: 0) {
+                        LinearGradient(stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .white.opacity(0.08), location: 0.16),
+                            .init(color: .white.opacity(0.32), location: 0.45),
+                            .init(color: .white.opacity(0.78), location: 0.78),
+                            .init(color: .white, location: 1)
+                        ], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Self.skyBlendDepth)
+                        Color.white
+                    }
+                }
                 .ignoresSafeArea(edges: .bottom)
         }
+        .zIndex(1)
     }
 
     @ViewBuilder private var sheetBackground: some View {
@@ -427,17 +490,6 @@ struct HomeScreen: View {
         } else {
             Self.panelShape
                 .fill(.white)
-                .mask {
-                    VStack(spacing: 0) {
-                        LinearGradient(stops: [
-                            .init(color: .clear, location: 0),
-                            .init(color: .white.opacity(0.55), location: 0.42),
-                            .init(color: .white, location: 1)
-                        ], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 56)
-                        Color.white
-                    }
-                }
         }
     }
 
@@ -452,12 +504,10 @@ struct HomeScreen: View {
                 .transition(.opacity)
             }
         }
-        .frame(height: 44)
         .onGeometryChange(for: CGPoint.self) { geometry in
             let frame = geometry.frame(in: .global)
             return CGPoint(x: frame.midX, y: frame.midY)
         } action: { store.revealOrigin = $0 }
-        .padding(.bottom, 4)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: waiting.isEmpty)
     }
 
@@ -494,7 +544,7 @@ private struct LiftedSticker: View {
 
     var body: some View {
         if plain {
-            StickerView(kind: kind, width: width, tilt: tilt.lean, lift: 1)
+            StickerView(kind: kind, width: width, tilt: tilt.lean, shadowed: false)
         } else {
             let size = CGSize(width: width, height: width / StickerArt.shared.aspect(kind))
             let span = StickerLaydown.span(size)
@@ -504,7 +554,7 @@ private struct LiftedSticker: View {
                 let pose = elapsed.map { StickerLaydown.settling(from: held, elapsed: $0, span: span, kind: kind) } ?? held
                 let duration = StickerLaydown.dropTime + StickerLaydown.layTime(kind)
                 StickerView(kind: kind, width: width, tilt: tilt.lean, shadowed: false)
-                    .modifier(StickerLaydownEffect(kind: kind, size: size, pose: pose))
+                    .modifier(StickerLaydownEffect(kind: kind, size: size, pose: pose, shadowed: false))
                     .scaleEffect(1 + 0.08 * max(0, 1 - (elapsed ?? 0) / duration))
             }
         }

@@ -15,15 +15,15 @@ final class Tilt {
     @ObservationIgnored private let motion = CMMotionManager()
     @ObservationIgnored private var rest: CMAttitude?
 
-    func start() {
+    func start(interval: TimeInterval = 1 / 60, maximumAngle: Double = 0.5) {
         guard motion.isDeviceMotionAvailable, !UIAccessibility.isReduceMotionEnabled, !motion.isDeviceMotionActive else { return }
-        motion.deviceMotionUpdateInterval = 1 / 60
+        motion.deviceMotionUpdateInterval = interval
         motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
             guard let self, let attitude = data?.attitude else { return }
             if rest == nil { rest = attitude.copy() as? CMAttitude }
             if let rest { attitude.multiply(byInverseOf: rest) }
-            let x = Float(max(-1, min(1, attitude.roll / 0.5)))
-            let y = Float(max(-1, min(1, attitude.pitch / 0.5)))
+            let x = Float(max(-1, min(1, attitude.roll / maximumAngle)))
+            let y = Float(max(-1, min(1, attitude.pitch / maximumAngle)))
             // ease towards the new lean so the light glides rather than jitters
             lean += (SIMD2(x, -y) - lean) * 0.18
         }

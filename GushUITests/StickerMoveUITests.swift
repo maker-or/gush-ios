@@ -71,8 +71,12 @@ final class StickerMoveUITests: XCTestCase {
 
         let grid = app.scrollViews.firstMatch
         let talk = app.buttons["holdToTalk"]
+        let ticket = app.descendants(matching: .any)["sheetDate"]
         XCTAssertTrue(talk.waitForExistence(timeout: 5))
+        XCTAssertTrue(ticket.exists)
         let talkFrame = talk.frame
+        let ticketTop = ticket.frame.minY
+        let sheetTop = grid.frame.minY
         XCTAssertEqual(grid.frame.maxY, app.frame.maxY, accuracy: 2)
 
         let last = grid.buttons["daySticker-10"]
@@ -80,6 +84,8 @@ final class StickerMoveUITests: XCTestCase {
         let end = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
         for _ in 0..<5 {
             start.press(forDuration: 0.01, thenDragTo: end)
+            XCTAssertEqual(ticket.frame.minY, ticketTop, accuracy: 2)
+            XCTAssertEqual(grid.frame.minY, sheetTop, accuracy: 2)
         }
 
         XCTAssertTrue(last.exists)

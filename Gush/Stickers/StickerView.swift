@@ -239,7 +239,7 @@ struct StickerView: View {
                         y: height * (0.04 + 0.08 * lift)
                     )
             } else if !isBlank, case let .diecut(words) = kind {
-                DieCutSticker(words: words, width: width)
+                DieCutSticker(words: words, width: width, shadedEdge: shadowed)
                     .shadow(
                         color: shade(StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12)),
                         radius: height * (0.03 + 0.06 * lift),
