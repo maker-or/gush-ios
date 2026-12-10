@@ -3,6 +3,7 @@ import SwiftUI
 struct PendingStickers: View {
     @Environment(GushStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    let surface: HomeSurface
     let onOpen: (DaySlot) -> Void
 
     var body: some View {
@@ -51,7 +52,7 @@ struct PendingStickers: View {
     private func row(_ slot: DaySlot, state: StickerWaitState) -> some View {
         let clay = Color(light: Color(red: 0.65, green: 0.28, blue: 0.15), dark: Color(red: 1, green: 0.62, blue: 0.45))
         return HStack(spacing: 14) {
-            StickerTimerGlass(state: state, diameter: 34, showsReadout: false)
+            StickerTimerGlass(state: state, diameter: 34, surface: surface, showsReadout: false)
             VStack(alignment: .leading, spacing: 4) {
                 Text(slot.date?.formatted(date: .omitted, time: .shortened) ?? slot.moment)
                     .font(.system(size: 14, weight: .medium, design: .rounded))

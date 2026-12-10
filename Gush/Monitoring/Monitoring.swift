@@ -46,8 +46,10 @@ extension View {
     /// a fresh one this often, so it's sent while the screen's still open.
     /// It also stops while the app's in the background. It never changes the view itself, so the
     /// screen's own state is untouched.
-    func monitored(_ name: String, operation: String, every: Duration? = nil) -> some View {
-        modifier(MonitoredSpan(name: name, operation: operation, every: every))
+    /// `isFront`: false while another screen covers this one, like Peel over Home. It's still
+    /// measured, but warnings filed meanwhile belong to the screen on top.
+    func monitored(_ name: String, operation: String, every: Duration? = nil, isFront: Bool = true) -> some View {
+        modifier(MonitoredSpan(name: name, operation: operation, every: every, isFront: isFront))
     }
 }
 
@@ -55,6 +57,7 @@ private struct MonitoredSpan: ViewModifier {
     let name: String
     let operation: String
     let every: Duration?
+    let isFront: Bool
     @State private var transaction: Span?
     @State private var visible = false
     /** bumped each time a measurement starts, so the roll-over timer restarts with it */
@@ -74,6 +77,10 @@ private struct MonitoredSpan: ViewModifier {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { if visible { begin() } } else { end() }
             }
+            .onChange(of: isFront) { _, front in
+                // back on top: warnings belong to this screen again
+                if front, let transaction { SentrySDK.configureScope { $0.span = transaction } }
+            }
             .task(id: started) {
                 guard let every, transaction != nil else { return }
                 try? await Task.sleep(for: every)
@@ -86,7 +93,7 @@ private struct MonitoredSpan: ViewModifier {
 
     private func begin() {
         guard transaction == nil else { return }
-        transaction = SentrySDK.startTransaction(name: name, operation: operation, bindToScope: true)
+        transaction = SentrySDK.startTransaction(name: name, operation: operation, bindToScope: isFront)
         started += 1
     }
 
@@ -120,18 +127,32 @@ enum StickerReport {
         return trace
     }
 
-    /** `lost`: the sticker was gone by the time generation finished (deleted, or data reset) */
-    static func finish(_ trace: Span, slot: DaySlot, resumed: Bool, lost: Bool) {
+    enum Result: String {
+        case saved
+        /** it was made but couldn't be written to the journal: it's made again at the next launch */
+        case notSaved = "not_saved"
+        /** the sticker was gone by the time generation finished (deleted, or data reset) */
+        case lost
+    }
+
+    /** Call once the sticker's saved, or hasn't been: only a saved one counts as ready. */
+    static func finish(_ trace: Span, slot: DaySlot, resumed: Bool, result: Result) {
         if let kept = slot.keptAt {
             let took = Date.now.timeIntervalSince(kept)
             seconds(trace, "kept_to_result", took)
-            trace.setTag(value: took <= window ? "yes" : "no", key: "within_two_minutes")
+            if result == .saved { trace.setTag(value: took <= window ? "yes" : "no", key: "within_two_minutes") }
         }
-        if lost { trace.setTag(value: "lost", key: "outcome") }
+        trace.setTag(value: result.rawValue, key: "result")
+        if result == .lost { trace.setTag(value: "lost", key: "outcome") }
         let standIn = trace.tags["outcome"] == "fallback"
-        trace.finish(status: standIn || lost ? .internalError : .ok)
-        if standIn {
-            fellBack(reason: trace.tags["fallback_reason"] ?? "unknown", slot: slot, resumed: resumed)
+        trace.finish(status: standIn || result != .saved ? .internalError : .ok)
+        switch result {
+        case .saved:
+            if standIn { fellBack(reason: trace.tags["fallback_reason"] ?? "unknown", slot: slot, resumed: resumed) }
+        case .notSaved:
+            warn("Sticker couldn't be saved", fingerprint: ["sticker-not-saved"], slot: slot, resumed: resumed)
+        case .lost:
+            break
         }
     }
 
@@ -145,11 +166,17 @@ enum StickerReport {
     }
 
     /** A sticker that came from the stand-ins, not the model: one warning issue per reason. */
-    static func fellBack(reason: String, slot: DaySlot, resumed: Bool) {
-        SentrySDK.capture(message: "Sticker fell back to a stand-in: \(reason)") { scope in
+    private static func fellBack(reason: String, slot: DaySlot, resumed: Bool) {
+        warn("Sticker fell back to a stand-in: \(reason)", fingerprint: ["sticker-fallback", reason],
+             tags: ["fallback_reason": reason], slot: slot, resumed: resumed)
+    }
+
+    private static func warn(_ message: String, fingerprint: [String], tags: [String: String] = [:],
+                             slot: DaySlot, resumed: Bool) {
+        SentrySDK.capture(message: message) { scope in
             scope.setLevel(.warning)
-            scope.setFingerprint(["sticker-fallback", reason])
-            scope.setTag(value: reason, key: "fallback_reason")
+            scope.setFingerprint(fingerprint)
+            for (key, value) in tags { scope.setTag(value: value, key: key) }
             scope.setTag(value: resumed ? "yes" : "no", key: "resumed")
             scope.setTag(value: slot.isWelcomeRecording == true ? "yes" : "no", key: "welcome")
         }

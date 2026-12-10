@@ -23,7 +23,7 @@ final class StickerMoveUITests: XCTestCase {
         let first = app.buttons["daySticker-0"]
         XCTAssertTrue(first.waitForExistence(timeout: 5))
         let grid = stickers(app)
-        XCTAssertGreaterThanOrEqual(grid.count, 2)
+        guard grid.count >= 2 else { return XCTFail("Home needs two stickers, found \(grid.count)") }
         let sticker = grid[0]
         let before = sticker.frame
         sticker.press(forDuration: 0.6)
@@ -36,7 +36,7 @@ final class StickerMoveUITests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.buttons["daySticker-0"].waitForExistence(timeout: 5))
         let grid = stickers(app)
-        XCTAssertGreaterThanOrEqual(grid.count, 2)
+        guard grid.count >= 2 else { return XCTFail("Home needs two stickers, found \(grid.count)") }
         let first = grid[0], second = grid[1]
         let firstID = first.identifier, secondID = second.identifier
         let firstSpot = first.frame, secondSpot = second.frame
@@ -47,7 +47,8 @@ final class StickerMoveUITests: XCTestCase {
 
         let moved = app.buttons[firstID], made = app.buttons[secondID]
         let swapped = NSPredicate { _, _ in
-            abs(moved.frame.midX - secondSpot.midX) < 5 && abs(made.frame.midX - firstSpot.midX) < 5
+            abs(moved.frame.midX - secondSpot.midX) < 5 && abs(moved.frame.midY - secondSpot.midY) < 5
+                && abs(made.frame.midX - firstSpot.midX) < 5 && abs(made.frame.midY - firstSpot.midY) < 5
         }
         let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: swapped, object: nil)], timeout: 5)
         XCTAssertEqual(result, .completed, "Moved: \(moved.frame), other: \(made.frame)")

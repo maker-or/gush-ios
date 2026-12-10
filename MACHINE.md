@@ -24,22 +24,26 @@ From the main Mac, confirm the designated iPhone appears in the booted list.
 ssh -o BatchMode=yes puji@psris-MacBook-Air.local 'xcrun simctl list devices booted'
 ```
 
-Sync from the repository root. The exclusions keep Git metadata and local build output out of the transfer. `--delete` removes files the main Mac no longer has, so a file deleted here can't keep compiling into the Air's builds.
+Sync from the repository root. The exclusions keep Git metadata and local build output out of the transfer. `--delete` removes files the main Mac no longer has, so a file deleted here can't keep compiling into the Air's builds. `--checksum` compares contents, so a changed file with the same size and date still goes across.
 
 ```sh
-rsync -az --delete -e 'ssh -o BatchMode=yes' \
+rsync -az --checksum --delete -e 'ssh -o BatchMode=yes' \
   --exclude build/ --exclude .git/ --exclude .DS_Store --exclude xcuserdata/ \
   --exclude .build/ --exclude __pycache__/ --exclude Experiments/StickerLab/Results/ \
   ./ puji@psris-MacBook-Air.local:code2/gush-ios/
 ```
 
-To confirm the Air builds exactly this checkout, a dry run should list no files:
+To confirm the Air builds exactly this checkout, do a dry run. It lists any files that differ, and says so if the comparison itself failed:
 
 ```sh
-rsync -azn --checksum --delete -i -e 'ssh -o BatchMode=yes' \
+if changes=$(rsync -azn --checksum --delete -i -e 'ssh -o BatchMode=yes' \
   --exclude build/ --exclude .git/ --exclude .DS_Store --exclude xcuserdata/ \
   --exclude .build/ --exclude __pycache__/ --exclude Experiments/StickerLab/Results/ \
-  ./ puji@psris-MacBook-Air.local:code2/gush-ios/ | grep -v '^\.d'
+  ./ puji@psris-MacBook-Air.local:code2/gush-ios/); then
+  printf '%s\n' "$changes" | grep -v -e '^\.d' -e '^$' || echo "The Air matches this checkout."
+else
+  echo "rsync failed, so nothing was compared." >&2
+fi
 ```
 
 Build once on the Air, install the resulting app, and launch it. Change `screen` to open a specific view. [RootView.swift](Gush/RootView.swift) defines the screen names.

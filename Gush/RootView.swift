@@ -158,7 +158,6 @@ struct RootView: View {
                 .environment(store)
                 .environment(recordings)
                 .gushTheme()
-                .monitored("Talk", operation: "ui.talk")
         }
         .fullScreenCover(item: $onboarding) { step in
             OnboardingFlow(startAt: step, startAtNudgeTimes: Self.screen == "nudge-times", onDone: finishOnboarding)

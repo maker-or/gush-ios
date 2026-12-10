@@ -116,7 +116,8 @@ final class GushStore {
      * before it, newest first.
      */
     var gridOrder: [Int] = [] {
-        didSet { profileDefaults.set(gridOrder, forKey: Self.gridOrderKey) }
+        // previews (negative ids) last only this session, and the next one reuses their ids
+        didSet { profileDefaults.set(gridOrder.filter { $0 >= 0 }, forKey: Self.gridOrderKey) }
     }
 
     var onboarded: Bool { profileDefaults.bool(forKey: "onboarded") }
@@ -151,7 +152,7 @@ final class GushStore {
         self.profileDefaults = profileDefaults
         profileName = profileDefaults.string(forKey: Self.profileNameKey)
         welcomeRevealID = profileDefaults.object(forKey: Self.welcomeRevealKey) as? Int
-        gridOrder = profileDefaults.array(forKey: Self.gridOrderKey) as? [Int] ?? []
+        gridOrder = (profileDefaults.array(forKey: Self.gridOrderKey) as? [Int] ?? []).filter { $0 >= 0 }
         journalURL = directory.appending(path: "journal.json")
         self.previewSamples = previewSamples
         self.showcase = showcase
@@ -264,13 +265,19 @@ final class GushStore {
         var slot = DaySlot(id: id, kind: .candy("today"), moment: "today", state: .generating,
                            recording: draft.recording, mood: mood, keptAt: .now,
                            isWelcomeRecording: isWelcomeRecording ? true : nil)
-        if !generator.usesModel && submitted.isEmpty {
+        let standsIn = !generator.usesModel && submitted.isEmpty
+        if standsIn {
             finish(&slot, pick: StickerGeneration.randomPick(from: eligibleStyles()), transcript: "", usedModel: false)
-            StickerReport.fellBack(reason: "model_\(generator.modelAvailability)", slot: slot, resumed: false)
         }
         let updated = entries + [slot]
         try library.keep(draft) { try persist(updated, placements: placed) }
         entries = updated
+        if standsIn {
+            // it never reaches the queue, so it's reported here, once it's saved
+            let trace = StickerReport.start(slot, resumed: false)
+            generator.reportUnavailable(trace)
+            StickerReport.finish(trace, slot: slot, resumed: false, result: .saved)
+        }
         if slot.isGenerating { enqueue(slot, library: library, generator: generator, resumed: false) }
         else if let until = slot.until, until > .now { ReadyNotice.schedule(id: id, at: until) }
         return id
@@ -295,18 +302,19 @@ final class GushStore {
             let result = await generator.generate(from: library.audioURL(for: recording), mood: slot.mood,
                                                   styles: styles, trace: trace)
             guard let i = self.entries.firstIndex(where: { $0.id == slot.id }) else {
-                StickerReport.finish(trace, slot: slot, resumed: resumed, lost: true)
+                StickerReport.finish(trace, slot: slot, resumed: resumed, result: .lost)
                 return
             }
             var updated = self.entries
             self.finish(&updated[i], pick: result.pick ?? StickerGeneration.randomPick(from: styles),
                         transcript: result.transcript, usedModel: result.pick != nil)
-            StickerReport.finish(trace, slot: updated[i], resumed: resumed, lost: false)
             do {
                 try self.persist(updated, placements: self.placed)
                 self.entries = updated
+                StickerReport.finish(trace, slot: updated[i], resumed: resumed, result: .saved)
                 if let until = updated[i].until, until > .now { ReadyNotice.schedule(id: slot.id, at: until) }
             } catch {
+                StickerReport.finish(trace, slot: updated[i], resumed: resumed, result: .notSaved)
                 self.saveError = "Gush couldn’t save your sticker. It will try again the next time you open the app."
             }
         }

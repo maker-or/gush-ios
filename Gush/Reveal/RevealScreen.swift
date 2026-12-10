@@ -752,6 +752,9 @@ private struct PeelingSticker: View, Animatable {
         let flap = reach * peel
         let bottom = (box + reach) / 2
         let radius = max(6, width * (0.035 + 0.07 * peel))
+        // how far up the shader reads: folded right back, the flap's tip comes from twice its length
+        // away less what's wrapped round the curl, and its shadow from 5 points past that
+        let read = max(reach, 2 * flap - .pi * radius + 5)
         StickerView(kind: kind, width: width)
             .frame(width: width, height: height)
             .rotationEffect(.degrees(45))
@@ -759,7 +762,7 @@ private struct PeelingSticker: View, Animatable {
             .layerEffect(
                 ShaderLibrary.peel(.float(Float(bottom - flap)), .float(Float(radius)), .float(-1), .float(Float(flap)),
                                    .color(Color(red: 1, green: 0.98, blue: 1))),
-                maxSampleOffset: CGSize(width: 8, height: reach),
+                maxSampleOffset: CGSize(width: 8, height: read),
                 isEnabled: flap > 0.5
             )
             .rotationEffect(.degrees(-45))

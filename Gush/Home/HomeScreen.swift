@@ -67,6 +67,8 @@ struct HomeScreen: View {
     /** the sticker being moved, and where it is under the finger (in the grid's space) */
     @State private var moving: Int?
     @State private var movingAt: CGPoint = .zero
+    /** the middle of the cell it was lifted from, so it moves by as much as the finger does */
+    @State private var movingFrom: CGPoint = .zero
     @State private var liveOrder: [Int]?
     /** the grid's cell size while moving, for where a sticker lands when it's let go */
     @State private var movingCell: CGFloat = 0
@@ -203,7 +205,7 @@ struct HomeScreen: View {
             queuedReveal = nil
             onTrayVisibility(false)
         }) {
-            PendingStickers(onOpen: { slot in
+            PendingStickers(surface: surface, onOpen: { slot in
                 queuedReveal = slot
                 queuePresented = false
             })
@@ -226,7 +228,7 @@ struct HomeScreen: View {
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         // frames dropped while Home is open, a minute at a time. (Sentry's own `.sentryTrace` resets
         // Home's state when its measurement ends, which closed the sticker tray.)
-        .monitored("Home", operation: "ui.home", every: .seconds(60))
+        .monitored("Home", operation: "ui.home", every: .seconds(60), isFront: isFront)
         .sensoryFeedback(.impact(weight: .light), trigger: picked)
         .sensoryFeedback(.impact(weight: .medium), trigger: moving) { _, now in now != nil }
         .sensoryFeedback(.selection, trigger: shuffled)
@@ -298,11 +300,13 @@ struct HomeScreen: View {
                     let order = stickerOrder
                     liveOrder = order
                     movingCell = cell
-                    movingAt = center(of: order.firstIndex(of: id) ?? 0, cell: cell)
+                    movingFrom = center(of: order.firstIndex(of: id) ?? 0, cell: cell)
+                    movingAt = movingFrom
                     withAnimation(.spring(duration: 0.25, bounce: 0.3)) { moving = id }
                 }
                 guard moving == id, let drag else { return }
-                movingAt = drag.location
+                // held off-centre, it stays under the same part of the finger instead of jumping to it
+                movingAt = CGPoint(x: movingFrom.x + drag.translation.width, y: movingFrom.y + drag.translation.height)
                 let target = index(at: drag.location, cell: cell)
                 if var order = liveOrder, let from = order.firstIndex(of: id), from != target {
                     order.remove(at: from)
@@ -330,7 +334,13 @@ struct HomeScreen: View {
 
     /** Let go: it settles into its cell, and the new order is kept. */
     private func putDown() {
-        guard let id = moving, let order = liveOrder, let slot = slot(id) else { return }
+        guard let id = moving, let order = liveOrder else { return }
+        // it left today's grid while it was held (midnight passed): there's nothing to put down
+        guard let slot = slot(id) else {
+            liveOrder = nil
+            moving = nil
+            return
+        }
         store.gridOrder = order
         liveOrder = nil
         let landing = center(of: order.firstIndex(of: id) ?? 0, cell: movingCell)

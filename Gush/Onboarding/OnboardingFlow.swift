@@ -1226,8 +1226,9 @@ private struct PhoneMockup: View {
     private var home: some View {
         ZStack(alignment: .topLeading) {
             HomeSurfaceBackground(surface: surface)
-            SheetDate(sheetWidth: Self.screen.width)
-                .position(x: Self.screen.width / 2, y: Self.screen.height * 0.13)
+            HomeDate(size: 58)
+                .padding(.leading, 20)
+                .padding(.top, 62)
             StickerView(kind: .candy(name.isEmpty ? "you" : name), width: 236)
                 .rotationEffect(.degrees(-8))
                 .position(x: 220, y: 330)

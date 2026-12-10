@@ -40,9 +40,11 @@ final class StickerGeneration {
      */
     func generate(from audio: URL, mood: String?, styles: [StickerStyle],
                   trace: Span? = nil) async -> (pick: StickerPick?, transcript: String) {
-        trace?.setTag(value: modelAvailability, key: "model_availability")
-        trace?.setTag(value: prewarmedAt == nil ? "no" : "yes", key: "prewarmed")
-        guard let session else { return Self.fail(trace, reason: "model_\(modelAvailability)", transcript: "") }
+        guard let session else {
+            reportUnavailable(trace)
+            return (nil, "")
+        }
+        tagModel(trace)
         guard !styles.isEmpty else { return Self.fail(trace, reason: "no_eligible_styles", transcript: "") }
 
         let listening = trace?.startChild(operation: "speech.transcribe", description: "On-device transcription")
@@ -93,6 +95,17 @@ final class StickerGeneration {
             step?.finish(status: .internalError)
             return Self.fail(trace, reason: "model_error_\(Self.caseName(error))", transcript: transcript)
         }
+    }
+
+    /** There's no model on this phone, so the sticker's a stand-in: the trace says why. */
+    func reportUnavailable(_ trace: Span?) {
+        tagModel(trace)
+        _ = Self.fail(trace, reason: "model_\(modelAvailability)", transcript: "")
+    }
+
+    private func tagModel(_ trace: Span?) {
+        trace?.setTag(value: modelAvailability, key: "model_availability")
+        trace?.setTag(value: prewarmedAt == nil ? "no" : "yes", key: "prewarmed")
     }
 
     private static func succeed(_ trace: Span?, retried: Bool, pick: StickerPick,

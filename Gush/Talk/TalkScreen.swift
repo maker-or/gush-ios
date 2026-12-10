@@ -144,6 +144,8 @@ struct TalkScreen: View {
         }
         .recordingPlaybackAlert(player)
         .statusBarHidden(phase != .talking)
+        // here, not where it's presented: Home and the welcome both open it
+        .monitored("Talk", operation: "ui.talk")
     }
 
     private var isPaused: Bool { isPreview ? previewPaused : capture.isPaused }
