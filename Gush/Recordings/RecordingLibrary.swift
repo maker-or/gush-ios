@@ -95,6 +95,14 @@ enum AudioSession {
 enum VoiceAudioError: LocalizedError {
     case capture(underlying: Error?), playback(underlying: Error?), libraryUnavailable, rollbackFailed
 
+    /** the framework error behind capture/playback failures, for logs (never for user-facing text) */
+    var underlyingError: Error? {
+        switch self {
+        case .capture(let underlying), .playback(let underlying): return underlying
+        case .libraryUnavailable, .rollbackFailed: return nil
+        }
+    }
+
     var errorDescription: String? {
         switch self {
         // user-facing text stays clean; the underlying error is logged at the catch site

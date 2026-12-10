@@ -340,7 +340,12 @@ final class GushStore {
         var history = StickerStyleHistory()
         var lastUse: [StickerLabCore.Material: Date] = [:] // qualified: SwiftUI.Material is also in scope
         for entry in entries.sorted(by: { ($0.generatedAt ?? .distantPast) < ($1.generatedAt ?? .distantPast) }) {
-            guard let material = entry.styleMaterial.flatMap(StickerLabCore.Material.init(rawValue:)), let date = entry.generatedAt else { continue }
+            guard let date = entry.generatedAt else { continue }
+            guard let material = entry.styleMaterial.flatMap(StickerLabCore.Material.init(rawValue:)) else {
+                // a retired style breaks the streak; skipping it would merge the uses either side into one
+                if entry.styleMaterial != nil { history.resetRecentStreak() }
+                continue
+            }
             history.record(material, on: date, allowingRepeat: true)
             lastUse[material] = date
         }

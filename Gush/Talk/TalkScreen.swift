@@ -251,6 +251,15 @@ struct TalkScreen: View {
         .transition(.opacity)
     }
 
+    private func logCaptureError(_ error: Error) {
+        if let voice = error as? VoiceAudioError, let underlying = voice.underlyingError {
+            let nsError = underlying as NSError
+            talkLog.error("Capture failed: domain=\(nsError.domain, privacy: .public) code=\(nsError.code, privacy: .public)")
+        } else {
+            talkLog.error("Capture failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     private func beginCapture() async {
         guard await AVAudioApplication.requestRecordPermission() else {
             if !Task.isCancelled { permissionDenied = true }
@@ -263,7 +272,7 @@ struct TalkScreen: View {
             generation.prewarm()
             generator = generation
         } catch {
-            talkLog.error("Capture failed to start: \(error.localizedDescription, privacy: .public)")
+            logCaptureError(error)
             recordingError = VoiceAudioError.capture(underlying: error).localizedDescription
         }
     }
@@ -273,7 +282,7 @@ struct TalkScreen: View {
             draft = try capture.finish()
             advance(to: .settling)
         } catch {
-            talkLog.error("Capture failed to finish: \(error.localizedDescription, privacy: .public)")
+            logCaptureError(error)
             recordingError = VoiceAudioError.capture(underlying: error).localizedDescription
         }
     }
@@ -618,6 +627,8 @@ private struct Feel: View {
     /** the shape whose colour is chosen */
     @State private var chosen: Int?
     @State private var kept = false
+    /** the choice being kept, snapshotted when "this one" is tapped */
+    @State private var picked: Int?
 
     static let columns = 10
     static let rows = 9
@@ -663,6 +674,13 @@ private struct Feel: View {
         .onAppear {
             if ProcessInfo.processInfo.arguments.contains("-feelPreview") { chosen = 8 }
         }
+        // owned by the view: dismissing (Close) cancels this, so a late pick can't save after Close
+        .task(id: kept) {
+            guard kept, let picked else { return }
+            do { try await Task.sleep(for: .seconds(0.35)) } catch { return }
+            guard !Task.isCancelled else { return }
+            if !onPick(Self.name(picked)) { kept = false; self.picked = nil }
+        }
     }
 
     private var sheet: some View {
@@ -672,13 +690,8 @@ private struct Feel: View {
 
             Button {
                 guard let chosen, !kept else { return }
-                kept = true
-                let picked = chosen // snapshot: `chosen` may move before the sleep ends
-                Task {
-                    do { try await Task.sleep(for: .seconds(0.35)) } catch { kept = false; return }
-                    guard !Task.isCancelled else { kept = false; return }
-                    if !onPick(Self.name(picked)) { kept = false }
-                }
+                picked = chosen // snapshot: `chosen` may move before the delay ends
+                kept = true // the .task(id: kept) below owns the delay, so Close/teardown cancels it
             } label: {
                 Text("this one")
                     .font(.headline)

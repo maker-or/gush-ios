@@ -346,7 +346,7 @@ public struct RunResult: Codable, Sendable {
     public let run: Int
     public let pick: StickerPick?
     /** the real sticker it picked (candy, glass…), even when the model saw it as sticker1 */
-    public let material: Material?
+    public let material: String?
     public let error: String?
     public let seconds: Double
     public let firstPassSeconds: Double?
@@ -360,6 +360,9 @@ public struct RunResult: Codable, Sendable {
     public let problems: [String]
     /** Present in runs that record every fresh session. */
     public let attempts: [StickerAttempt]?
+
+    /** the typed material when it is one of the current catalog's; archived batches may name retired ones */
+    public var knownMaterial: Material? { material.flatMap(Material.init(rawValue:)) }
 
     public var totalTokens: Int { inputTokens + outputTokens }
     public var contextUsed: Double { Double(totalTokens) / Double(max(contextSize, 1)) }
@@ -467,7 +470,7 @@ public enum Runner {
         let problems = last?.problems ?? [styles.isEmpty ? "no eligible styles" : "cancelled"]
         let error = last?.error ?? (styles.isEmpty ? "No sticker styles are eligible today." : (last == nil ? "Cancelled." : nil))
         return RunResult(scenarioID: scenario.id, run: run, pick: pick,
-                         material: lastDraft.flatMap { Catalog.style($0.stickerID)?.material },
+                         material: lastDraft.flatMap { Catalog.style($0.stickerID)?.material.rawValue },
                          error: error, seconds: styles.isEmpty ? 0 : seconds(clock.now - start),
                          firstPassSeconds: attempts.first?.seconds ?? 0, wordRetry: lastCopyRetry,
                          availableStickerIDs: availableIDs,

@@ -1,3 +1,4 @@
+import Foundation
 @testable import StickerLabCore
 import Testing
 
@@ -223,5 +224,19 @@ struct StickerRequirementsTests {
         #expect(failed.pick?.text == "this line is over the cap")
         #expect(failed.attempts?.allSatisfy { !$0.passed } == true)
         #expect(!failed.problems.isEmpty)
+    }
+
+    /** The checked-in November batches name retired materials (glass, denim…): they must still decode, raw names intact. */
+    @Test func archivedBatchDecodesWithRetiredMaterialNames() throws {
+        let packageRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let url = packageRoot.appending(path: "Results/2026-11-27T16-38-31Z/results.json")
+        let results = try JSONDecoder().decode([RunResult].self, from: Data(contentsOf: url))
+        #expect(!results.isEmpty)
+        #expect(results.contains { $0.material == "glass" && $0.knownMaterial == nil })
+        #expect(results.contains { $0.material == "candy" && $0.knownMaterial == .candy })
+
+        let reencoded = try JSONEncoder().encode(results)
+        #expect(String(data: reencoded, encoding: .utf8)?.contains(#""glass""#) == true)
     }
 }

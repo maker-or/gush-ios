@@ -18,8 +18,12 @@ public struct StickerStyleHistory: Codable, Sendable {
         daysByMaterial = Dictionary(uniqueKeysWithValues: byName.compactMap { name, days in
             Material(rawValue: name).map { ($0, Set(days.map(Self.normalized))) }
         })
-        recentMaterials = try container.decodeIfPresent([String].self, forKey: .recentMaterials)?
-            .compactMap(Material.init(rawValue:))
+        let recentNames = try container.decodeIfPresent([String].self, forKey: .recentMaterials)
+        if let recentNames {
+            let mapped = recentNames.compactMap(Material.init(rawValue:))
+            // an unknown material breaks the streak; dropping it would merge the entries either side into one
+            recentMaterials = mapped.count == recentNames.count ? mapped : nil
+        }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -53,18 +57,26 @@ public struct StickerStyleHistory: Codable, Sendable {
         return true
     }
 
+    /** Forget the consecutive-use streak (an untracked or retired display breaks it rather than being skipped over). */
+    public mutating func resetRecentStreak() {
+        recentMaterials = nil
+    }
+
     public func availableStyles(on date: Date, calendar: Calendar = .current) -> [StickerStyle] {
         Catalog.styles.filter { canShow($0.material, on: date, calendar: calendar) }
     }
 
-    /** Rebuilt from fields only: components from `dateComponents(_:from:)` carry `isLeapMonth: false`,
-     * decoded ones don't, and the mismatch changes their hash — `Set` lookup would then miss. */
+    /** Rebuilt from fields only, with `isLeapMonth` always explicit (missing counts as false):
+     * components from `dateComponents(_:from:)` carry it, decoded ones may not, and the mismatch
+     * changes their hash — `Set` lookup would then miss. The flag itself is preserved: in a
+     * lunisolar calendar a leap month shares year/month/day numbers with the month before it. */
     private func dayKey(_ date: Date, calendar: Calendar) -> DateComponents {
-        let c = calendar.dateComponents([.era, .year, .month, .day], from: date)
-        return DateComponents(era: c.era, year: c.year, month: c.month, day: c.day)
+        Self.normalized(calendar.dateComponents([.era, .year, .month, .day, .isLeapMonth], from: date))
     }
 
     private static func normalized(_ component: DateComponents) -> DateComponents {
-        DateComponents(era: component.era, year: component.year, month: component.month, day: component.day)
+        var out = DateComponents(era: component.era, year: component.year, month: component.month, day: component.day)
+        out.isLeapMonth = component.isLeapMonth ?? false
+        return out
     }
 }

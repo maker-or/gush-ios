@@ -52,6 +52,39 @@ struct StickerStyleHistoryTests {
         #expect(history.canShow(.chrome, on: days[0], calendar: calendar))
     }
 
+    /** 2023-02-20 and 2023-03-22 (Gregorian) are both lunar month 2, day 1; March is the leap month. */
+    @Test func leapMonthDoesNotCollideWithSameNumberedMonth() throws {
+        var calendar = Calendar(identifier: .chinese)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let recorded = try #require(gregorian.date(from: DateComponents(year: 2023, month: 2, day: 20, hour: 12)))
+        let leap = try #require(gregorian.date(from: DateComponents(year: 2023, month: 3, day: 22, hour: 12)))
+
+        var history = StickerStyleHistory()
+        let recordedOk = history.record(.candy, on: recorded, calendar: calendar)
+        #expect(recordedOk)
+        #expect(history.canShow(.candy, on: leap, calendar: calendar))
+
+        let restored = try JSONDecoder().decode(StickerStyleHistory.self, from: JSONEncoder().encode(history))
+        #expect(restored.canShow(.candy, on: leap, calendar: calendar))
+        #expect(!restored.canShow(.candy, on: recorded, calendar: calendar))
+
+        // a legacy save with no isLeapMonth flag counts as the ordinary month
+        let legacy = #"{"daysByMaterial":{"candy":[{"era":78,"year":40,"month":2,"day":1}]}}"#
+        let legacyHistory = try JSONDecoder().decode(StickerStyleHistory.self, from: Data(legacy.utf8))
+        #expect(!legacyHistory.canShow(.candy, on: recorded, calendar: calendar))
+        #expect(legacyHistory.canShow(.candy, on: leap, calendar: calendar))
+    }
+
+    /** An unknown material between two candies breaks the streak instead of merging them into one. */
+    @Test func unknownRecentMaterialResetsStreak() throws {
+        let (calendar, days) = try testDays()
+        let legacy = #"{"daysByMaterial":{},"recentMaterials":["candy","retired","candy"]}"#
+        let history = try JSONDecoder().decode(StickerStyleHistory.self, from: Data(legacy.utf8))
+        #expect(history.canShow(.candy, on: days[14], calendar: calendar))
+    }
+
     @Test func restoredHistoryBlocksThirdConsecutiveDisplayUntilAnotherStyleAppears() throws {
         let (calendar, days) = try testDays()
         let material = try #require(Catalog.styles.first?.material)

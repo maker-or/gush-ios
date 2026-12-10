@@ -86,12 +86,12 @@ for (index, attempt) in scheduledRuns.enumerated() {
     let date = calendar.date(byAdding: .day, value: dayOffset, to: firstDay) ?? firstDay
     let availableStyles = frozenEligibility?[attempt.scenario.id] ?? (daily ? history.availableStyles(on: date, calendar: calendar) : nil)
     let r = await Runner.run(attempt.scenario, run: attempt.run, availableStyles: availableStyles, variant: variant)
-    if daily, let material = r.material, r.pick != nil, r.problems.isEmpty {
+    if daily, let material = r.knownMaterial, r.pick != nil, r.problems.isEmpty {
         history.record(material, on: date, calendar: calendar)
     }
     results.append(r)
     let pick = r.pick.map { p in
-        "\(p.stickerID)\(r.material.map { $0.rawValue == p.stickerID ? "" : "=\($0.rawValue)" } ?? "") \"\(p.text)\(p.secondText.isEmpty ? "" : " / \(p.secondText)")\"\(p.flavour == "none" ? "" : " (\(p.flavour))")"
+        "\(p.stickerID)\(r.material.map { $0 == p.stickerID ? "" : "=\($0)" } ?? "") \"\(p.text)\(p.secondText.isEmpty ? "" : " / \(p.secondText)")\"\(p.flavour == "none" ? "" : " (\(p.flavour))")"
     } ?? "ERROR \(r.error ?? "")"
     let ok = r.problems.isEmpty ? "ok" : "✗ \(r.problems.joined(separator: "; "))"
     let attempts = r.attempts ?? []
@@ -166,7 +166,7 @@ if daily || frozenEligibility != nil {
     md += "\n## Style eligibility\n\n| \(daily ? "day" : "run") | note | eligible IDs before the pick | displayed material |\n|---|---|---|---|\n"
     for (index, r) in results.enumerated() {
         let eligible = r.availableStickerIDs?.joined(separator: ", ") ?? ""
-        let displayed = r.pick != nil && r.problems.isEmpty ? r.material : nil
+        let displayed = r.pick != nil && r.problems.isEmpty ? r.knownMaterial : nil
         md += "| \(daily ? index / attemptsPerDay + 1 : r.run) | \(r.scenarioID) | \(eligible.isEmpty ? "—" : eligible) | \(displayed?.rawValue ?? "—") |\n"
     }
 }
@@ -178,7 +178,7 @@ for scenario in Scenarios.all {
         let result = r.pick != nil ? "passed on \(sessions.count)"
             : r.problems == ["model guardrail"] ? "guardrail" : sessions.isEmpty ? "skipped" : "failed"
         let checks = r.problems.isEmpty ? "ok" : r.problems.joined(separator: "; ")
-        let sticker = r.material?.rawValue ?? "—"
+        let sticker = r.material ?? "—"
         let copy = r.pick.map(stickerText) ?? "—"
         let description = r.pick?.description ?? r.error ?? ""
         md += "| \(r.run) | \(used) | \(result) | \(sticker) | \(markdownCell(copy)) | \(markdownCell(description)) | \(formattedTime(r.seconds)) | \(r.toolCalls.count) | \(markdownCell(checks)) |\n"
