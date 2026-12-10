@@ -97,8 +97,9 @@ enum VoiceAudioError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .capture(let underlying): "Gush couldn’t capture that recording.\(underlying.map { " (\($0.localizedDescription))" } ?? "")"
-        case .playback(let underlying): "This recording couldn’t be played.\(underlying.map { " (\($0.localizedDescription))" } ?? "")"
+        // user-facing text stays clean; the underlying error is logged at the catch site
+        case .capture: "Gush couldn’t capture that recording."
+        case .playback: "This recording couldn’t be played."
         case .libraryUnavailable: "Gush couldn’t save to your recording library."
         case .rollbackFailed: "Gush kept your audio, but couldn’t finish saving the moment or restore the recording library. Please reopen Gush."
         }
@@ -240,6 +241,10 @@ final class RecordingPlayer {
             try session.setActive(true)
             guard audio?.play() == true else { throw VoiceAudioError.playback(underlying: nil) }
             isPlaying = true
+        } catch let error as VoiceAudioError {
+            audioLog.error("Playback failed: \(error.localizedDescription, privacy: .public)")
+            stop()
+            self.error = error.localizedDescription
         } catch {
             audioLog.error("Playback failed: \(error.localizedDescription, privacy: .public)")
             stop()

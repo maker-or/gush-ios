@@ -192,15 +192,15 @@ struct RevealScreen: View {
         .task(id: stage) {
             // face up and waiting: every few seconds the corner gives a little tug, then settles
             guard stage == .front, !reduceMotion else { return }
-            try? await Task.sleep(for: .seconds(2.5))
+            do { try await Task.sleep(for: .seconds(2.5)) } catch { return } // cancelled before the first tug
             while !Task.isCancelled && stage == .front {
                 if !fingerDown {
                     withAnimation(.easeOut(duration: 0.28)) { peel = Self.corner + 0.08 }
-                    try? await Task.sleep(for: .seconds(0.28))
+                    do { try await Task.sleep(for: .seconds(0.28)) } catch { return }
                     guard !Task.isCancelled, stage == .front else { return }
                     if !fingerDown { withAnimation(.spring(duration: 0.55, bounce: 0.25)) { peel = Self.corner } }
                 }
-                try? await Task.sleep(for: .seconds(5.7))
+                do { try await Task.sleep(for: .seconds(5.7)) } catch { return }
             }
         }
     }

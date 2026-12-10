@@ -325,7 +325,8 @@ struct TalkScreen: View {
         }
         stuck = true
         Task {
-            try? await Task.sleep(for: .seconds(0.55))
+            do { try await Task.sleep(for: .seconds(0.55)) } catch { return }
+            guard !Task.isCancelled else { return }
             dismiss()
         }
         return true

@@ -26,7 +26,7 @@ enum MessagesStickerPublisher {
             }
             guard !Task.isCancelled else { return }
             do { try MessagesStickerLibrary.write(png, id: sticker.id, in: directory) }
-            catch { log.error("Could not save sticker artwork in the Messages App Group") }
+            catch { log.error("Could not save sticker artwork in the Messages App Group: \(error.localizedDescription, privacy: .public)") }
         }
     }
 

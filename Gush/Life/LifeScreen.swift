@@ -387,7 +387,8 @@ private struct DayCanvas: View {
         closing = true
         spread = false
         Task {
-            try? await Task.sleep(for: .seconds(0.4))
+            do { try await Task.sleep(for: .seconds(0.4)) } catch { return }
+            guard !Task.isCancelled else { return }
             onClose()
         }
     }

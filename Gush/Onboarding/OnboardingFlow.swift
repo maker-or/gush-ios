@@ -868,10 +868,14 @@ private struct NudgeFrequency: View {
         }
         .onAppear {
             selection = (1...Self.most).contains(savedFrequency) ? savedFrequency : 2
-            do { times = try JSONDecoder().decode([String: Int].self, from: savedTimes) }
-            catch {
-                onboardingLog.error("Saved nudge times couldn't be read: \(error.localizedDescription, privacy: .public)")
-                times = [:]
+            if savedTimes.isEmpty {
+                times = [:] // first run: nothing saved yet, not a failure
+            } else {
+                do { times = try JSONDecoder().decode([String: Int].self, from: savedTimes) }
+                catch {
+                    onboardingLog.error("Saved nudge times couldn't be read: \(error.localizedDescription, privacy: .public)")
+                    times = [:]
+                }
             }
         }
         .sensoryFeedback(.selection, trigger: selection)

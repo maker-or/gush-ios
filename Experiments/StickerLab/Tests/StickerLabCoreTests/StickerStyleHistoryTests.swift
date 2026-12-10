@@ -43,6 +43,15 @@ struct StickerStyleHistoryTests {
         #expect(String(data: encoded, encoding: .utf8)?.contains(#""candy":"#) == true)
     }
 
+    /** A retired material ("glass") in saved history is dropped; current materials keep their days. */
+    @Test func historyWithUnknownMaterialStillDecodes() throws {
+        let (calendar, days) = try testDays()
+        let legacy = #"{"daysByMaterial":{"glass":[{"era":1,"year":2026,"month":3,"day":7}],"candy":[{"era":1,"year":2026,"month":3,"day":7}]},"recentMaterials":["glass","candy"]}"#
+        let history = try JSONDecoder().decode(StickerStyleHistory.self, from: Data(legacy.utf8))
+        #expect(!history.canShow(.candy, on: days[0], calendar: calendar))
+        #expect(history.canShow(.chrome, on: days[0], calendar: calendar))
+    }
+
     @Test func restoredHistoryBlocksThirdConsecutiveDisplayUntilAnotherStyleAppears() throws {
         let (calendar, days) = try testDays()
         let material = try #require(Catalog.styles.first?.material)
