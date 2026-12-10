@@ -55,7 +55,7 @@ struct TalkButton: View {
 }
 
 /** A thick capsule curved down in the middle: a round-capped stroke along a gentle curve. */
-struct TalkArch: Shape {
+nonisolated struct TalkArch: Shape {
     func path(in rect: CGRect) -> Path {
         let lift = rect.height * 0.36
         let thickness = rect.height - lift
@@ -240,7 +240,7 @@ struct TalkDome: View {
 }
 
 /** A half circle on top of a short base with rounded bottom corners. */
-struct DomeShape: Shape {
+nonisolated struct DomeShape: Shape {
     func path(in rect: CGRect) -> Path {
         let r = rect.width / 2
         let corner = min(rect.width * 0.11, max(0, rect.height - r))

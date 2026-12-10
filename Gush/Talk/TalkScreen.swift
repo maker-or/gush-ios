@@ -1,5 +1,8 @@
 import AVFoundation
+import OSLog
 import SwiftUI
+
+private let talkLog = Logger(subsystem: "dev.pipper.gush", category: "Talk")
 
 /**
  * Talking, then keeping it. Opened by holding "hold to talk" on home.
@@ -260,7 +263,8 @@ struct TalkScreen: View {
             generation.prewarm()
             generator = generation
         } catch {
-            recordingError = VoiceAudioError.capture.localizedDescription
+            talkLog.error("Capture failed to start: \(error.localizedDescription, privacy: .public)")
+            recordingError = VoiceAudioError.capture(underlying: error).localizedDescription
         }
     }
 
@@ -269,7 +273,8 @@ struct TalkScreen: View {
             draft = try capture.finish()
             advance(to: .settling)
         } catch {
-            recordingError = VoiceAudioError.capture.localizedDescription
+            talkLog.error("Capture failed to finish: \(error.localizedDescription, privacy: .public)")
+            recordingError = VoiceAudioError.capture(underlying: error).localizedDescription
         }
     }
 
@@ -302,7 +307,7 @@ struct TalkScreen: View {
             store.keepPreview(Self.sticker, said: Self.script.joined(separator: " "), followUp: Self.followUp)
         } else {
             guard let draft, let generator else {
-                recordingError = VoiceAudioError.capture.localizedDescription
+                recordingError = VoiceAudioError.capture(underlying: nil).localizedDescription
                 return false
             }
             do {
@@ -540,11 +545,14 @@ private struct WordsBack: View {
         .padding(.horizontal, 30)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .task {
-            for i in 0..<lines.count {
-                try? await Task.sleep(for: .seconds(i == 0 ? 0.35 : 0.55))
-                withAnimation(.smooth(duration: 0.45)) { shown = i + 1 }
-            }
-            try? await Task.sleep(for: .seconds(1.4))
+            do {
+                for i in 0..<lines.count {
+                    try await Task.sleep(for: .seconds(i == 0 ? 0.35 : 0.55))
+                    withAnimation(.smooth(duration: 0.45)) { shown = i + 1 }
+                }
+                try await Task.sleep(for: .seconds(1.4))
+            } catch { return } // cancelled: the view is gone, don't advance its owner
+            guard !Task.isCancelled else { return }
             onDone()
         }
         .sensoryFeedback(.selection, trigger: shown)
@@ -587,7 +595,8 @@ private struct Settling: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
         .task {
-            try? await Task.sleep(for: .seconds(1.5))
+            do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+            guard !Task.isCancelled else { return }
             onDone()
         }
     }
@@ -663,9 +672,11 @@ private struct Feel: View {
             Button {
                 guard let chosen, !kept else { return }
                 kept = true
+                let picked = chosen // snapshot: `chosen` may move before the sleep ends
                 Task {
-                    try? await Task.sleep(for: .seconds(0.35))
-                    if !onPick(Self.name(chosen)) { kept = false }
+                    do { try await Task.sleep(for: .seconds(0.35)) } catch { kept = false; return }
+                    guard !Task.isCancelled else { kept = false; return }
+                    if !onPick(Self.name(picked)) { kept = false }
                 }
             } label: {
                 Text("this one")
@@ -716,7 +727,7 @@ private struct Feel: View {
                         .accessibilityElement()
                         .accessibilityLabel(Feel.name(i))
                         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-                        .accessibilityAction { chosen = i }
+                        .accessibilityAction { if !kept { chosen = i } }
                 }
             }
             .contentShape(.rect)
@@ -838,7 +849,8 @@ private struct Pressed: View {
             .frame(maxWidth: .infinity)
         }
         .task {
-            try? await Task.sleep(for: .seconds(0.4))
+            do { try await Task.sleep(for: .seconds(0.4)) } catch { return }
+            guard !Task.isCancelled else { return }
             withAnimation(.spring(duration: 0.7, bounce: 0.45)) { pressed = true }
         }
         .sensoryFeedback(.impact(weight: .heavy), trigger: pressed)

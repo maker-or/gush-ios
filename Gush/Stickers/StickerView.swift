@@ -93,6 +93,24 @@ enum StickerKind: Hashable, Codable {
     }
 }
 
+/** A counting semaphore as an actor: at most `limit` holders at once, the rest queue in order. */
+private actor BuildGate {
+    private let limit: Int
+    private var running = 0
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    init(limit: Int) { self.limit = limit }
+
+    func acquire() async {
+        if running < limit, waiters.isEmpty { running += 1; return }
+        await withCheckedContinuation { waiters.append($0) } // slot transfers on release; count unchanged
+    }
+
+    func release() {
+        if waiters.isEmpty { running -= 1 } else { waiters.removeFirst().resume() }
+    }
+}
+
 /** The built maps, kept for the life of the app; each is built once, in the background. */
 @Observable
 final class StickerArt {
@@ -109,19 +127,27 @@ final class StickerArt {
 
     static func key(_ kind: StickerKind, blank: Bool) -> String { kind.key + (blank ? ":blank" : "") }
 
+    /** at most this many height maps building at once, however fast the grid scrolls */
+    private static let buildGate = BuildGate(limit: 3)
+
+    @concurrent private static func make(_ kind: StickerKind, blank: Bool) async -> Built? {
+        let sticker = kind.build()
+        let map = blank ? StickerMaps.blank(sticker) : sticker
+        guard let image = map.image() else { return nil }
+        return Built(image: Image(decorative: image, scale: 1), aspect: CGFloat(map.w) / CGFloat(map.h))
+    }
+
     func request(_ kind: StickerKind, blank: Bool = false) {
         let key = Self.key(kind, blank: blank)
         guard built[key] == nil, !building.contains(key) else { return }
         building.insert(key)
-        Task.detached(priority: .userInitiated) {
-            let sticker = kind.build()
-            let map = blank ? StickerMaps.blank(sticker) : sticker
-            guard let image = map.image() else { return }
-            let aspect = CGFloat(map.w) / CGFloat(map.h)
-            await MainActor.run {
-                self.built[key] = Built(image: Image(decorative: image, scale: 1), aspect: aspect)
-                self.building.remove(key)
-            }
+        Task {
+            await Self.buildGate.acquire()
+            let made = await Self.make(kind, blank: blank)
+            await Self.buildGate.release()
+            // cleanup runs on every path: a failed build must not wedge this sticker forever
+            if let made { built[key] = made }
+            building.remove(key)
         }
     }
 

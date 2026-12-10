@@ -1,5 +1,6 @@
 import CoreText
 import SwiftUI
+import Synchronization
 
 /**
  * The texts sticker ("lol i failed | lol me too"): a little conversation in message bubbles, the
@@ -8,12 +9,14 @@ import SwiftUI
  * alternate sides. Colours come from the theme (StickerTheme.texts).
  */
 nonisolated enum TextsArt {
+    // @unchecked Sendable: every path stored here is a frozen copy, never mutated after build
     struct Bubble: @unchecked Sendable {
         let shape: CGPath
         let words: CGPath
         let mine: Bool
     }
 
+    // @unchecked Sendable: every path stored here is a frozen copy, never mutated after build
     struct Layout: @unchecked Sendable {
         let bubbles: [Bubble]
         let border: CGPath
@@ -26,19 +29,21 @@ nonisolated enum TextsArt {
     private static let gap: CGFloat = 16
     private static let margin: CGFloat = 16
 
-    private nonisolated(unsafe) static var cache: [String: Layout] = [:]
-    private static let lock = NSLock()
+    private static let cache = Mutex<[String: Layout]>([:])
 
     static func layout(_ words: String) -> Layout {
-        lock.lock(); defer { lock.unlock() }
-        if let hit = cache[words] { return hit }
+        if let hit = cache.withLock({ $0[words] }) { return hit }
+        // built outside the lock; a concurrent caller may build too, and the first stored wins
         let made = build(words)
-        cache[words] = made
-        return made
+        return cache.withLock { dict in
+            if let hit = dict[words] { return hit }
+            dict[words] = made
+            return made
+        }
     }
 
     private static func build(_ text: String) -> Layout {
-        let font = CTFontCreateUIFontForLanguage(.system, fontSize, nil)!
+        let font = CTFontCreateUIFontForLanguage(.system, fontSize, nil) ?? CTFontCreateWithName("Helvetica" as CFString, fontSize, nil)
         let ascent = CTFontGetAscent(font), descent = CTFontGetDescent(font)
         let lineHeight = ascent + descent
         let messages = text.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
@@ -95,8 +100,8 @@ nonisolated enum TextsArt {
         let box = border.boundingBoxOfPath
         var home = CGAffineTransform(translationX: -box.minX, y: -box.minY)
         return Layout(
-            bubbles: bubbles.map { Bubble(shape: $0.shape.copy(using: &home) ?? $0.shape, words: $0.words.copy(using: &home) ?? $0.words, mine: $0.mine) },
-            border: border.copy(using: &home) ?? border,
+            bubbles: bubbles.map { Bubble(shape: $0.shape.copy(using: &home) ?? $0.shape.frozen(), words: $0.words.copy(using: &home) ?? $0.words.frozen(), mine: $0.mine) },
+            border: border.copy(using: &home) ?? border.frozen(),
             size: box.size
         )
     }

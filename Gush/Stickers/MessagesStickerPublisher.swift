@@ -38,10 +38,7 @@ enum MessagesStickerPublisher {
             let tilt = kind.restingTilt
             let first = chrome ? theme.foil : theme.candy.deep
             let second = chrome ? theme.ink : theme.candy.bright
-            return await Task.detached(priority: .utility) {
-                MetalMessagesSticker.render(kind.build(), chrome: chrome, tilt: tilt, first: first, second: second)
-                    .flatMap(MessagesPNG.encode)
-            }.value
+            return await Self.encodeMetal(kind, chrome: chrome, tilt: tilt, first: first, second: second)
         default:
             let frame = kind.frame
             let width = MessagesPNG.artSize * min(1, frame.width / max(1, frame.height))
@@ -51,8 +48,18 @@ enum MessagesStickerPublisher {
             renderer.isOpaque = false
             renderer.scale = 1
             guard let image = renderer.cgImage else { return nil }
-            return await Task.detached(priority: .utility) { MessagesPNG.encode(image) }.value
+            return await Self.encodePNG(image)
         }
+    }
+
+    @concurrent private static func encodeMetal(_ kind: StickerKind, chrome: Bool, tilt: SIMD2<Float>,
+                                                first: SIMD3<Float>, second: SIMD3<Float>) async -> Data? {
+        MetalMessagesSticker.render(kind.build(), chrome: chrome, tilt: tilt, first: first, second: second)
+            .flatMap(MessagesPNG.encode)
+    }
+
+    @concurrent private static func encodePNG(_ image: CGImage) async -> Data? {
+        MessagesPNG.encode(image)
     }
 }
 

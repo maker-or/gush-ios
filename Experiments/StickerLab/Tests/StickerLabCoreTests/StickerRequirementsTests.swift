@@ -13,17 +13,17 @@ struct StickerRequirementsTests {
     }
 
     @Test func appShowcaseTextPassesForAllTenStyles() throws {
-        let examples: [String: (String, String)] = [
-            "candy": ("candy", ""),
-            "chrome": ("chrome", "foil"),
-            "label": ("printed|label", ""),
-            "diecut": ("I ♥ ME", ""),
-            "pixel": ("OOPS!", ""),
-            "disc": ("WEIRD HUH?", ""),
-            "badge": ("SO MUCH", ""),
-            "collage": ("forever|young", ""),
-            "texts": ("lol i failed|lol me too", ""),
-            "arcade": ("GAME|OVER", ""),
+        let examples: [Material: (String, String)] = [
+            .candy: ("candy", ""),
+            .chrome: ("chrome", "foil"),
+            .label: ("printed|label", ""),
+            .diecut: ("I ♥ ME", ""),
+            .pixel: ("OOPS!", ""),
+            .disc: ("WEIRD HUH?", ""),
+            .badge: ("SO MUCH", ""),
+            .collage: ("forever|young", ""),
+            .texts: ("lol i failed|lol me too", ""),
+            .arcade: ("GAME|OVER", ""),
         ]
         #expect(Set(Catalog.styles.map(\.material)) == Set(examples.keys))
         for style in Catalog.styles {
@@ -39,13 +39,13 @@ struct StickerRequirementsTests {
         #expect(ids == Set((1...10).map { "sticker\($0)" }))
         for style in Catalog.styles {
             #expect(prompt.contains("id: \(style.id)\ndescription: \(style.description)\ntext: "))
-            #expect(!prompt.contains("id: \(style.material)\n"))
+            #expect(!prompt.contains("id: \(style.material.rawValue)\n"))
         }
     }
 
     @Test func catalogReturnsEligibleStylesOnceAndBoundsRepeatedCalls() async throws {
-        let label = try #require(Catalog.styles.first { $0.material == "label" })
-        let candy = try #require(Catalog.styles.first { $0.material == "candy" })
+        let label = try #require(Catalog.styles.first { $0.material == .label })
+        let candy = try #require(Catalog.styles.first { $0.material == .candy })
         let tool = StickerCatalogTool(availableStyles: [label])
         let args = StickerCatalogTool.Arguments(moment: "good news")
         let catalog = try await tool.call(arguments: args)
@@ -75,7 +75,7 @@ struct StickerRequirementsTests {
     }
 
     @Test func validatorRejectsEmptyAndMissingLines() throws {
-        let texts = try #require(Catalog.styles.first { $0.material == "texts" })
+        let texts = try #require(Catalog.styles.first { $0.material == .texts })
         let emptyLine = StickerPick(stickerID: texts.id, text: "that happened| ", description: "")
         #expect(PickCheck.problems(emptyLine).contains("text must have text on every line"))
         let missingBreak = StickerPick(stickerID: texts.id, text: "just one message", description: "")
@@ -83,7 +83,7 @@ struct StickerRequirementsTests {
     }
 
     @Test func validDraftSkipsTheFreshSession() async throws {
-        let candy = try #require(Catalog.styles.first { $0.material == "candy" })
+        let candy = try #require(Catalog.styles.first { $0.material == .candy })
         let note = try #require(Scenarios.all.first)
         let pick = StickerPick(stickerID: candy.id, text: "sweet", description: "")
         let retry = await Runner.retryInvalidCopy(of: pick, scenario: note) { _ in
@@ -94,7 +94,7 @@ struct StickerRequirementsTests {
     }
 
     @Test func perLineViolationTriggersCopyRetryEvenWithinTotalCaps() async throws {
-        let label = try #require(Catalog.styles.first { $0.material == "label" })
+        let label = try #require(Catalog.styles.first { $0.material == .label })
         let note = try #require(Scenarios.all.first { $0.id == "gym-back" })
         let pick = StickerPick(stickerID: label.id, text: "back at the gym", description: "You got back to the gym.")
         let outcome = await Runner.retryInvalidCopy(of: pick, scenario: note) { prompt in
@@ -109,7 +109,7 @@ struct StickerRequirementsTests {
     }
 
     @Test func missingChromeLineGetsOneRetryAndStillInvalidCopyIsRejected() async throws {
-        let chrome = try #require(Catalog.styles.first { $0.material == "chrome" })
+        let chrome = try #require(Catalog.styles.first { $0.material == .chrome })
         let note = try #require(Scenarios.all.first { $0.id == "dad-cafe" })
         let pick = StickerPick(stickerID: chrome.id, text: "cafe", description: "")
         var rewriteCalls = 0
@@ -126,7 +126,7 @@ struct StickerRequirementsTests {
     }
 
     @Test func scenarioStopsOnTheFirstPassingAttempt() async throws {
-        let label = try #require(Catalog.styles.first { $0.material == "label" })
+        let label = try #require(Catalog.styles.first { $0.material == .label })
         let note = try #require(Scenarios.all.first)
         var catalogTools: [StickerCatalogTool] = []
         var rewrites = 0
@@ -153,7 +153,7 @@ struct StickerRequirementsTests {
     }
 
     @Test func scenarioStopsAfterTenTotalChancesWhenCopyNeverPasses() async throws {
-        let label = try #require(Catalog.styles.first { $0.material == "label" })
+        let label = try #require(Catalog.styles.first { $0.material == .label })
         let note = try #require(Scenarios.all.first)
         var generations = 0
         var rewrites = 0
@@ -174,7 +174,7 @@ struct StickerRequirementsTests {
     }
 
     @Test func structuredLabelTrimsLineEdgesAndValidatesBothBudgets() throws {
-        let label = try #require(Catalog.styles.first { $0.material == "label" })
+        let label = try #require(Catalog.styles.first { $0.material == .label })
         let lines = LabelLines(line1: " back at gym ", line2: " legs jelly ")
         let pick = StickerPick(stickerID: label.id, text: lines.text, description: "")
         #expect(pick.text == "back at gym|legs jelly")
@@ -183,7 +183,7 @@ struct StickerRequirementsTests {
     }
 
     @Test func focusedLabelRepairKeepsTheValidLineAndAllocatesRemainingBudget() async throws {
-        let label = try #require(Catalog.styles.first { $0.material == "label" })
+        let label = try #require(Catalog.styles.first { $0.material == .label })
         let note = try #require(Scenarios.all.first)
         let pick = StickerPick(stickerID: label.id, text: "back at gym|legs jelly", description: "")
         let outcome = await Runner.retryInvalidCopy(of: pick, scenario: note, variant: .improved) { request in
@@ -202,7 +202,7 @@ struct StickerRequirementsTests {
         struct ModelGuardrail: Error, CustomStringConvertible {
             var description: String { "May contain sensitive content" }
         }
-        let label = try #require(Catalog.styles.first { $0.material == "label" })
+        let label = try #require(Catalog.styles.first { $0.material == .label })
         let note = try #require(Scenarios.all.first)
         let guardrail = await Runner.run(note, run: 1, availableStyles: [label], variant: .improved, generate: { _, inline in
             #expect(inline)

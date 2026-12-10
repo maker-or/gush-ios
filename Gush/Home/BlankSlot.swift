@@ -206,7 +206,7 @@ enum BlankShape: CaseIterable {
  * The speech shapes, drawn on a 72-unit grid centred in the frame (so -36 to 36 either way), the
  * same grid the designs were drawn on.
  */
-private struct SayShape: Shape {
+private nonisolated struct SayShape: Shape {
     let kind: BlankShape
 
     func path(in rect: CGRect) -> Path {

@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreText
 import SwiftUI
+import Synchronization
 
 /**
  * The disc sticker ("WEIRD HUH?"): a round paper sticker with a hole punched in the middle, the
@@ -9,6 +10,7 @@ import SwiftUI
  * in, the paper has a fine grain. Colours come from the theme (StickerTheme.disc).
  */
 nonisolated enum DiscArt {
+    // @unchecked Sendable: every path stored here is a frozen copy, never mutated after build
     struct Layout: @unchecked Sendable {
         /** the letters, already bent round the disc, in a 100 × 100 box */
         let letters: CGPath
@@ -24,15 +26,17 @@ nonisolated enum DiscArt {
     /** where the first letter starts: nine o'clock, reading clockwise */
     private static let start: CGFloat = .pi * 0.98
 
-    private nonisolated(unsafe) static var cache: [String: Layout] = [:]
-    private static let lock = NSLock()
+    private static let cache = Mutex<[String: Layout]>([:])
 
     static func layout(_ words: String) -> Layout {
-        lock.lock(); defer { lock.unlock() }
-        if let hit = cache[words] { return hit }
+        if let hit = cache.withLock({ $0[words] }) { return hit }
+        // built outside the lock; a concurrent caller may build too, and the first stored wins
         let made = build(words)
-        cache[words] = made
-        return made
+        return cache.withLock { dict in
+            if let hit = dict[words] { return hit }
+            dict[words] = made
+            return made
+        }
     }
 
     private static func build(_ words: String) -> Layout {
@@ -106,7 +110,7 @@ nonisolated enum DiscArt {
                 break
             }
         }
-        return Layout(letters: bent)
+        return Layout(letters: bent.frozen())
     }
 }
 

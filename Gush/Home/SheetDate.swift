@@ -118,7 +118,7 @@ struct HomeDateTicket: View {
     }
 }
 
-private struct DateTicketShape: InsettableShape {
+private nonisolated struct DateTicketShape: InsettableShape {
     var insetAmount: CGFloat = 0
 
     func path(in rect: CGRect) -> Path {

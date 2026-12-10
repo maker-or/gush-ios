@@ -2,13 +2,13 @@ import Foundation
 
 /** A user's displayed styles, keyed by material so all colours share the same history. */
 public struct StickerStyleHistory: Codable, Sendable {
-    private var daysByMaterial: [String: Set<DateComponents>] = [:]
+    private var daysByMaterial: [Material: Set<DateComponents>] = [:]
     // Optional so histories written before the order of displays was tracked still decode.
-    private var recentMaterials: [String]?
+    private var recentMaterials: [Material]?
 
     public init() {}
 
-    public func canShow(_ material: String, on date: Date, calendar: Calendar = .current) -> Bool {
+    public func canShow(_ material: Material, on date: Date, calendar: Calendar = .current) -> Bool {
         if let recentMaterials, recentMaterials.count == 2,
            recentMaterials.allSatisfy({ $0 == material }) {
             return false
@@ -24,7 +24,7 @@ public struct StickerStyleHistory: Codable, Sendable {
 
     /** Returns false for ineligible materials unless the app had to reuse a style. */
     @discardableResult
-    public mutating func record(_ material: String, on date: Date, calendar: Calendar = .current, allowingRepeat: Bool = false) -> Bool {
+    public mutating func record(_ material: Material, on date: Date, calendar: Calendar = .current, allowingRepeat: Bool = false) -> Bool {
         guard allowingRepeat || canShow(material, on: date, calendar: calendar) else { return false }
         daysByMaterial[material, default: []].insert(dayKey(date, calendar: calendar))
         recentMaterials = Array(((recentMaterials ?? []) + [material]).suffix(2))

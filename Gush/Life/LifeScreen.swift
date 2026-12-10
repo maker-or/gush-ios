@@ -354,15 +354,15 @@ private struct DayCanvas: View {
         .accessibilityAction(.escape) { picked == nil ? close() : put() }
         .sensoryFeedback(.impact(weight: .medium), trigger: closing)
         .sensoryFeedback(.impact(weight: .light), trigger: picked)
-        .onAppear {
-            tilt.start()
-            Task {
-                try? await Task.sleep(for: .seconds(0.12))
-                spread = true
-                if let startPicked {
-                    try? await Task.sleep(for: .seconds(0.8))
-                    pick(startPicked)
-                }
+        .onAppear { tilt.start() }
+        .task {
+            do { try await Task.sleep(for: .seconds(0.12)) } catch { return }
+            guard !Task.isCancelled else { return }
+            spread = true
+            if let startPicked {
+                do { try await Task.sleep(for: .seconds(0.8)) } catch { return }
+                guard !Task.isCancelled else { return }
+                pick(startPicked)
             }
         }
         .onDisappear { tilt.stop() }

@@ -338,9 +338,9 @@ final class GushStore {
 
     private func eligibleStyles() -> [StickerStyle] {
         var history = StickerStyleHistory()
-        var lastUse: [String: Date] = [:]
+        var lastUse: [StickerLabCore.Material: Date] = [:] // qualified: SwiftUI.Material is also in scope
         for entry in entries.sorted(by: { ($0.generatedAt ?? .distantPast) < ($1.generatedAt ?? .distantPast) }) {
-            guard let material = entry.styleMaterial, let date = entry.generatedAt else { continue }
+            guard let material = entry.styleMaterial.flatMap(StickerLabCore.Material.init(rawValue:)), let date = entry.generatedAt else { continue }
             history.record(material, on: date, allowingRepeat: true)
             lastUse[material] = date
         }
@@ -353,7 +353,7 @@ final class GushStore {
     private func finish(_ slot: inout DaySlot, pick: StickerPick, transcript: String, usedModel: Bool) {
         slot.kind = StickerGeneration.kind(for: pick)
         slot.said = transcript
-        slot.styleMaterial = Catalog.style(pick.stickerID)?.material
+        slot.styleMaterial = Catalog.style(pick.stickerID)?.material.rawValue
         slot.generatedAt = .now
         let readyNow = usedModel || slot.isWelcomeRecording == true
         slot.state = .waiting(until: readyNow ? .now : (slot.keptAt ?? .now) + Self.prototypeWait)

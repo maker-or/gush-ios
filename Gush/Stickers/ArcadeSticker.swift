@@ -1,4 +1,5 @@
 import SwiftUI
+import Synchronization
 
 /**
  * The arcade sticker ("GAME | OVER"): words set in a fat 5 × 5 pixel font, each letter yellow on top
@@ -51,15 +52,17 @@ nonisolated enum ArcadeArt {
         "'": ["..#..", "..#..", ".....", ".....", "....."], "-": [".....", ".....", ".###.", ".....", "....."],
     ]
 
-    private nonisolated(unsafe) static var cache: [String: Layout] = [:]
-    private static let lock = NSLock()
+    private static let cache = Mutex<[String: Layout]>([:])
 
     static func layout(_ words: String) -> Layout {
-        lock.lock(); defer { lock.unlock() }
-        if let hit = cache[words] { return hit }
+        if let hit = cache.withLock({ $0[words] }) { return hit }
+        // built outside the lock; a concurrent caller may build too, and the first stored wins
         let made = build(words)
-        cache[words] = made
-        return made
+        return cache.withLock { dict in
+            if let hit = dict[words] { return hit }
+            dict[words] = made
+            return made
+        }
     }
 
     private static func build(_ words: String) -> Layout {

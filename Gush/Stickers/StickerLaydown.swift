@@ -1,4 +1,7 @@
+import OSLog
 import SwiftUI
+
+private let laydownLog = Logger(subsystem: "dev.pipper.gush", category: "StickerLaydown")
 
 /// The same far-corner-first drop for peeled stickers and stickers moved on Home.
 enum StickerLaydown {
@@ -65,8 +68,12 @@ enum StickerLaydown {
     }
 
     static func prewarm() async {
-        try? await ShaderLibrary.laySticker(.float2(100, 100), .float(0), .float(0), .float(100),
-                                          .float(0), .float(1), .float(0), .color(.black)).compile(as: .layerEffect)
+        do {
+            try await ShaderLibrary.laySticker(.float2(100, 100), .float(0), .float(0), .float(100),
+                                               .float(0), .float(1), .float(0), .color(.black)).compile(as: .layerEffect)
+        } catch {
+            laydownLog.error("laySticker shader failed to compile: \(error.localizedDescription, privacy: .public)")
+        }
     }
 }
 

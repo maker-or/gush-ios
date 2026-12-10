@@ -91,7 +91,7 @@ for (index, attempt) in scheduledRuns.enumerated() {
     }
     results.append(r)
     let pick = r.pick.map { p in
-        "\(p.stickerID)\(r.material.map { $0 == p.stickerID ? "" : "=\($0)" } ?? "") \"\(p.text)\(p.secondText.isEmpty ? "" : " / \(p.secondText)")\"\(p.flavour == "none" ? "" : " (\(p.flavour))")"
+        "\(p.stickerID)\(r.material.map { $0.rawValue == p.stickerID ? "" : "=\($0.rawValue)" } ?? "") \"\(p.text)\(p.secondText.isEmpty ? "" : " / \(p.secondText)")\"\(p.flavour == "none" ? "" : " (\(p.flavour))")"
     } ?? "ERROR \(r.error ?? "")"
     let ok = r.problems.isEmpty ? "ok" : "✗ \(r.problems.joined(separator: "; "))"
     let attempts = r.attempts ?? []
@@ -167,7 +167,7 @@ if daily || frozenEligibility != nil {
     for (index, r) in results.enumerated() {
         let eligible = r.availableStickerIDs?.joined(separator: ", ") ?? ""
         let displayed = r.pick != nil && r.problems.isEmpty ? r.material : nil
-        md += "| \(daily ? index / attemptsPerDay + 1 : r.run) | \(r.scenarioID) | \(eligible.isEmpty ? "—" : eligible) | \(displayed ?? "—") |\n"
+        md += "| \(daily ? index / attemptsPerDay + 1 : r.run) | \(r.scenarioID) | \(eligible.isEmpty ? "—" : eligible) | \(displayed?.rawValue ?? "—") |\n"
     }
 }
 for scenario in Scenarios.all {
@@ -178,7 +178,7 @@ for scenario in Scenarios.all {
         let result = r.pick != nil ? "passed on \(sessions.count)"
             : r.problems == ["model guardrail"] ? "guardrail" : sessions.isEmpty ? "skipped" : "failed"
         let checks = r.problems.isEmpty ? "ok" : r.problems.joined(separator: "; ")
-        let sticker = r.material ?? "—"
+        let sticker = r.material?.rawValue ?? "—"
         let copy = r.pick.map(stickerText) ?? "—"
         let description = r.pick?.description ?? r.error ?? ""
         md += "| \(r.run) | \(used) | \(result) | \(sticker) | \(markdownCell(copy)) | \(markdownCell(description)) | \(formattedTime(r.seconds)) | \(r.toolCalls.count) | \(markdownCell(checks)) |\n"

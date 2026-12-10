@@ -1,5 +1,6 @@
 import CoreText
 import SwiftUI
+import Synchronization
 
 /**
  * The globe badge sticker: a round globe, its grid of meridians and parallels in bright lines on a
@@ -9,6 +10,7 @@ import SwiftUI
  * the theme (StickerTheme.badge).
  */
 nonisolated enum BadgeArt {
+    // @unchecked Sendable: every path stored here is a frozen copy, never mutated after build
     struct Layout: @unchecked Sendable {
         let words: CGPath
     }
@@ -20,15 +22,17 @@ nonisolated enum BadgeArt {
     static let banner = CGRect(x: 3, y: 31, width: 114, height: 28)
     static let slant: CGFloat = -5 * .pi / 180
 
-    private nonisolated(unsafe) static var cache: [String: Layout] = [:]
-    private static let lock = NSLock()
+    private static let cache = Mutex<[String: Layout]>([:])
 
     static func layout(_ words: String) -> Layout {
-        lock.lock(); defer { lock.unlock() }
-        if let hit = cache[words] { return hit }
+        if let hit = cache.withLock({ $0[words] }) { return hit }
+        // built outside the lock; a concurrent caller may build too, and the first stored wins
         let made = build(words)
-        cache[words] = made
-        return made
+        return cache.withLock { dict in
+            if let hit = dict[words] { return hit }
+            dict[words] = made
+            return made
+        }
     }
 
     private static func build(_ words: String) -> Layout {
@@ -63,7 +67,7 @@ nonisolated enum BadgeArt {
             .concatenating(CGAffineTransform(rotationAngle: slant))
             .concatenating(CGAffineTransform(translationX: banner.midX, y: banner.midY))
         var t = fit
-        return Layout(words: flat.copy(using: &t) ?? flat)
+        return Layout(words: flat.copy(using: &t) ?? flat.frozen())
     }
 
     /** the banner as a slanted parallelogram, its ends cut on an angle */

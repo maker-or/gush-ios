@@ -1,4 +1,5 @@
-import Messages
+@preconcurrency import Messages
+import OSLog
 import UIKit
 
 /// A native Messages sticker browser handles inserting and dragging stickers into the conversation.
@@ -6,6 +7,7 @@ final class MessagesViewController: MSMessagesAppViewController, MSStickerBrowse
     private let browser = MSStickerBrowserViewController(stickerSize: .regular)
     private let emptyState = UIStackView()
     private var stickers: [MSSticker] = []
+    private let log = Logger(subsystem: "dev.pipper.gush", category: "MessagesStickers")
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -36,16 +38,25 @@ final class MessagesViewController: MSMessagesAppViewController, MSStickerBrowse
 
     private func reloadStickers() {
         let files = MessagesStickerLibrary.directory.map(MessagesStickerLibrary.files(in:)) ?? []
-        stickers = files.compactMap { try? MSSticker(contentsOfFileURL: $0, localizedDescription: "Gush sticker") }
+        var dropped = 0
+        stickers = files.compactMap { url in
+            do { return try MSSticker(contentsOfFileURL: url, localizedDescription: "Gush sticker") }
+            catch { dropped += 1; return nil }
+        }
+        if dropped > 0 { log.error("\(dropped) Messages sticker(s) couldn't be loaded") }
         emptyState.isHidden = !stickers.isEmpty
         browser.view.isHidden = stickers.isEmpty
         browser.stickerBrowserView.reloadData()
     }
 
-    func numberOfStickers(in stickerBrowserView: MSStickerBrowserView) -> Int { stickers.count }
+    // UIKit calls these on the main thread; nonisolated witnesses hop via assumeIsolated,
+    // which traps loudly if that ever stops being true
+    nonisolated func numberOfStickers(in stickerBrowserView: MSStickerBrowserView) -> Int {
+        MainActor.assumeIsolated { stickers.count }
+    }
 
-    func stickerBrowserView(_ stickerBrowserView: MSStickerBrowserView, stickerAt index: Int) -> MSSticker {
-        stickers[index]
+    nonisolated func stickerBrowserView(_ stickerBrowserView: MSStickerBrowserView, stickerAt index: Int) -> MSSticker {
+        MainActor.assumeIsolated { stickers[index] }
     }
 
     private func addEmptyState() {

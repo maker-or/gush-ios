@@ -119,9 +119,12 @@ nonisolated enum StickerMaps {
         var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
         let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
         let path = CGMutablePath()
-        for run in CTLineGetGlyphRuns(line) as! [CTRun] {
+        for run in (CTLineGetGlyphRuns(line) as? [CTRun]) ?? [] {
             let attributes = CTRunGetAttributes(run) as NSDictionary
-            let runFont = attributes[kCTFontAttributeName as String] as! CTFont
+            // CTFont has no meaningful `as?` (CF downcasts are always-succeed errors in Swift 6): check the type ID, then downcast
+            guard let rawFont = attributes[kCTFontAttributeName as String],
+                  CFGetTypeID(rawFont as CFTypeRef) == CTFontGetTypeID() else { continue }
+            let runFont = unsafeDowncast(rawFont as AnyObject, to: CTFont.self)
             let count = CTRunGetGlyphCount(run)
             var glyphs = [CGGlyph](repeating: 0, count: count)
             var positions = [CGPoint](repeating: .zero, count: count)

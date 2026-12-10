@@ -1,5 +1,8 @@
 import AuthenticationServices
+import OSLog
 import SwiftUI
+
+private let onboardingLog = Logger(subsystem: "dev.pipper.gush", category: "Onboarding")
 
 /**
  * The welcome, in the playbook's order:
@@ -281,6 +284,14 @@ private struct Promise: View {
 private struct SignInSheet: View {
     let onSignedIn: () -> Void
     @Environment(\.colorScheme) private var colorScheme
+    @State private var advanced = false
+
+    /** sign-in is simulated for now (see the flow's header); advance at most once, however it's triggered */
+    private func advance() {
+        guard !advanced else { return }
+        advanced = true
+        onSignedIn()
+    }
 
     var body: some View {
         ScrollView {
@@ -298,11 +309,14 @@ private struct SignInSheet: View {
                 PrivacySticker()
                     .padding(.top, 12)
                     .padding(.bottom, 16)
-                SignInWithAppleButton(.continue) { _ in } onCompletion: { _ in onSignedIn() }
+                SignInWithAppleButton(.continue) { _ in } onCompletion: { result in
+                    if case .success = result { advance() }
+                }
                     .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
                     .frame(height: 56)
                     .clipShape(.capsule)
-                    .simultaneousGesture(TapGesture().onEnded { onSignedIn() })
+                    // simulated sign-in: a tap anywhere on the button advances, exactly once
+                    .simultaneousGesture(TapGesture().onEnded { advance() })
                 Text("by continuing, you agree to our\n\(Text("terms").fontWeight(.semibold).underline().foregroundStyle(Gush.ink.opacity(0.9))) and \(Text("privacy policy").fontWeight(.semibold).underline().foregroundStyle(Gush.ink.opacity(0.9)))")
                     .font(.system(size: 13))
                     .foregroundStyle(Gush.ink.opacity(0.6))
@@ -491,21 +505,25 @@ private struct Hello: View {
 
     private func play() async {
         // the curl's shader is compiled before anything moves (its first use would cost a frame)
-        try? await Self.peel(line: 0, radius: 1, dir: 1, flap: 0).compile(as: .layerEffect)
+        do { try await Self.peel(line: 0, radius: 1, dir: 1, flap: 0).compile(as: .layerEffect) }
+        catch { onboardingLog.error("peel shader failed to compile: \(error.localizedDescription, privacy: .public)") }
+        guard !Task.isCancelled else { return }
         let began = Date.now
         start = began
         if reduceMotion { return }
         func wait(until second: Double) async {
             let left = second - Date.now.timeIntervalSince(began)
-            if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+            if left > 0 { do { try await Task.sleep(for: .seconds(left)) } catch { return } }
         }
         // a tap of haptics as the roller passes, and a heavy one each time it presses the sticker flat
         for roll in [Self.rollUp, Self.rollDown] {
             for step in 0..<4 {
                 await wait(until: roll.from + roll.over * Double(step) / 4)
+                guard !Task.isCancelled else { return }
                 rolling += 1
             }
             await wait(until: roll.from + roll.over)
+            guard !Task.isCancelled else { return }
             pressedFlat += 1
         }
         // the confetti and the button are drawn from the scene's own clock: no state changes once
@@ -850,7 +868,11 @@ private struct NudgeFrequency: View {
         }
         .onAppear {
             selection = (1...Self.most).contains(savedFrequency) ? savedFrequency : 2
-            times = (try? JSONDecoder().decode([String: Int].self, from: savedTimes)) ?? [:]
+            do { times = try JSONDecoder().decode([String: Int].self, from: savedTimes) }
+            catch {
+                onboardingLog.error("Saved nudge times couldn't be read: \(error.localizedDescription, privacy: .public)")
+                times = [:]
+            }
         }
         .sensoryFeedback(.selection, trigger: selection)
     }
@@ -1008,7 +1030,8 @@ private struct NudgeFrequency: View {
 
     private func save(_ count: Int) {
         savedFrequency = count
-        savedTimes = (try? JSONEncoder().encode(count == 0 ? [:] : times)) ?? Data()
+        do { savedTimes = try JSONEncoder().encode(count == 0 ? [:] : times) }
+        catch { onboardingLog.error("Nudge times couldn't be saved: \(error.localizedDescription, privacy: .public)") }
         choosingTimes = false
         onNext()
     }
@@ -1100,7 +1123,7 @@ private struct HoldHint: View {
 }
 
 /** A pen arrow: a loose curve that dips and swings down to its end, with a two-stroke head. */
-private struct HandArrow: Shape {
+private nonisolated struct HandArrow: Shape {
     let start: CGPoint
     let end: CGPoint
 
@@ -1457,7 +1480,8 @@ private struct YoureIn: View {
         }
         .overlay { Confetti(trigger: burst, origin: UnitPoint(x: 0.5, y: 0.38)) }
         .task {
-            try? await Task.sleep(for: .seconds(0.35))
+            do { try await Task.sleep(for: .seconds(0.35)) } catch { return }
+            guard !Task.isCancelled else { return }
             burst += 1
             withAnimation(.spring(duration: 0.7, bounce: 0.5)) { shown = true }
         }
