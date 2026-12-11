@@ -86,7 +86,7 @@ for (index, attempt) in scheduledRuns.enumerated() {
     let date = calendar.date(byAdding: .day, value: dayOffset, to: firstDay) ?? firstDay
     let availableStyles = frozenEligibility?[attempt.scenario.id] ?? (daily ? history.availableStyles(on: date, calendar: calendar) : nil)
     let r = await Runner.run(attempt.scenario, run: attempt.run, availableStyles: availableStyles, variant: variant)
-    if daily, let material = r.material, r.pick != nil, r.problems.isEmpty {
+    if daily, let material = r.knownMaterial, r.pick != nil, r.problems.isEmpty {
         history.record(material, on: date, calendar: calendar)
     }
     results.append(r)
@@ -166,8 +166,8 @@ if daily || frozenEligibility != nil {
     md += "\n## Style eligibility\n\n| \(daily ? "day" : "run") | note | eligible IDs before the pick | displayed material |\n|---|---|---|---|\n"
     for (index, r) in results.enumerated() {
         let eligible = r.availableStickerIDs?.joined(separator: ", ") ?? ""
-        let displayed = r.pick != nil && r.problems.isEmpty ? r.material : nil
-        md += "| \(daily ? index / attemptsPerDay + 1 : r.run) | \(r.scenarioID) | \(eligible.isEmpty ? "—" : eligible) | \(displayed ?? "—") |\n"
+        let displayed = r.pick != nil && r.problems.isEmpty ? r.knownMaterial : nil
+        md += "| \(daily ? index / attemptsPerDay + 1 : r.run) | \(r.scenarioID) | \(eligible.isEmpty ? "—" : eligible) | \(displayed?.rawValue ?? "—") |\n"
     }
 }
 for scenario in Scenarios.all {

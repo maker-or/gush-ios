@@ -1,5 +1,6 @@
 import XCTest
 
+@MainActor
 final class HomeMomentUITests: XCTestCase {
     func testOpeningTheArchivePausesTheSelectedHomeMoment() {
         let app = XCUIApplication()

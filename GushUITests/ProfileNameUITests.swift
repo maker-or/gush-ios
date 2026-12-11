@@ -1,5 +1,6 @@
 import XCTest
 
+@MainActor
 final class ProfileNameUITests: XCTestCase {
     func testOnboardingNamePersistsAcrossRelaunch() {
         let app = XCUIApplication()

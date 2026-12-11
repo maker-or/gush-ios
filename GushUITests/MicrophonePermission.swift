@@ -1,5 +1,6 @@
 import XCTest
 
+@MainActor
 extension XCTestCase {
     /// Waiting on an app control does not dispatch XCTest's UI interruption monitors.
     func allowMicrophoneIfPrompted() {

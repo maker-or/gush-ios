@@ -41,9 +41,11 @@ struct Confetti: View {
             .allowsHitTesting(false)
             .onChange(of: trigger) {
                 guard !reduceMotion else { return }
-                started = .now
+                let burst = Date.now
+                started = burst
                 Task {
-                    try? await Task.sleep(for: .seconds(duration))
+                    do { try await Task.sleep(for: .seconds(duration)) } catch { return }
+                    guard !Task.isCancelled, started == burst else { return } // a newer burst owns `started`
                     started = nil
                 }
             }

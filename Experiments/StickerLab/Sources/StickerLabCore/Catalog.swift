@@ -3,11 +3,36 @@ import Foundation
 /**
  * The app's sticker styles with visual descriptions and text rules.
  */
+public enum Material: String, Codable, Sendable, CaseIterable {
+    case candy, chrome, label, diecut, pixel, disc, badge, collage, texts, arcade
+}
+
+/**
+ * Keeps dictionaries keyed by material in the legacy object-shaped JSON
+ * (`{"candy": …}`) instead of Foundation's alternating key/value array form,
+ * so histories written before `Material` was typed still decode.
+ */
+extension Material: CodingKeyRepresentable {
+    public var codingKey: CodingKey { MaterialCodingKey(stringValue: rawValue)! }
+
+    public init?(codingKey: CodingKey) {
+        self.init(rawValue: codingKey.stringValue)
+    }
+}
+
+private struct MaterialCodingKey: CodingKey {
+    var stringValue: String
+    var intValue: Int?
+
+    init?(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { return nil }
+}
+
 public struct StickerStyle: Codable, Sendable, Identifiable {
     /** the id the model sees */
     public let id: String
     /** the app’s sticker style, whatever ID the model is shown */
-    public let material: String
+    public let material: Material
     /** what it is, in a line or two */
     public let description: String
     /** the words printed on it */
@@ -37,13 +62,13 @@ public enum Catalog {
         guard let order = ProcessInfo.processInfo.environment["STICKERLAB_ORDER"] else { return appStyles }
         var remaining = appStyles
         let ordered = order.split(separator: ",").compactMap { material -> StickerStyle? in
-            guard let i = remaining.firstIndex(where: { $0.material == material }) else { return nil }
+            guard let i = remaining.firstIndex(where: { $0.material.rawValue == material }) else { return nil }
             return remaining.remove(at: i)
         }
         return ordered + remaining
     }()
 
-    public static let order = styles.map { "\($0.id)=\($0.material)" }.joined(separator: ", ")
+    public static let order = styles.map { "\($0.id)=\($0.material.rawValue)" }.joined(separator: ", ")
 
     static let secondTextGuide = secondTextGuide(for: styles)
     static let flavourGuide = flavourGuide(for: styles)
@@ -62,31 +87,31 @@ public enum Catalog {
 
     // Mirrors StickerKind. Limits for the vector styles keep copy legible at sticker-sheet size.
     private static let appStyles: [StickerStyle] = [
-        style(1, "candy", "Glossy, rounded slab with raised cursive lettering.",
+        style(1, .candy, "Glossy, rounded slab with raised cursive lettering.",
               text: slot(2, 20, 3, letterCase: .lowercase)),
-        style(2, "chrome", "Silver block lettering with a smaller cursive line underneath.",
+        style(2, .chrome, "Silver block lettering with a smaller cursive line underneath.",
               text: slot(2, 7, 1, letterCase: .lowercase),
               second: slot(2, 10, 2, letterCase: .lowercase)),
-        style(3, "label", "Heavy white capitals with an orange outline on a yellow block.",
+        style(3, .label, "Heavy white capitals with an orange outline on a yellow block.",
               text: slot(2, 20, 4, rows: 1...2, perRow: 12)),
-        style(4, "diecut", "Bold slab-serif capitals with a thick white cut border and optional red heart.",
+        style(4, .diecut, "Bold slab-serif capitals with a thick white cut border and optional red heart.",
               text: slot(2, 14, 3)),
-        style(5, "pixel", "Chunky pixel capitals with a dark drop shadow and teal border.",
+        style(5, .pixel, "Chunky pixel capitals with a dark drop shadow and teal border.",
               text: slot(2, 12, 2)),
-        style(6, "disc", "Capitals fanned around a hole in a yellow paper disc.",
+        style(6, .disc, "Capitals fanned around a hole in a yellow paper disc.",
               text: slot(2, 14, 3)),
-        style(7, "badge", "Heavy italic capitals in a slanted banner across a globe.",
+        style(7, .badge, "Heavy italic capitals in a slanted banner across a globe.",
               text: slot(2, 12, 3)),
-        style(8, "collage", "Mixed-case magazine letters on colourful torn scraps.",
+        style(8, .collage, "Mixed-case magazine letters on colourful torn scraps.",
               text: slot(2, 20, 4, rows: 1...2, perRow: 12)),
-        style(9, "texts", "Two messages in grey and blue chat bubbles.",
+        style(9, .texts, "Two messages in grey and blue chat bubbles.",
               text: slot(2, 40, 10, rows: 2...2, perRow: 20)),
-        style(10, "arcade", "Yellow and orange 5 × 5 pixel lettering on a striped block.",
+        style(10, .arcade, "Yellow and orange 5 × 5 pixel lettering on a striped block.",
               text: slot(2, 16, 3, rows: 1...2, perRow: 8)),
     ]
 
     private static func style(
-        _ number: Int, _ material: String, _ description: String,
+        _ number: Int, _ material: Material, _ description: String,
         text: StickerStyle.TextSlot, second: StickerStyle.TextSlot? = nil
     ) -> StickerStyle {
         StickerStyle(id: "sticker\(number)", material: material, description: description,
@@ -113,7 +138,7 @@ public enum Catalog {
                 "id: \(s.id)",
                 "description: \(s.description)",
             ]
-            if structuredLabel && s.material == "label" {
+            if structuredLabel && s.material == .label {
                 lines.append(LabelLines.rules(for: s.text))
                 return lines.joined(separator: "\n")
             }

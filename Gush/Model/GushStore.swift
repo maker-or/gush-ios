@@ -83,12 +83,25 @@ final class GushStore {
         return recordingsByDay.values.count { $0.count >= 4 }
     }
 
-    func hasSavedMoment(on day: Date) -> Bool {
-        let calendar = Calendar.current
-        return entries.contains { slot in
-            guard let saved = slot.keptAt ?? slot.date else { return false }
-            return calendar.isDate(saved, inSameDayAs: day)
+    static let dailyTalkGoalKey = "dailyTalkGoal"
+    static let reminderCountKey = "nudgesPerDay"
+    static let dailyTalkGoals = 1...10
+    static let defaultDailyTalkGoal = 2
+
+    static func dailyTalkGoal(saved: Int, legacyReminders: Int) -> Int {
+        if dailyTalkGoals.contains(saved) { return saved }
+        if dailyTalkGoals.contains(legacyReminders) { return legacyReminders }
+        return defaultDailyTalkGoal
+    }
+
+    func ticketProgress(on day: Date, goal: Int, calendar: Calendar) -> (completed: Int, claimedAt: Date?) {
+        let times = entries.compactMap { slot -> Date? in
+            guard slot.recording != nil, let completed = slot.keptAt ?? slot.date,
+                  calendar.isDate(completed, inSameDayAs: day) else { return nil }
+            return completed
         }
+        let claimedAt = times.count >= goal ? times.sorted()[goal - 1] : nil
+        return (min(times.count, goal), claimedAt)
     }
 
     var messagesStickers: [MessagesStickerSource] {
@@ -338,9 +351,14 @@ final class GushStore {
 
     private func eligibleStyles() -> [StickerStyle] {
         var history = StickerStyleHistory()
-        var lastUse: [String: Date] = [:]
+        var lastUse: [StickerLabCore.Material: Date] = [:] // qualified: SwiftUI.Material is also in scope
         for entry in entries.sorted(by: { ($0.generatedAt ?? .distantPast) < ($1.generatedAt ?? .distantPast) }) {
-            guard let material = entry.styleMaterial, let date = entry.generatedAt else { continue }
+            guard let date = entry.generatedAt else { continue }
+            guard let material = entry.styleMaterial.flatMap(StickerLabCore.Material.init(rawValue:)) else {
+                // a retired style breaks the streak; skipping it would merge the uses either side into one
+                if entry.styleMaterial != nil { history.resetRecentStreak() }
+                continue
+            }
             history.record(material, on: date, allowingRepeat: true)
             lastUse[material] = date
         }
@@ -353,7 +371,7 @@ final class GushStore {
     private func finish(_ slot: inout DaySlot, pick: StickerPick, transcript: String, usedModel: Bool) {
         slot.kind = StickerGeneration.kind(for: pick)
         slot.said = transcript
-        slot.styleMaterial = Catalog.style(pick.stickerID)?.material
+        slot.styleMaterial = Catalog.style(pick.stickerID)?.material.rawValue
         slot.generatedAt = .now
         let readyNow = usedModel || slot.isWelcomeRecording == true
         slot.state = .waiting(until: readyNow ? .now : (slot.keptAt ?? .now) + Self.prototypeWait)

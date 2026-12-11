@@ -1,3 +1,4 @@
+import OSLog
 import SwiftUI
 
 /**
@@ -19,6 +20,7 @@ import SwiftUI
  * and it's part of your day.
  */
 struct RevealScreen: View {
+    private let log = Logger(subsystem: "dev.pipper.gush", category: "Reveal")
     let slot: DaySlot
     var allowsReplay = false
     /** stuck down: where its middle is on screen (global) and how wide it is, for home to take it */
@@ -181,22 +183,24 @@ struct RevealScreen: View {
         }
         .task {
             // compile the curl before it's needed (its first use would cost a frame)
-            try? await ShaderLibrary.peel(.float(0), .float(1), .float(-1), .float(0), .color(.white)).compile(as: .layerEffect)
-            try? await ShaderLibrary.gumMark(.float2(100, 100), .float(0), .float(1), .float(0)).compile(as: .layerEffect)
+            do { try await ShaderLibrary.peel(.float(0), .float(1), .float(-1), .float(0), .color(.white)).compile(as: .layerEffect) }
+            catch { log.error("peel shader failed to compile: \(error.localizedDescription, privacy: .public)") }
+            do { try await ShaderLibrary.gumMark(.float2(100, 100), .float(0), .float(1), .float(0)).compile(as: .layerEffect) }
+            catch { log.error("gumMark shader failed to compile: \(error.localizedDescription, privacy: .public)") }
             await StickerLaydown.prewarm()
         }
         .task(id: stage) {
             // face up and waiting: every few seconds the corner gives a little tug, then settles
             guard stage == .front, !reduceMotion else { return }
-            try? await Task.sleep(for: .seconds(2.5))
+            do { try await Task.sleep(for: .seconds(2.5)) } catch { return } // cancelled before the first tug
             while !Task.isCancelled && stage == .front {
                 if !fingerDown {
                     withAnimation(.easeOut(duration: 0.28)) { peel = Self.corner + 0.08 }
-                    try? await Task.sleep(for: .seconds(0.28))
+                    do { try await Task.sleep(for: .seconds(0.28)) } catch { return }
                     guard !Task.isCancelled, stage == .front else { return }
                     if !fingerDown { withAnimation(.spring(duration: 0.55, bounce: 0.25)) { peel = Self.corner } }
                 }
-                try? await Task.sleep(for: .seconds(5.7))
+                do { try await Task.sleep(for: .seconds(5.7)) } catch { return }
             }
         }
     }

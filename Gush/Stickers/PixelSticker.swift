@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreText
 import SwiftUI
+import Synchronization
 
 /**
  * The pixel comic sticker ("OOPS!"): fat rounded capitals tipped up to the right, filled bright,
@@ -9,6 +10,7 @@ import SwiftUI
  * so every edge is chunky pixels. Colours come from the theme (StickerTheme.pixel).
  */
 nonisolated enum PixelArt {
+    // @unchecked Sendable: every path stored here is a frozen copy, never mutated after build
     struct Layout: @unchecked Sendable {
         let letters: CGPath
         let outlined: CGPath
@@ -27,16 +29,18 @@ nonisolated enum PixelArt {
     private static let edgeWidth: CGFloat = 5
     private static let tilt: CGFloat = -10 * .pi / 180
 
-    private nonisolated(unsafe) static var layouts: [String: Layout] = [:]
-    private nonisolated(unsafe) static var images: [String: CGImage] = [:]
-    private static let lock = NSLock()
+    private static let layouts = Mutex<[String: Layout]>([:])
+    private static let images = Mutex<[String: CGImage]>([:])
 
     static func layout(_ words: String) -> Layout {
-        lock.lock(); defer { lock.unlock() }
-        if let hit = layouts[words] { return hit }
+        if let hit = layouts.withLock({ $0[words] }) { return hit }
+        // built outside the lock; a concurrent caller may build too, and the first stored wins
         let made = build(words)
-        layouts[words] = made
-        return made
+        return layouts.withLock { dict in
+            if let hit = dict[words] { return hit }
+            dict[words] = made
+            return made
+        }
     }
 
     private static func build(_ words: String) -> Layout {
@@ -73,7 +77,7 @@ nonisolated enum PixelArt {
         let edge = grow(border, edgeWidth)
         let box = edge.boundingBoxOfPath
         var home = CGAffineTransform(translationX: -box.minX, y: -box.minY)
-        func moved(_ p: CGPath) -> CGPath { p.copy(using: &home) ?? p }
+        func moved(_ p: CGPath) -> CGPath { p.copy(using: &home) ?? p.frozen() }
         return Layout(letters: moved(letters), outlined: moved(outlined), drop: moved(drop),
                       border: moved(border), edge: moved(edge), size: box.size)
     }
@@ -81,9 +85,7 @@ nonisolated enum PixelArt {
     /** The sticker as a small pixel image, drawn once per wording and colours. */
     static func image(_ words: String, fill: SIMD3<Float>, ink: SIMD3<Float>, border: SIMD3<Float>) -> CGImage? {
         let key = "\(words)|\(fill)|\(ink)|\(border)"
-        lock.lock()
-        if let hit = images[key] { lock.unlock(); return hit }
-        lock.unlock()
+        if let hit = images.withLock({ $0[key] }) { return hit }
         let l = layout(words)
         let scale = pixelsAcross / l.size.width
         let w = Int(pixelsAcross.rounded(.up)), h = Int((l.size.height * scale).rounded(.up))
@@ -109,8 +111,11 @@ nonisolated enum PixelArt {
         ctx.setFillColor(red: CGFloat(fill.x), green: CGFloat(fill.y), blue: CGFloat(fill.z), alpha: 1)
         ctx.fillPath(using: .evenOdd)
         guard let made = ctx.makeImage() else { return nil }
-        lock.lock(); images[key] = made; lock.unlock()
-        return made
+        return images.withLock { dict in
+            if let hit = dict[key] { return hit }
+            dict[key] = made
+            return made
+        }
     }
 }
 

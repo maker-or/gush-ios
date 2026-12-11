@@ -1,5 +1,8 @@
 import AVFoundation
 import Observation
+import OSLog
+
+private let audioLog = Logger(subsystem: "dev.pipper.gush", category: "Recordings")
 
 struct VoiceRecording: Codable, Identifiable, Equatable {
     let id: UUID
@@ -36,6 +39,7 @@ final class RecordingLibrary {
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             // A fresh library has no index yet.
         } catch {
+            audioLog.error("Recording index failed to load: \(error.localizedDescription, privacy: .public)")
             loadError = "Your recordings couldn’t be loaded."
         }
     }
@@ -81,16 +85,27 @@ final class RecordingLibrary {
 enum AudioSession {
     static func restore() {
         let session = AVAudioSession.sharedInstance()
-        try? session.setActive(false, options: .notifyOthersOnDeactivation)
-        try? session.setCategory(.ambient, options: .mixWithOthers)
+        do { try session.setActive(false, options: .notifyOthersOnDeactivation) }
+        catch { audioLog.error("Audio session deactivate failed: \(error.localizedDescription, privacy: .public)") }
+        do { try session.setCategory(.ambient, options: .mixWithOthers) }
+        catch { audioLog.error("Audio session category restore failed: \(error.localizedDescription, privacy: .public)") }
     }
 }
 
 enum VoiceAudioError: LocalizedError {
-    case capture, playback, libraryUnavailable, rollbackFailed
+    case capture(underlying: Error?), playback(underlying: Error?), libraryUnavailable, rollbackFailed
+
+    /** the framework error behind capture/playback failures, for logs (never for user-facing text) */
+    var underlyingError: Error? {
+        switch self {
+        case .capture(let underlying), .playback(let underlying): return underlying
+        case .libraryUnavailable, .rollbackFailed: return nil
+        }
+    }
 
     var errorDescription: String? {
         switch self {
+        // user-facing text stays clean; the underlying error is logged at the catch site
         case .capture: "Gush couldn’t capture that recording."
         case .playback: "This recording couldn’t be played."
         case .libraryUnavailable: "Gush couldn’t save to your recording library."
@@ -126,7 +141,7 @@ final class RecordingCapture {
                 AVEncoderBitRateKey: 64_000,
             ])
             recorder.isMeteringEnabled = true
-            guard recorder.record() else { throw VoiceAudioError.capture }
+            guard recorder.record() else { throw VoiceAudioError.capture(underlying: nil) }
             let now = Date.now
             self.recorder = recorder
             self.id = id
@@ -134,10 +149,14 @@ final class RecordingCapture {
             accumulated = 0
             resumedAt = now
             isPaused = false
-        } catch {
+        } catch let error as VoiceAudioError {
             try? FileManager.default.removeItem(at: url)
             AudioSession.restore()
             throw error
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            AudioSession.restore()
+            throw VoiceAudioError.capture(underlying: error)
         }
     }
 
@@ -173,7 +192,7 @@ final class RecordingCapture {
     }
 
     func finish() throws -> RecordingDraft {
-        guard let recorder, let id, let startedAt else { throw VoiceAudioError.capture }
+        guard let recorder, let id, let startedAt else { throw VoiceAudioError.capture(underlying: nil) }
         recorder.stop()
         self.recorder = nil
         self.id = nil
@@ -184,11 +203,14 @@ final class RecordingCapture {
         AudioSession.restore()
         do {
             let duration = try AVAudioPlayer(contentsOf: recorder.url).duration
-            guard duration.isFinite && duration > 0 else { throw VoiceAudioError.capture }
+            guard duration.isFinite && duration > 0 else { throw VoiceAudioError.capture(underlying: nil) }
             return RecordingDraft(recording: VoiceRecording(id: id, recordedAt: startedAt, duration: duration), url: recorder.url)
-        } catch {
+        } catch let error as VoiceAudioError {
             try? FileManager.default.removeItem(at: recorder.url)
             throw error
+        } catch {
+            try? FileManager.default.removeItem(at: recorder.url)
+            throw VoiceAudioError.capture(underlying: error)
         }
     }
 
@@ -225,11 +247,16 @@ final class RecordingPlayer {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .spokenAudio)
             try session.setActive(true)
-            guard audio?.play() == true else { throw VoiceAudioError.playback }
+            guard audio?.play() == true else { throw VoiceAudioError.playback(underlying: nil) }
             isPlaying = true
-        } catch {
+        } catch let error as VoiceAudioError {
+            audioLog.error("Playback failed: \(error.localizedDescription, privacy: .public)")
             stop()
-            self.error = VoiceAudioError.playback.localizedDescription
+            self.error = error.localizedDescription
+        } catch {
+            audioLog.error("Playback failed: \(error.localizedDescription, privacy: .public)")
+            stop()
+            self.error = VoiceAudioError.playback(underlying: error).localizedDescription
         }
     }
 
@@ -253,7 +280,8 @@ final class RecordingPlayer {
             try prepare(recording, url: url)
             seek(to: seconds)
         } catch {
-            self.error = VoiceAudioError.playback.localizedDescription
+            audioLog.error("Playback seek failed: \(error.localizedDescription, privacy: .public)")
+            self.error = VoiceAudioError.playback(underlying: error).localizedDescription
         }
     }
 

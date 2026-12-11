@@ -1,5 +1,8 @@
 import AVFoundation
+import OSLog
 import SwiftUI
+
+private let talkLog = Logger(subsystem: "dev.pipper.gush", category: "Talk")
 
 /**
  * Talking, then keeping it. Opened by holding "hold to talk" on home.
@@ -248,6 +251,15 @@ struct TalkScreen: View {
         .transition(.opacity)
     }
 
+    private func logCaptureError(_ error: Error) {
+        if let voice = error as? VoiceAudioError, let underlying = voice.underlyingError {
+            let nsError = underlying as NSError
+            talkLog.error("Capture failed: domain=\(nsError.domain, privacy: .public) code=\(nsError.code, privacy: .public)")
+        } else {
+            talkLog.error("Capture failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     private func beginCapture() async {
         guard await AVAudioApplication.requestRecordPermission() else {
             if !Task.isCancelled { permissionDenied = true }
@@ -260,7 +272,8 @@ struct TalkScreen: View {
             generation.prewarm()
             generator = generation
         } catch {
-            recordingError = VoiceAudioError.capture.localizedDescription
+            logCaptureError(error)
+            recordingError = VoiceAudioError.capture(underlying: error).localizedDescription
         }
     }
 
@@ -269,7 +282,8 @@ struct TalkScreen: View {
             draft = try capture.finish()
             advance(to: .settling)
         } catch {
-            recordingError = VoiceAudioError.capture.localizedDescription
+            logCaptureError(error)
+            recordingError = VoiceAudioError.capture(underlying: error).localizedDescription
         }
     }
 
@@ -302,7 +316,7 @@ struct TalkScreen: View {
             store.keepPreview(Self.sticker, said: Self.script.joined(separator: " "), followUp: Self.followUp)
         } else {
             guard let draft, let generator else {
-                recordingError = VoiceAudioError.capture.localizedDescription
+                recordingError = VoiceAudioError.capture(underlying: nil).localizedDescription
                 return false
             }
             do {
@@ -320,7 +334,8 @@ struct TalkScreen: View {
         }
         stuck = true
         Task {
-            try? await Task.sleep(for: .seconds(0.55))
+            do { try await Task.sleep(for: .seconds(0.55)) } catch { return }
+            guard !Task.isCancelled else { return }
             dismiss()
         }
         return true
@@ -540,11 +555,14 @@ private struct WordsBack: View {
         .padding(.horizontal, 30)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .task {
-            for i in 0..<lines.count {
-                try? await Task.sleep(for: .seconds(i == 0 ? 0.35 : 0.55))
-                withAnimation(.smooth(duration: 0.45)) { shown = i + 1 }
-            }
-            try? await Task.sleep(for: .seconds(1.4))
+            do {
+                for i in 0..<lines.count {
+                    try await Task.sleep(for: .seconds(i == 0 ? 0.35 : 0.55))
+                    withAnimation(.smooth(duration: 0.45)) { shown = i + 1 }
+                }
+                try await Task.sleep(for: .seconds(1.4))
+            } catch { return } // cancelled: the view is gone, don't advance its owner
+            guard !Task.isCancelled else { return }
             onDone()
         }
         .sensoryFeedback(.selection, trigger: shown)
@@ -587,7 +605,8 @@ private struct Settling: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
         .task {
-            try? await Task.sleep(for: .seconds(1.5))
+            do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+            guard !Task.isCancelled else { return }
             onDone()
         }
     }
@@ -608,6 +627,8 @@ private struct Feel: View {
     /** the shape whose colour is chosen */
     @State private var chosen: Int?
     @State private var kept = false
+    /** the choice being kept, snapshotted when "this one" is tapped */
+    @State private var picked: Int?
 
     static let columns = 10
     static let rows = 9
@@ -653,6 +674,13 @@ private struct Feel: View {
         .onAppear {
             if ProcessInfo.processInfo.arguments.contains("-feelPreview") { chosen = 8 }
         }
+        // owned by the view: dismissing (Close) cancels this, so a late pick can't save after Close
+        .task(id: kept) {
+            guard kept, let picked else { return }
+            do { try await Task.sleep(for: .seconds(0.35)) } catch { return }
+            guard !Task.isCancelled else { return }
+            if !onPick(Self.name(picked)) { kept = false; self.picked = nil }
+        }
     }
 
     private var sheet: some View {
@@ -662,11 +690,8 @@ private struct Feel: View {
 
             Button {
                 guard let chosen, !kept else { return }
-                kept = true
-                Task {
-                    try? await Task.sleep(for: .seconds(0.35))
-                    if !onPick(Self.name(chosen)) { kept = false }
-                }
+                picked = chosen // snapshot: `chosen` may move before the delay ends
+                kept = true // the .task(id: kept) below owns the delay, so Close/teardown cancels it
             } label: {
                 Text("this one")
                     .font(.headline)
@@ -716,7 +741,7 @@ private struct Feel: View {
                         .accessibilityElement()
                         .accessibilityLabel(Feel.name(i))
                         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-                        .accessibilityAction { chosen = i }
+                        .accessibilityAction { if !kept { chosen = i } }
                 }
             }
             .contentShape(.rect)
@@ -838,7 +863,8 @@ private struct Pressed: View {
             .frame(maxWidth: .infinity)
         }
         .task {
-            try? await Task.sleep(for: .seconds(0.4))
+            do { try await Task.sleep(for: .seconds(0.4)) } catch { return }
+            guard !Task.isCancelled else { return }
             withAnimation(.spring(duration: 0.7, bounce: 0.45)) { pressed = true }
         }
         .sensoryFeedback(.impact(weight: .heavy), trigger: pressed)

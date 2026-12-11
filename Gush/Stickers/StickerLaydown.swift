@@ -1,4 +1,7 @@
+import OSLog
 import SwiftUI
+
+private let laydownLog = Logger(subsystem: "dev.pipper.gush", category: "StickerLaydown")
 
 /// The same far-corner-first drop for peeled stickers and stickers moved on Home.
 enum StickerLaydown {
@@ -65,8 +68,12 @@ enum StickerLaydown {
     }
 
     static func prewarm() async {
-        try? await ShaderLibrary.laySticker(.float2(100, 100), .float(0), .float(0), .float(100),
-                                          .float(0), .float(1), .float(0), .color(.black)).compile(as: .layerEffect)
+        do {
+            try await ShaderLibrary.laySticker(.float2(100, 100), .float(0), .float(0), .float(100),
+                                               .float(0), .float(1), .float(0), .color(.black)).compile(as: .layerEffect)
+        } catch {
+            laydownLog.error("laySticker shader failed to compile: \(error.localizedDescription, privacy: .public)")
+        }
     }
 }
 
@@ -74,6 +81,7 @@ struct StickerLaydownEffect: ViewModifier {
     let kind: StickerKind
     let size: CGSize
     let pose: StickerLaydown.Pose
+    var shadowed = true
 
     func body(content: Content) -> some View {
         let span = StickerLaydown.span(size)
@@ -88,7 +96,7 @@ struct StickerLaydownEffect: ViewModifier {
                 ShaderLibrary.laySticker(
                     .float2(size.width, size.height), .float(Float(inset)),
                     .float(Float(pose.base)), .float(Float(pose.contact)), .float(Float(pose.angle)),
-                    .float(Float(pose.radius)), .float(Float(0.75 / span)), .color(shadow)
+                    .float(Float(pose.radius)), .float(Float(0.75 / span)), .color(shadowed ? shadow : .clear)
                 ),
                 maxSampleOffset: CGSize(width: inset, height: inset)
             )

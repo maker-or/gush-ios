@@ -147,7 +147,7 @@ final class StickerGeneration {
      * `outcome` says how it went: ok, not_authorized, no_recognizer, no_on_device, failed, empty
      * or timed_out.
      */
-    private nonisolated static func transcribe(_ audio: URL) async -> (text: String, outcome: String) {
+    @concurrent private static func transcribe(_ audio: URL) async -> (text: String, outcome: String) {
         let status = await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
@@ -176,7 +176,7 @@ final class StickerGeneration {
                 return ("", "failed")
             }
             group.addTask {
-                try? await Task.sleep(for: .seconds(45))
+                do { try await Task.sleep(for: .seconds(45)) } catch { return ("", "cancelled") }
                 return ("", "timed_out")
             }
             let heard = await group.next() ?? ("", "failed")
@@ -191,15 +191,15 @@ final class StickerGeneration {
 
     static func kind(for pick: StickerPick) -> StickerKind {
         switch Catalog.style(pick.stickerID)?.material {
-        case "chrome": .chrome(block: pick.text, script: pick.secondText)
-        case "label": .label(pick.text)
-        case "diecut": .diecut(pick.text)
-        case "pixel": .pixel(pick.text)
-        case "disc": .disc(pick.text)
-        case "badge": .badge(pick.text)
-        case "collage": .collage(pick.text)
-        case "texts": .texts(pick.text)
-        case "arcade": .arcade(pick.text)
+        case .chrome: .chrome(block: pick.text, script: pick.secondText)
+        case .label: .label(pick.text)
+        case .diecut: .diecut(pick.text)
+        case .pixel: .pixel(pick.text)
+        case .disc: .disc(pick.text)
+        case .badge: .badge(pick.text)
+        case .collage: .collage(pick.text)
+        case .texts: .texts(pick.text)
+        case .arcade: .arcade(pick.text)
         default: .candy(pick.text)
         }
     }

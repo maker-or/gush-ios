@@ -15,6 +15,7 @@ struct StatesGallery: View {
             ("talking", "mic.fill", "talk"),
             ("keeping it (after talking)", "hand.draw.fill", "keep"),
             ("opening a sticker", "sparkles", "reveal"),
+            ("golden ticket", "ticket", "golden-ticket"),
         ]),
         ("you", [
             ("your life (pinch home together)", "square.grid.3x3.fill", "life"),

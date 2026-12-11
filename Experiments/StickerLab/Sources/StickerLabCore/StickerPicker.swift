@@ -32,7 +32,7 @@ public struct StickerPick: Codable, Sendable, Equatable {
     }
 
     public static func schema(for styles: [StickerStyle], structuredLabel: Bool = false) -> GenerationSchema {
-        let label = structuredLabel ? styles.first { $0.material == "label" } : nil
+        let label = structuredLabel ? styles.first { $0.material == .label } : nil
         let separateLines = label.map { " Use line1 and line2 for \($0.id), leaving this field empty." } ?? ""
         var properties: [GenerationSchema.Property] = [
             .init(name: "stickerID", description: "The id of the sticker from the catalog", type: String.self,
@@ -151,8 +151,8 @@ public enum StickerPicker {
     /// Simulator and device fallback. Random copy still obeys the selected style's rules.
     public static func testCopy(for style: StickerStyle) -> StickerPick {
         let entries: [(String, String)] = switch style.material {
-        case "chrome": [("today", "a little"), ("quiet", "for once"), ("sunny", "side up")]
-        case "texts": [("well then|yeah same", ""), ("still here|me too", ""), ("big day|you got this", "")]
+        case .chrome: [("today", "a little"), ("quiet", "for once"), ("sunny", "side up")]
+        case .texts: [("well then|yeah same", ""), ("still here|me too", ""), ("big day|you got this", "")]
         default: [("small win", ""), ("good day", ""), ("hey|again", ""), ("still here", ""), ("oh wow", "")]
         }
         let candidates = entries.map { StickerPick(stickerID: style.id, text: $0.0, secondText: $0.1, description: "") }
@@ -250,7 +250,7 @@ public enum PickCheck {
 
     static func textProblems(_ text: String, style: StickerStyle) -> [String] {
         var problems = check(text, style.text, label: "text")
-        if style.material == "arcade",
+        if style.material == .arcade,
            text.contains(where: { !"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !?.♥'-|".contains($0) }) {
             problems.append("text contains a character the sticker font cannot draw")
         }
@@ -361,6 +361,9 @@ public struct RunResult: Codable, Sendable {
     /** Present in runs that record every fresh session. */
     public let attempts: [StickerAttempt]?
 
+    /** the typed material when it is one of the current catalog's; archived batches may name retired ones */
+    public var knownMaterial: Material? { material.flatMap(Material.init(rawValue:)) }
+
     public var totalTokens: Int { inputTokens + outputTokens }
     public var contextUsed: Double { Double(totalTokens) / Double(max(contextSize, 1)) }
     public var firstSeconds: Double { firstPassSeconds ?? seconds }
@@ -388,7 +391,7 @@ public enum Runner {
                 if let schema {
                     let response = try await session.respond(to: prompt, schema: schema)
                     var pick = try StickerPick(response.content)
-                    if variant.usesStructuredLabel, Catalog.style(pick.stickerID)?.material == "label" {
+                    if variant.usesStructuredLabel, Catalog.style(pick.stickerID)?.material == .label {
                         let lines = try LabelLines(response.content)
                         pick.text = lines.text
                         pick.secondText = ""
@@ -467,7 +470,7 @@ public enum Runner {
         let problems = last?.problems ?? [styles.isEmpty ? "no eligible styles" : "cancelled"]
         let error = last?.error ?? (styles.isEmpty ? "No sticker styles are eligible today." : (last == nil ? "Cancelled." : nil))
         return RunResult(scenarioID: scenario.id, run: run, pick: pick,
-                         material: lastDraft.flatMap { Catalog.style($0.stickerID)?.material },
+                         material: lastDraft.flatMap { Catalog.style($0.stickerID)?.material.rawValue },
                          error: error, seconds: styles.isEmpty ? 0 : seconds(clock.now - start),
                          firstPassSeconds: attempts.first?.seconds ?? 0, wordRetry: lastCopyRetry,
                          availableStickerIDs: availableIDs,
@@ -485,7 +488,7 @@ public enum Runner {
         let reviseText = !PickCheck.textProblems(pick.text, style: style).isEmpty
         let secondSlot = PickCheck.secondTextProblems(pick.secondText, style: style).isEmpty ? nil : style.secondText
         let focused = variant == .improved
-        let label = variant.usesStructuredLabel && style.material == "label" && reviseText
+        let label = variant.usesStructuredLabel && style.material == .label && reviseText
             ? LabelRepair(text: pick.text, slot: style.text, focused: focused) : nil
 
         let clock = ContinuousClock()

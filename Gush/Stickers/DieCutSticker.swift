@@ -1,5 +1,6 @@
 import CoreText
 import SwiftUI
+import Synchronization
 
 /**
  * The die-cut sticker: bold slab-serif words and a heart ("I ♥ ME"), printed flat and cut out
@@ -7,6 +8,7 @@ import SwiftUI
  * heart. Colours come from the theme (StickerTheme.diecut).
  */
 nonisolated enum DieCutArt {
+    // @unchecked Sendable: every path stored here is a frozen copy, never mutated after build
     struct Layout: @unchecked Sendable {
         let letters: CGPath
         let heart: CGPath
@@ -19,15 +21,17 @@ nonisolated enum DieCutArt {
     static let margin: CGFloat = 16
     private static let gap: CGFloat = 10
 
-    private nonisolated(unsafe) static var cache: [String: Layout] = [:]
-    private static let lock = NSLock()
+    private static let cache = Mutex<[String: Layout]>([:])
 
     static func layout(_ words: String) -> Layout {
-        lock.lock(); defer { lock.unlock() }
-        if let hit = cache[words] { return hit }
+        if let hit = cache.withLock({ $0[words] }) { return hit }
+        // built outside the lock; a concurrent caller may build too, and the first stored wins
         let made = build(words)
-        cache[words] = made
-        return made
+        return cache.withLock { dict in
+            if let hit = dict[words] { return hit }
+            dict[words] = made
+            return made
+        }
     }
 
     private static func build(_ words: String) -> Layout {
@@ -74,9 +78,9 @@ nonisolated enum DieCutArt {
         let box = border.boundingBoxOfPath
         var shift = CGAffineTransform(translationX: -box.minX, y: -box.minY)
         return Layout(
-            letters: letters.copy(using: &shift) ?? letters,
-            heart: hearts.copy(using: &shift) ?? hearts,
-            border: border.copy(using: &shift) ?? border,
+            letters: letters.copy(using: &shift) ?? letters.frozen(),
+            heart: hearts.copy(using: &shift) ?? hearts.frozen(),
+            border: border.copy(using: &shift) ?? border.frozen(),
             size: box.size
         )
     }
@@ -99,6 +103,7 @@ nonisolated enum DieCutArt {
 struct DieCutSticker: View {
     let words: String
     let width: CGFloat
+    var shadedEdge = true
 
     var body: some View {
         let layout = DieCutArt.layout(words)
@@ -108,8 +113,9 @@ struct DieCutSticker: View {
             gc.scaleBy(x: scale, y: scale)
             let border = Path(layout.border)
             gc.fill(border, with: .color(Self.color(colours.border)))
-            // the cut edge catches a little shade
-            gc.stroke(border, with: .color(.black.opacity(0.1)), lineWidth: 1.5 / scale)
+            if shadedEdge {
+                gc.stroke(border, with: .color(.black.opacity(0.1)), lineWidth: 1.5 / scale)
+            }
             gc.fill(Path(layout.letters), with: .color(Self.color(colours.letters)))
             gc.fill(Path(layout.heart), with: .color(Self.color(colours.heart)))
         }

@@ -1,5 +1,6 @@
 import XCTest
 
+@MainActor
 final class HoldToTalkUITests: XCTestCase {
     func testCancelledHoldAndRepeatedRecordingPresentation() {
         let app = XCUIApplication()

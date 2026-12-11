@@ -1,5 +1,6 @@
 import XCTest
 
+@MainActor
 final class MessagesStickerPublishUITests: XCTestCase {
     func testPlacedStickerIsExportedFromAnIsolatedJournal() {
         let app = XCUIApplication()

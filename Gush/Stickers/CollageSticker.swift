@@ -1,5 +1,6 @@
 import CoreText
 import SwiftUI
+import Synchronization
 
 /**
  * The cut-out collage sticker ("FOREVER YOUNG"): every letter snipped from a different magazine,
@@ -8,6 +9,7 @@ import SwiftUI
  * Lines break at "|". Colours come from the theme (StickerTheme.collage).
  */
 nonisolated enum CollageArt {
+    // @unchecked Sendable: every path stored here is a frozen copy, never mutated after build
     struct Piece: @unchecked Sendable {
         let scrap: CGPath
         let letter: CGPath
@@ -15,6 +17,7 @@ nonisolated enum CollageArt {
         let index: Int
     }
 
+    // @unchecked Sendable: every path stored here is a frozen copy, never mutated after build
     struct Layout: @unchecked Sendable {
         let pieces: [Piece]
         let backing: CGPath
@@ -32,15 +35,17 @@ nonisolated enum CollageArt {
     private static let pad: CGFloat = 13
     private static let lineHeight: CGFloat = 150
 
-    private nonisolated(unsafe) static var cache: [String: Layout] = [:]
-    private static let lock = NSLock()
+    private static let cache = Mutex<[String: Layout]>([:])
 
     static func layout(_ words: String) -> Layout {
-        lock.lock(); defer { lock.unlock() }
-        if let hit = cache[words] { return hit }
+        if let hit = cache.withLock({ $0[words] }) { return hit }
+        // built outside the lock; a concurrent caller may build too, and the first stored wins
         let made = build(words)
-        cache[words] = made
-        return made
+        return cache.withLock { dict in
+            if let hit = dict[words] { return hit }
+            dict[words] = made
+            return made
+        }
     }
 
     private static func build(_ words: String) -> Layout {
@@ -115,9 +120,9 @@ nonisolated enum CollageArt {
         let box = edge.boundingBoxOfPath
         var home = CGAffineTransform(translationX: -box.minX, y: -box.minY)
         return Layout(
-            pieces: pieces.map { Piece(scrap: $0.scrap.copy(using: &home) ?? $0.scrap, letter: $0.letter.copy(using: &home) ?? $0.letter, index: $0.index) },
-            backing: backing.copy(using: &home) ?? backing,
-            edge: edge.copy(using: &home) ?? edge,
+            pieces: pieces.map { Piece(scrap: $0.scrap.copy(using: &home) ?? $0.scrap.frozen(), letter: $0.letter.copy(using: &home) ?? $0.letter.frozen(), index: $0.index) },
+            backing: backing.copy(using: &home) ?? backing.frozen(),
+            edge: edge.copy(using: &home) ?? edge.frozen(),
             size: box.size
         )
     }

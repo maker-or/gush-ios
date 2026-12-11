@@ -77,7 +77,8 @@ struct MomentSheet: View {
             guard playing else { return }
             if elapsed >= moment.duration { elapsed = 0 }
             while playing, !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(100))
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+                guard !Task.isCancelled else { return }
                 elapsed += 0.1
                 if elapsed >= moment.duration {
                     playing = false
