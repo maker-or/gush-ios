@@ -1,14 +1,12 @@
 import SwiftUI
 
 /**
- * Your profile: your name on a candy sticker, then the settings that matter: the theme (White,
- * Dark or Sky, followed by every screen), which moments you get a nudge for, personal nudges
+ * Your profile: your name on a candy sticker, then the settings that matter: which moments you get a nudge for, personal nudges
  * (written on your phone, never sent anywhere), keeping private things off the lock screen, and
  * your free week with its exact dates. The nudge and plan sections are still prototypes.
  */
 struct ProfileScreen: View {
     @Environment(GushStore.self) private var store
-    @AppStorage(HomeSurface.storageKey) private var theme: HomeSurface = .white
     var onReplayOnboarding: () -> Void = {}
     var onStates: () -> Void = {}
 
@@ -26,19 +24,6 @@ struct ProfileScreen: View {
                 header
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
-            }
-
-            Section {
-                HStack(spacing: 0) {
-                    ForEach(HomeSurface.allCases) { option in
-                        themeOption(option)
-                    }
-                }
-                .padding(.vertical, 6)
-            } header: {
-                Text("theme")
-            } footer: {
-                Text("sets your home and every screen in the app.")
             }
 
             Section {
@@ -102,7 +87,6 @@ struct ProfileScreen: View {
         .navigationTitle("profile")
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: nudges)
-        .sensoryFeedback(.selection, trigger: theme)
         .sheet(isPresented: $editingName) {
             YourName(saveTitle: "save name", onCancel: { editingName = false }) { editingName = false }
                 .background(OnboardingPaper.color.ignoresSafeArea())
@@ -115,32 +99,6 @@ struct ProfileScreen: View {
         let short = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
         return "version \(short) (\(build))"
-    }
-
-    private func themeOption(_ option: HomeSurface) -> some View {
-        let selected = theme == option
-        return Button {
-            withAnimation(.smooth(duration: 0.3)) { theme = option }
-        } label: {
-            VStack(spacing: 8) {
-                HomeSurfaceBackground(surface: option)
-                    .frame(width: 46, height: 46)
-                    .clipShape(.circle)
-                    .overlay { Circle().strokeBorder(Gush.ink.opacity(0.2), lineWidth: 1) }
-                    .padding(4)
-                    .overlay { Circle().strokeBorder(Gush.accent, lineWidth: 2.5).opacity(selected ? 1 : 0) }
-                Text(option.title.lowercased())
-                    .font(.footnote.weight(selected ? .semibold : .regular))
-                    .foregroundStyle(selected ? .primary : .secondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(option.title) theme")
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier("theme-\(option.rawValue)")
     }
 
     private var header: some View {

@@ -170,7 +170,7 @@ struct BackButton: View {
     }
 }
 
-/** The theme's plain paper, so the piles are all you see. */
+/** Plain paper, so the piles are all you see. */
 private let lifePaper = OnboardingPaper.color
 
 /** One day in your life. */

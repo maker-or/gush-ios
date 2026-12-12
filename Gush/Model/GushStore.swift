@@ -27,6 +27,7 @@ struct DaySlot: Identifiable, Codable {
     /** what was said, for the sticker's back */
     var said: String = ""
     var recording: VoiceRecording?
+    /** from when Gush asked how a talk felt; kept only so older recordings don't lose it */
     var mood: String?
     var keptAt: Date?
     var styleMaterial: String?
@@ -94,14 +95,13 @@ final class GushStore {
         return defaultDailyTalkGoal
     }
 
-    func ticketProgress(on day: Date, goal: Int, calendar: Calendar) -> (completed: Int, claimedAt: Date?) {
-        let times = entries.compactMap { slot -> Date? in
-            guard slot.recording != nil, let completed = slot.keptAt ?? slot.date,
-                  calendar.isDate(completed, inSameDayAs: day) else { return nil }
-            return completed
+    func ticketJumps(on day: Date, calendar: Calendar) -> [DaySlot] {
+        entries.filter { slot in
+            guard slot.recording != nil, let completed = slot.keptAt ?? slot.date else { return false }
+            return calendar.isDate(completed, inSameDayAs: day)
+        }.sorted {
+            ($0.keptAt ?? $0.date ?? .distantPast, $0.id) < ($1.keptAt ?? $1.date ?? .distantPast, $1.id)
         }
-        let claimedAt = times.count >= goal ? times.sorted()[goal - 1] : nil
-        return (min(times.count, goal), claimedAt)
     }
 
     var messagesStickers: [MessagesStickerSource] {
@@ -288,11 +288,11 @@ final class GushStore {
                                 state: .waiting(until: .now + Self.prototypeWait), said: said))
     }
 
-    func keep(_ draft: RecordingDraft, mood: String?, using library: RecordingLibrary,
+    func keep(_ draft: RecordingDraft, using library: RecordingLibrary,
               generator: StickerGeneration, isWelcomeRecording: Bool = false) throws -> Int {
         let id = (entries.map(\.id).max() ?? 999) + 1
         var slot = DaySlot(id: id, kind: .candy("today"), moment: "today", state: .generating,
-                           recording: draft.recording, mood: mood, keptAt: .now,
+                           recording: draft.recording, keptAt: .now,
                            isWelcomeRecording: isWelcomeRecording ? true : nil)
         let standsIn = !generator.usesModel && submitted.isEmpty
         if standsIn {
@@ -328,8 +328,7 @@ final class GushStore {
             defer { self.submitted.remove(slot.id) }
             let trace = StickerReport.start(slot, resumed: resumed)
             let styles = self.eligibleStyles()
-            let result = await generator.generate(from: library.audioURL(for: recording), mood: slot.mood,
-                                                  styles: styles, trace: trace)
+            let result = await generator.generate(from: library.audioURL(for: recording), styles: styles, trace: trace)
             guard let i = self.entries.firstIndex(where: { $0.id == slot.id }) else {
                 StickerReport.finish(trace, slot: slot, resumed: resumed, result: .lost)
                 return

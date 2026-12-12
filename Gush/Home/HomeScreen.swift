@@ -5,7 +5,6 @@ import SwiftUI
 /// day together to zoom out to your life.
 struct HomeScreen: View {
     @Environment(GushStore.self) private var store
-    @Binding var surface: HomeSurface
     /** The open moment is shared with Root so an automatic presentation cannot interrupt it. */
     @Binding var picked: Int?
     var onTalk: () -> Void = {}
@@ -17,6 +16,11 @@ struct HomeScreen: View {
     /** A ready sticker was picked in the tray. */
     var onOpen: (DaySlot) -> Void = { _ in }
     var onTrayVisibility: (Bool) -> Void = { _ in }
+    var pendingJump: JumpReward?
+    var previewGems: PreviewGems?
+    /** the last gem to land: the ticket takes the knock, and the stickers cheer for a finished day */
+    var jumpImpact: JumpImpact?
+    var onJumpTarget: (JumpLanding) -> Void = { _ in }
     @State private var queuePresented = false
     @State private var queuedReveal: DaySlot?
 
@@ -26,6 +30,8 @@ struct HomeScreen: View {
     @Namespace private var lift
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(GushStore.dailyTalkGoalKey) private var savedGoal = 0
+    @AppStorage(GushStore.reminderCountKey) private var legacyReminders = 0
 
     private var art: StickerArt { .shared }
 
@@ -69,6 +75,8 @@ struct HomeScreen: View {
     @State private var movingAt: CGPoint = .zero
     /** the middle of the cell it was lifted from, so it moves by as much as the finger does */
     @State private var movingFrom: CGPoint = .zero
+    /** where the finger was as it lifted the sticker */
+    @State private var movingGrip: CGPoint = .zero
     @State private var liveOrder: [Int]?
     /** the grid's cell size while moving, for where a sticker lands when it's let go */
     @State private var movingCell: CGFloat = 0
@@ -76,24 +84,29 @@ struct HomeScreen: View {
     @State private var releasedAt: Date?
     @State private var touchdown = 0
     @State private var stuck = 0
+    @State private var cheers = 0
     @State private var shuffled = 0
-    @GestureState private var holding = false
     private static let gridSpace = "stickerGrid"
     @State private var scroll = ScrollPosition(edge: .top)
     @State private var gridFadeDepth = Self.gridTopMargin
 
-    /** The sheet runs flush to the bottom edge, with only its top corners rounded. */
+    /** The sheet's top corners; its bottom ones are rounded where it meets the talk footer. */
     private static let panelShape = UnevenRoundedRectangle(
         topLeadingRadius: 46, topTrailingRadius: 46,
         style: .continuous)
 
     private static let gridPadding: CGFloat = 16
-    private static let gridSpacing: CGFloat = 12
+    private static let gridSpacing: CGFloat = 8
     private static let gridTopMargin: CGFloat = 20
     private static let gridFadeMaximum: CGFloat = 96
+    private static let sheetBottomRadius: CGFloat = 78
+    /** the footer ground: a step deeper than the sheet's tint, toward the sky's lavender */
+    private static let footerBackground = Color(red: 0.905, green: 0.88, blue: 0.955)
     private static let ticketOffset: CGFloat = 15
     private static let ticketFadeAboveSheet: CGFloat = 36
     private static let ticketFadeIntoSheet: CGFloat = 90
+    /** room around the ticket for its glow, and for it to swing up past its place */
+    private static let ticketReach: CGFloat = 110
     private static let skyBlendDepth: CGFloat = 144
     /** how much of its cell a sticker fills */
     private static let stickerFill: CGFloat = 0.86
@@ -115,16 +128,19 @@ struct HomeScreen: View {
         GeometryReader { geo in
             let canvas = geo.size
             let cell = Self.cellWidth(in: canvas.width)
-            let ticketSlotHeight = max(140, min(300, canvas.height * 0.34))
+            let goal = GushStore.dailyTalkGoal(saved: savedGoal, legacyReminders: legacyReminders)
+            let ticketScale = min(324, max(0, canvas.width - 48)) / TicketTokens.width
+            let gemHeight = TicketGemLayout(goal: goal).bottom * ticketScale + 44
+            let ticketSlotHeight = max(gemHeight, min(400, canvas.height * 0.46))
             let sheetTop = canvas.height * 0.4
 
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 0) {
-                    dateTicket(sheetEdge: ticketSlotHeight - Self.ticketOffset)
-                        .padding(.horizontal, 24)
-                        .frame(height: ticketSlotHeight, alignment: .top)
-                        .offset(y: Self.ticketOffset)
-                    stickerPanel(cell: cell)
+                    homeContent(cell: cell, ticketSlotHeight: ticketSlotHeight)
+                        .background(alignment: .bottom) {
+                            Self.footerBackground.frame(height: Self.sheetBottomRadius)
+                        }
+                    talkFooter
                 }
                 .accessibilityHidden(picked != nil)
 
@@ -158,6 +174,20 @@ struct HomeScreen: View {
                 }
             }
             .frame(width: canvas.width, height: canvas.height, alignment: .topLeading)
+            .overlayPreferenceValue(JumpLandingAnchor.self) { target in
+                if let target {
+                    GeometryReader { geometry in
+                        let rect = geometry[target.bounds].offsetBy(dx: geometry.frame(in: .global).minX,
+                                                                    dy: geometry.frame(in: .global).minY)
+                        let destination = JumpLanding(rect: rect, cut: target.cut, completesGoal: target.completesGoal,
+                                                      day: target.day, receives: target.receives)
+                        Color.clear
+                            .onChange(of: destination, initial: true) { _, value in onJumpTarget(value) }
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
             .contentShape(.rect)
             .simultaneousGesture(
                 MagnifyGesture()
@@ -169,8 +199,11 @@ struct HomeScreen: View {
                     .onEnded { _ in pinchFired = false }
             )
         }
+        .onChange(of: jumpImpact) { _, impact in
+            if impact?.completesGoal == true, !reduceMotion { cheers += 1 }
+        }
         .background {
-            HomeBackdrop(surface: surface)
+            HomeBackdrop()
                 .ignoresSafeArea()
         }
         .sheet(isPresented: $queuePresented, onDismiss: {
@@ -178,7 +211,7 @@ struct HomeScreen: View {
             queuedReveal = nil
             onTrayVisibility(false)
         }) {
-            PendingStickers(surface: surface, onOpen: { slot in
+            PendingStickers(onOpen: { slot in
                 queuedReveal = slot
                 queuePresented = false
             })
@@ -213,9 +246,10 @@ struct HomeScreen: View {
         .sensoryFeedback(.impact(weight: .medium), trigger: stuck)
         // ready the stick-down shader before the first sticker's let go (its first use costs a frame)
         .task { if !reduceMotion { await StickerLaydown.prewarm() } }
-        // a hold that's cut short (a call, the app closing) still puts the sticker down
-        .onChange(of: holding) { _, held in
-            if !held, moving != nil { Task { @MainActor in if !holding { putDown() } } }
+        // a held sticker that leaves the grid (midnight passed) takes its gesture with it, so nothing
+        // else would let go of it
+        .onChange(of: ids) { _, ids in
+            if let moving, !ids.contains(moving) { putDown() }
         }
         .accessibilityAction(.escape) { if picked != nil { put() } }
         .onAppear { tilt.start() }
@@ -248,6 +282,7 @@ struct HomeScreen: View {
             }
         }
         .frame(width: cell, height: cell)
+        .modifier(Cheer(trigger: cheers, delay: 1.0 + 0.07 * Double(gridIDs.firstIndex(of: slot.id) ?? 0)))
         .contentShape(.rect)
         .onTapGesture { if moving == nil { open(slot.id) } }
         .gesture(reorder(slot.id, cell: cell))
@@ -264,35 +299,31 @@ struct HomeScreen: View {
     // MARK: - moving stickers around the grid
 
     /** Hold a sticker, then drag it: it lifts, follows your finger, and the others make room. */
-    private func reorder(_ id: Int, cell: CGFloat) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.3)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.gridSpace)))
-            .updating($holding) { value, holding, _ in
-                if case .second(true, _) = value { holding = true }
+    private func reorder(_ id: Int, cell: CGFloat) -> HoldToMove {
+        HoldToMove(space: .named(Self.gridSpace)) { finger in
+            guard picked == nil, store.opening == nil, releasedAt == nil else { return }
+            if moving == nil {
+                let order = stickerOrder
+                liveOrder = order
+                movingCell = cell
+                movingFrom = center(of: order.firstIndex(of: id) ?? 0, cell: cell)
+                movingAt = movingFrom
+                movingGrip = finger
+                withAnimation(.spring(duration: 0.25, bounce: 0.3)) { moving = id }
             }
-            .onChanged { value in
-                guard case .second(true, let drag) = value, picked == nil, store.opening == nil,
-                      releasedAt == nil else { return }
-                if moving == nil {
-                    let order = stickerOrder
-                    liveOrder = order
-                    movingCell = cell
-                    movingFrom = center(of: order.firstIndex(of: id) ?? 0, cell: cell)
-                    movingAt = movingFrom
-                    withAnimation(.spring(duration: 0.25, bounce: 0.3)) { moving = id }
-                }
-                guard moving == id, let drag else { return }
-                // held off-centre, it stays under the same part of the finger instead of jumping to it
-                movingAt = CGPoint(x: movingFrom.x + drag.translation.width, y: movingFrom.y + drag.translation.height)
-                let target = index(at: drag.location, cell: cell)
-                if var order = liveOrder, let from = order.firstIndex(of: id), from != target {
-                    order.remove(at: from)
-                    order.insert(id, at: target)
-                    shuffled += 1
-                    withAnimation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.2)) { liveOrder = order }
-                }
+            guard moving == id else { return }
+            // held off-centre, it stays under the same part of the finger instead of jumping to it
+            movingAt = CGPoint(x: movingFrom.x + finger.x - movingGrip.x, y: movingFrom.y + finger.y - movingGrip.y)
+            let target = index(at: finger, cell: cell)
+            if var order = liveOrder, let from = order.firstIndex(of: id), from != target {
+                order.remove(at: from)
+                order.insert(id, at: target)
+                shuffled += 1
+                withAnimation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.2)) { liveOrder = order }
             }
-            .onEnded { _ in putDown() }
+        } onEnd: {
+            if moving == id { putDown() }
+        }
     }
 
     /** the middle of grid cell `index`, in the grid's space */
@@ -368,12 +399,13 @@ struct HomeScreen: View {
 
     private func dateTicket(sheetEdge: CGFloat) -> some View {
         TimelineView(.everyMinute) { context in
-            HomeDailyTicket(date: context.date, isVisible: isFront && picked == nil, fadesInPreview: false)
-                .frame(height: 430)
+            HomeDailyTicket(date: context.date, isVisible: isFront && picked == nil,
+                            pendingJump: pendingJump, previewGems: previewGems, impact: jumpImpact)
+                .frame(height: 470, alignment: .top)
         }
         .mask(alignment: .top) {
             VStack(spacing: 0) {
-                Color.white.frame(height: sheetEdge - Self.ticketFadeAboveSheet)
+                Color.white.frame(height: max(0, sheetEdge - Self.ticketFadeAboveSheet) + Self.ticketReach)
                 LinearGradient(stops: [
                     .init(color: .white, location: 0),
                     .init(color: .white.opacity(0.96), location: 0.14),
@@ -386,6 +418,7 @@ struct HomeScreen: View {
                 .frame(height: Self.ticketFadeAboveSheet + Self.ticketFadeIntoSheet)
                 Spacer(minLength: 0)
             }
+            .padding([.horizontal, .top], -Self.ticketReach)
         }
     }
 
@@ -402,6 +435,16 @@ struct HomeScreen: View {
             .accessibilityIdentifier("collectibleCount")
             .accessibilityLabel("Collectibles earned")
             .accessibilityValue(Text(count, format: .number))
+    }
+
+    private func homeContent(cell: CGFloat, ticketSlotHeight: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            dateTicket(sheetEdge: ticketSlotHeight - Self.ticketOffset)
+                .padding(.horizontal, 24)
+                .frame(height: ticketSlotHeight, alignment: .top)
+                .offset(y: Self.ticketOffset)
+            stickerPanel(cell: cell)
+        }
     }
 
     private func stickerPanel(cell: CGFloat) -> some View {
@@ -455,13 +498,6 @@ struct HomeScreen: View {
                 Color.white
             }
         }
-        .ignoresSafeArea(edges: .bottom)
-        // Talk floats above the scroll view while keeping its own safe-area position.
-        .overlay(alignment: .bottom) {
-            TalkPill(pressing: $talking, surface: surface, compact: true, onTalk: onTalk)
-                .padding(.horizontal, 28)
-                .padding(.bottom, 8)
-        }
         .background {
             sheetBackground
                 .mask(alignment: .top) {
@@ -477,20 +513,21 @@ struct HomeScreen: View {
                         Color.white
                     }
                 }
-                .ignoresSafeArea(edges: .bottom)
         }
+        .clipShape(.rect(bottomLeadingRadius: Self.sheetBottomRadius, bottomTrailingRadius: Self.sheetBottomRadius))
         .zIndex(1)
     }
 
-    @ViewBuilder private var sheetBackground: some View {
-        if surface == .dark {
-            Self.panelShape
-                .fill(.regularMaterial)
-                .overlay { Self.panelShape.fill(Color(white: 0.14).opacity(0.80)) }
-        } else {
-            Self.panelShape
-                .fill(.white)
-        }
+    private var talkFooter: some View {
+        TalkPill(pressing: $talking, style: .mic, onTalk: onTalk)
+            .offset(y: 6) // tight in the footer: the sheet gets the space instead
+            .frame(maxWidth: .infinity)
+            .frame(height: 76)
+            .background { Self.footerBackground.ignoresSafeArea(edges: .bottom) }
+    }
+
+    private var sheetBackground: some View {
+        Self.panelShape.fill(Color(red: 0.94, green: 0.93, blue: 0.97))
     }
 
     private var stickerQueue: some View {
@@ -529,6 +566,65 @@ struct HomeScreen: View {
     private func liftedWidth(_ canvas: CGSize) -> CGFloat { min(canvas.width * 0.56, 260) }
 }
 
+/** A sticker's hop for a finished day: it crouches, jumps and lands soft. */
+private struct Cheer: ViewModifier {
+    let trigger: Int
+    let delay: Double
+
+    private struct Pose {
+        var lift: CGFloat = 0
+        var stretch: CGFloat = 1
+    }
+
+    func body(content: Content) -> some View {
+        content.keyframeAnimator(initialValue: Pose(), trigger: trigger) { view, pose in
+            view.scaleEffect(x: 1 / pose.stretch, y: pose.stretch, anchor: .bottom)
+                .offset(y: -pose.lift)
+        } keyframes: { _ in
+            KeyframeTrack(\.lift) {
+                LinearKeyframe(0, duration: delay + 0.12)
+                CubicKeyframe(22, duration: 0.17)
+                CubicKeyframe(0, duration: 0.17)
+                LinearKeyframe(0, duration: 0.3)
+            }
+            KeyframeTrack(\.stretch) {
+                LinearKeyframe(1, duration: delay)
+                CubicKeyframe(0.88, duration: 0.12)
+                CubicKeyframe(1.08, duration: 0.10)
+                CubicKeyframe(1, duration: 0.10)
+                CubicKeyframe(1.05, duration: 0.14)
+                CubicKeyframe(0.90, duration: 0.07)
+                SpringKeyframe(1, duration: 0.23, spring: .bouncy)
+            }
+        }
+    }
+}
+
+/**
+ * Hold, then drag. UIKit's long press rather than SwiftUI's `LongPressGesture` sequenced with a drag:
+ * that one claims every touch on a sticker, so the grid can't scroll.
+ */
+private struct HoldToMove: UIGestureRecognizerRepresentable {
+    let space: NamedCoordinateSpace
+    let onMove: (CGPoint) -> Void
+    /** let go, or cut short (a call, the app closing) */
+    let onEnd: () -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let press = UILongPressGestureRecognizer()
+        press.minimumPressDuration = 0.3
+        return press
+    }
+
+    func handleUIGestureRecognizerAction(_ press: UILongPressGestureRecognizer, context: Context) {
+        switch press.state {
+        case .began, .changed: onMove(context.converter.location(in: space))
+        case .ended, .cancelled, .failed: onEnd()
+        default: break
+        }
+    }
+}
+
 /**
  * The sticker in your fingers while it's moved round the grid. Held, it's lifted off the page and
  * nearly flat. Let go (`releasedAt`), it lays down like a peeled sticker: far corner first, the rest
@@ -563,7 +659,7 @@ private struct LiftedSticker: View {
 
 #Preview {
     @Previewable @State var picked: Int?
-    HomeScreen(surface: .constant(.white), picked: $picked)
+    HomeScreen(picked: $picked)
         .environment(GushStore(previewSamples: true))
         .environment(RecordingLibrary())
         .preferredColorScheme(.light)

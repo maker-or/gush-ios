@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// Recolor the original Icon Composer project without redrawing or repositioning its SVG.
+// Recolor the handwritten Icon Composer project without redrawing or repositioning its SVG,
+// and refresh the preview of the primary icon (drawn by render-logo.py).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const exec = require('child_process').execFileSync;
 
 const gush = path.join(__dirname, '..', 'Gush');
-const source = path.join(gush, 'AppIcon.icon');
+const source = path.join(__dirname, 'Wordmark.icon');
 const output = path.join(gush, 'GeneratedAppIcons');
 const colors = {
     Coral: ['461911', 'FF896D'],
@@ -52,12 +53,12 @@ function renderPreview(directory, iconName, paletteName) {
 }
 
 mkdir(output);
-renderPreview(source, 'AppIcon', 'Green');
+renderPreview(path.join(gush, 'AppIcon.icon'), 'AppIcon', 'Jelly');
 Object.keys(colors).forEach(function (name) {
     const icon = JSON.parse(sourceJSON);
     const layers = [].concat.apply([], icon.groups.map(function (group) { return group.layers; }));
     const glyph = layers.find(function (layer) { return layer['image-name'] === 'gush.svg'; });
-    if (!glyph) throw new Error('AppIcon.icon no longer contains the gush.svg layer');
+    if (!glyph) throw new Error('Wordmark.icon no longer contains the gush.svg layer');
     icon.fill = { solid: solid(colors[name][0]) };
     glyph.fill = { solid: solid(colors[name][1]) };
 

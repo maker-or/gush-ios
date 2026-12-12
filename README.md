@@ -11,7 +11,7 @@ Gush is a SwiftUI voice journal. Hold the talk pill, record a moment, choose a m
 - Tap the small timer beside Talk to see exact times and ready stickers in the tray. Launch with `-screen queue` to see one ready and one waiting without recording. Open a ready card, peel the sticker, and place it. Tap the pile to spread it, then tap the sticker to play the note. Relaunch to check that the moment and placement survived.
 - **Profile → Show test stickers** toggles sample stickers and archive dates without changing saved moments. Other screenshot fixtures are listed in [`RootView.swift`](Gush/RootView.swift).
 
-The onboarding icon picker uses the original `Gush/AppIcon.icon` and its generated colorways. Edit the palette in `Scripts/generate-app-icons.js`, then run `node Scripts/generate-app-icons.js` to regenerate them. iOS applies the selected bundled icon when you tap Continue.
+The primary icon is the jelly ring in `Gush/AppIcon.icon`, drawn by `python3 Scripts/render-logo.py` along with the launch screen's ring. The onboarding icon picker also offers the handwritten gush (`Scripts/Wordmark.icon`) in generated colorways. Edit their palette in `Scripts/generate-app-icons.js`, then run `node Scripts/generate-app-icons.js` to regenerate them and the previews. iOS applies the selected bundled icon when you tap Continue.
 
 ## Gush in Messages
 

@@ -90,25 +90,9 @@ nonisolated enum TicketTokens {
     static let sky = [0xA99BE3, 0xC3B5F0, 0xE2CDF0, 0xF5DDE8].map(color)
     static let demoInk = color(0x32284D)
 
-    static let perspectiveDistance: CGFloat = 1100
     static let maximumTilt = 8.0
-    static let floatHeight: CGFloat = 8
-    static let floatPeriod = 5.0
     static let glowPeriod = 4.0
-    static let shinePeriod = 7.0
-    static let shinePass = 0.35
-    static let shineWidth: Float = 60
-    static let shineAngle = Float(20 * Double.pi / 180)
     static let edgeElevation = Float(32 * Double.pi / 180)
-    static let shineStart: Float = -90
-    static let shineEnd: Float = 360
-
-    static let buildup = 0.35
-    static let flashDuration = 0.15
-    static let flipDuration = 1.30
-    static let settleDuration = 0.40
-    static let crossfadeDuration = 0.40
-    static let wipeDuration = 0.30
 
     static func color(_ hex: Int) -> Color {
         Color(.sRGB, red: Double((hex >> 16) & 255) / 255, green: Double((hex >> 8) & 255) / 255,

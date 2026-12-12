@@ -7,3 +7,6 @@ xcuserdata/
 .swiftpm/
 __pycache__/
 .figma-export/
+
+# a copy of the repo made by a mistyped remote address, e.g. user@host.localode2/
+/*@*/

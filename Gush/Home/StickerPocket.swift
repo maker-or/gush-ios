@@ -47,8 +47,7 @@ struct StickerPocket: View {
     // one capsule at the navigation bar's standard item height, mirroring the
     // collectible count on the leading side so all three bar items match
     private func readout(countdown: String?, hasReady: Bool) -> some View {
-        let peelInk = Color(light: Color(red: 0.13, green: 0.40, blue: 0.26),
-                            dark: Color(red: 0.57, green: 0.80, blue: 0.64))
+        let peelInk = Color(red: 0.13, green: 0.40, blue: 0.26)
         return HStack(spacing: 6) {
             Text(countdown ?? (hasReady ? "0:00" : "–:––"))
                 .monospacedDigit()
@@ -106,27 +105,25 @@ struct StickerWaitState {
 struct StickerTimerGlass: View {
     let state: StickerWaitState
     let diameter: CGFloat
-    var surface: HomeSurface = .white
     var showsReadout = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let progress = state.progress ?? 0
         let scale = diameter / TalkPill.width
-        let dark = surface == .dark
-        TalkPillGlass(surface: surface, progress: 0, scale: scale)
+        TalkPillGlass(progress: 0, scale: scale)
             .frame(width: diameter, height: diameter)
-            .overlay { rim(progress: progress, scale: scale, dark: dark) }
-            .overlay { readout.foregroundStyle(dark ? .white : Gush.ink) }
+            .overlay { rim(progress: progress, scale: scale) }
+            .overlay { readout.foregroundStyle(Gush.ink) }
             .accessibilityHidden(true)
     }
 
-    private func rim(progress: CGFloat, scale: CGFloat, dark: Bool) -> some View {
+    private func rim(progress: CGFloat, scale: CGFloat) -> some View {
         // Center the track between the inner pane and the outside edge of the glass.
         let inset = TalkPillGlass.paneInset * scale / 2
         let width = 4.6 * scale
-        let stone = dark ? Color(red: 0.90, green: 0.87, blue: 0.79) : Color(red: 0.46, green: 0.42, blue: 0.36)
-        let tip = dark ? .white : Color(red: 0.72, green: 0.66, blue: 0.55)
+        let stone = Color(red: 0.46, green: 0.42, blue: 0.36)
+        let tip = Color(red: 0.72, green: 0.66, blue: 0.55)
         return ZStack {
             Circle().stroke(stone.opacity(0.18), lineWidth: width)
             Circle()

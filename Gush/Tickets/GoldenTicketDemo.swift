@@ -5,16 +5,13 @@ struct GoldenTicketDemo: View {
     @State private var goal = 5
     @State private var completed = 0
     @State private var claimedAt: Date?
-    @State private var claimFinished = false
     private let date = Date.now
 
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
                 header
-                GoldenTicketView(date: date, goal: goal, completed: completed, claimedAt: claimedAt) {
-                    claimFinished = true
-                }
+                GoldenTicketView(date: date, goal: goal, completed: completed, claimedAt: claimedAt)
                 .frame(maxWidth: 324)
                 .accessibilityIdentifier("goldenTicketDemoTicket")
                 .padding(.vertical, 55)
@@ -42,9 +39,9 @@ struct GoldenTicketDemo: View {
 
                     Button("Reset ticket", action: reset)
                         .font(.subheadline.weight(.semibold))
-                        .opacity(claimFinished ? 1 : 0)
-                        .disabled(!claimFinished)
-                        .accessibilityHidden(!claimFinished)
+                        .opacity(completed == goal ? 1 : 0)
+                        .disabled(completed < goal)
+                        .accessibilityHidden(completed < goal)
                 }
                 .frame(maxWidth: 324)
             }
@@ -92,7 +89,6 @@ struct GoldenTicketDemo: View {
     private func reset() {
         completed = 0
         claimedAt = nil
-        claimFinished = false
     }
 }
 
@@ -160,10 +156,9 @@ private struct TicketPreviewGallery: View {
         .environment(\.ticketPreviewReduceMotion, true)
 }
 
-#Preview("Hero · Dark & Reduce Motion") {
+#Preview("Hero · Reduce Motion") {
     GoldenTicketDemo()
         .environment(\.ticketPreviewReduceMotion, true)
-        .preferredColorScheme(.dark)
 }
 
 #Preview("Collection · All States") {
@@ -171,6 +166,6 @@ private struct TicketPreviewGallery: View {
 }
 
 #Preview("Mini · All States") {
-    TicketPreviewGallery(style: .mini, width: 82).preferredColorScheme(.dark)
+    TicketPreviewGallery(style: .mini, width: 82)
 }
 #endif

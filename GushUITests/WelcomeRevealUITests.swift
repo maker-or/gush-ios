@@ -18,21 +18,10 @@ final class WelcomeRevealUITests: XCTestCase {
         guard started == .completed else { return XCTFail("The simulator microphone did not start") }
         done.tap()
 
-        let mood = app.buttons["this one"]
-        XCTAssertTrue(mood.waitForExistence(timeout: 6))
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.33, dy: 0.73))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.75))
-        start.press(forDuration: 0.1, thenDragTo: end)
-        XCTAssertTrue(mood.isEnabled)
-        mood.tap()
-
         let proceed = app.buttons["continue"]
         let plans = app.buttons["start my free week"]
-        XCTAssertTrue(app.buttons["Sky"].waitForExistence(timeout: 7), "Mood goes directly to backgrounds")
+        XCTAssertTrue(app.descendants(matching: .any)["selectedAppIcon"].waitForExistence(timeout: 7), "Done saves and goes directly to the app icon")
         XCTAssertFalse(app.staticTexts["First try sticker"].exists)
-        XCTAssertFalse(plans.exists)
-        proceed.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["selectedAppIcon"].waitForExistence(timeout: 5))
         XCTAssertFalse(plans.exists)
         proceed.tap()
 
@@ -54,8 +43,9 @@ final class WelcomeRevealUITests: XCTestCase {
         app.buttons["Close"].tap()
         XCTAssertTrue(sticker.waitForExistence(timeout: 5))
         let ticket = app.descendants(matching: .any)["sheetDate"]
-        XCTAssertTrue(ticket.label.hasPrefix("Golden Ticket for "))
-        XCTAssertTrue(ticket.label.contains("commitment kept at"))
+        // a finished day is announced as golden; its count is the value
+        XCTAssertTrue(ticket.label.hasPrefix("Golden Ticket for "), ticket.label)
+        XCTAssertEqual(ticket.value as? String, "1 Jump")
         XCTAssertFalse(plans.exists)
     }
 }
