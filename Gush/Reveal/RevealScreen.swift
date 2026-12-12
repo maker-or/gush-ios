@@ -79,7 +79,7 @@ struct RevealScreen: View {
     private var landingSpot: CGRect? { store.landingSpot }
 
     /** the corner it shows turned back before you touch it: a dog-ear, so you know where to take it */
-    private static let corner: CGFloat = 0.24
+    fileprivate static let corner: CGFloat = 0.24
     /** let go past this and it comes away by itself */
     private static let away: CGFloat = 0.42
     /** a steady drag at this point starts releasing the last corner */
@@ -278,6 +278,7 @@ struct RevealScreen: View {
         .allowsHitTesting(stage != .off)
         .accessibilityElement()
         .accessibilityLabel(stage == .back ? "A new sticker, face down" : "Your sticker, on its backing paper")
+        .accessibilityValue(stage == .front ? "ready to peel" : "")
         .accessibilityAction(named: stage == .back ? "Turn over" : "Peel off") {
             if stage == .back { turnOver(to: 180) } else { tapPeel(side: side) }
         }
@@ -459,7 +460,8 @@ struct RevealScreen: View {
     private func catchIt() {
         run += 1 // the lay-down in flight stops
         let now = Date.now
-        dragOffset = flightOffset(at: now)
+        // from where it's drawn: past the screen's edge the drawn spot is held in, not the raw one
+        dragOffset = visibleOffset(flightOffset(at: now), scale: freeScale(at: now))
         impulse = .zero
         caught = (pose(at: now, span: freeSpan), now)
         releasedFrom = nil
@@ -505,6 +507,15 @@ struct RevealScreen: View {
         let bottom = cardSpace.midY + height / 2
         return CGSize(width: min(screen.maxX - right - 8, max(screen.minX + width * scale - right + 8, offset.width)),
                       height: min(screen.maxY - bottom - 8, max(screen.minY + height * scale - bottom + 8, offset.height)))
+    }
+
+    /** how far the free sticker has shrunk towards its size on home, as `freeSticker` draws it */
+    private func freeScale(at date: Date) -> CGFloat {
+        let width = stickerWidth(side: min(screen.width * 0.74, 310))
+        guard width > 0 else { return 1 }
+        let lifted = liftedAt.map { min(max(date.timeIntervalSince($0) / StickerLaydown.liftTime, 0), 1) } ?? 0
+        let toward = reduceMotion && liftedAt != nil ? 1 : lifted * lifted * (3 - 2 * lifted)
+        return 1 + (homeWidth(in: screen.size) / width - 1) * toward
     }
 
     // Reach the cell with zero lateral speed at first contact. Re-catching
@@ -811,7 +822,8 @@ private struct PeelingSticker: View, Animatable {
         let box = reach + 32
         // The loose flap needs room above the hinge only.
         let headroom = reach
-        let flap = reduceMotion ? 0 : reach * peel
+        // Reduce Motion keeps the dog-ear still, so the corner to peel is always shown
+        let flap = reach * (reduceMotion ? min(peel, RevealScreen.corner) : peel)
         let bottom = headroom + (box + reach) / 2
         let radius = Self.radius(width: width, progress: peel)
         // Keep the original fold fixed to the paper throughout the drag.

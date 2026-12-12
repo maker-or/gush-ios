@@ -1,0 +1,9 @@
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+.build/
+.swiftpm/
+__pycache__/
+.figma-export/

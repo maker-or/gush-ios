@@ -1,0 +1,614 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		6A00000000000000000000BB /* GushMessages.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 6A00000000000000000000B0 /* GushMessages.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		6A00000000000000000000F3 /* StickerLabCore in Frameworks */ = {isa = PBXBuildFile; productRef = 6A00000000000000000000F2 /* StickerLabCore */; };
+		6A00000000000000000000F6 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = 6A00000000000000000000F5 /* Sentry */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		6A0000000000000000000027 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6A0000000000000000000010 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6A0000000000000000000006;
+			remoteInfo = Gush;
+		};
+		6A00000000000000000000BD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6A0000000000000000000010 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6A00000000000000000000B1;
+			remoteInfo = GushMessages;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		6A00000000000000000000BC /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (6A00000000000000000000BB /* GushMessages.appex in Embed App Extensions */, );
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		6A0000000000000000000001 /* Gush.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gush.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6A0000000000000000000020 /* GushUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GushUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		6A00000000000000000000B0 /* GushMessages.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GushMessages.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		6A00000000000000000000E1 /* Exceptions for "Gush" folder in "Gush" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Gush.entitlements,
+				Info.plist,
+			);
+			target = 6A0000000000000000000006 /* Gush */;
+		};
+		6A00000000000000000000B9 /* Exceptions for "GushMessages" */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (GushMessages.entitlements, Info.plist, );
+			target = 6A00000000000000000000B1 /* GushMessages */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		6A0000000000000000000002 /* Gush */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				6A00000000000000000000E1 /* Exceptions for "Gush" folder in "Gush" target */,
+			);
+			path = Gush;
+			sourceTree = "<group>";
+		};
+		6A0000000000000000000021 /* GushUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = GushUITests;
+			sourceTree = "<group>";
+		};
+		6A00000000000000000000B8 /* GushMessages */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (6A00000000000000000000B9 /* Exceptions for "GushMessages" */, );
+			path = GushMessages;
+			sourceTree = "<group>";
+		};
+		6A00000000000000000000BA /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		6A0000000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6A00000000000000000000F3 /* StickerLabCore in Frameworks */,
+				6A00000000000000000000F6 /* Sentry in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6A0000000000000000000022 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6A00000000000000000000B6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		6A0000000000000000000004 = {
+			isa = PBXGroup;
+			children = (
+				6A0000000000000000000002 /* Gush */,
+				6A0000000000000000000021 /* GushUITests */,
+				6A00000000000000000000B8 /* GushMessages */,
+				6A00000000000000000000BA /* Shared */,
+				6A0000000000000000000005 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		6A0000000000000000000005 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				6A0000000000000000000001 /* Gush.app */,
+				6A0000000000000000000020 /* GushUITests.xctest */,
+				6A00000000000000000000B0 /* GushMessages.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		6A0000000000000000000006 /* Gush */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6A0000000000000000000007 /* Build configuration list for PBXNativeTarget "Gush" */;
+			buildPhases = (
+				6A0000000000000000000008 /* Sources */,
+				6A0000000000000000000003 /* Frameworks */,
+				6A0000000000000000000009 /* Resources */,
+				6A00000000000000000000BC /* Embed App Extensions */,
+				6A00000000000000000000F7 /* Upload dSYMs to Sentry */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6A00000000000000000000BE /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				6A0000000000000000000002 /* Gush */,
+				6A00000000000000000000BA /* Shared */,
+			);
+			name = Gush;
+			packageProductDependencies = (
+				6A00000000000000000000F2 /* StickerLabCore */,
+				6A00000000000000000000F5 /* Sentry */,
+			);
+			productName = Gush;
+			productReference = 6A0000000000000000000001 /* Gush.app */;
+			productType = "com.apple.product-type.application";
+		};
+		6A0000000000000000000025 /* GushUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6A0000000000000000000026 /* Build configuration list for PBXNativeTarget "GushUITests" */;
+			buildPhases = (
+				6A0000000000000000000024 /* Sources */,
+				6A0000000000000000000022 /* Frameworks */,
+				6A0000000000000000000023 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6A0000000000000000000028 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				6A0000000000000000000021 /* GushUITests */,
+			);
+			name = GushUITests;
+			packageProductDependencies = (
+			);
+			productName = GushUITests;
+			productReference = 6A0000000000000000000020 /* GushUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		6A00000000000000000000B1 /* GushMessages */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6A00000000000000000000B2 /* Build configuration list for PBXNativeTarget "GushMessages" */;
+			buildPhases = (6A00000000000000000000B5 /* Sources */, 6A00000000000000000000B6 /* Frameworks */, 6A00000000000000000000B7 /* Resources */, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (6A00000000000000000000B8 /* GushMessages */, 6A00000000000000000000BA /* Shared */, );
+			name = GushMessages;
+			productName = GushMessages;
+			productReference = 6A00000000000000000000B0 /* GushMessages.appex */;
+			productType = "com.apple.product-type.app-extension.messages";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		6A0000000000000000000010 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					6A0000000000000000000006 = {
+						CreatedOnToolsVersion = 27.2;
+						SystemCapabilities = { com.apple.ApplicationGroups.iOS = { enabled = 1; }; };
+					};
+					6A00000000000000000000B1 = {
+						CreatedOnToolsVersion = 27.2;
+						SystemCapabilities = { com.apple.ApplicationGroups.iOS = { enabled = 1; }; };
+					};
+					6A0000000000000000000025 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 6A0000000000000000000006;
+					};
+				};
+			};
+			buildConfigurationList = 6A0000000000000000000011 /* Build configuration list for PBXProject "Gush" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 6A0000000000000000000004;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				6A00000000000000000000F1 /* XCLocalSwiftPackageReference "StickerLab" */,
+				6A00000000000000000000F4 /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 6A0000000000000000000005 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				6A0000000000000000000006 /* Gush */,
+				6A0000000000000000000025 /* GushUITests */,
+				6A00000000000000000000B1 /* GushMessages */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		6A00000000000000000000F7 /* Upload dSYMs to Sentry */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${EXECUTABLE_NAME}",
+			);
+			name = "Upload dSYMs to Sentry";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Only when archiving (a TestFlight or App Store build): send its debug symbols to Sentry so\n# crash and hang stack traces show function names and lines. Signs in with the sentry CLI's own\n# login on this Mac (run `sentry auth login` once), or SENTRY_AUTH_TOKEN if it's set. No token lives\n# in the project. Never fails the build: a missed upload shows as a warning.\n[ \"$ACTION\" = \"install\" ] || exit 0\nexport PATH=\"$HOME/.local/bin:/opt/homebrew/bin:$PATH\"\nif ! command -v sentry >/dev/null; then\n  echo \"warning: sentry CLI not installed, dSYMs not uploaded. See https://cli.sentry.dev/getting-started/\"\n  exit 0\nfi\nexport SENTRY_ORG=sphere-ye\nexport SENTRY_PROJECT=gush-ios\nif ! ERROR=$(sentry debug-files upload --type dsym --no-wait \"$DWARF_DSYM_FOLDER_PATH\" 2>&1 >/dev/null); then\n  echo \"warning: sentry - $ERROR\"\nfi\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXResourcesBuildPhase section */
+		6A0000000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6A0000000000000000000023 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6A00000000000000000000B7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		6A0000000000000000000008 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6A0000000000000000000024 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6A00000000000000000000B5 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		6A0000000000000000000028 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6A0000000000000000000006 /* Gush */;
+			targetProxy = 6A0000000000000000000027 /* PBXContainerItemProxy */;
+		};
+		6A00000000000000000000BE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6A00000000000000000000B1 /* GushMessages */;
+			targetProxy = 6A00000000000000000000BD /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		6A00000000000000000000F1 /* XCLocalSwiftPackageReference "StickerLab" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Experiments/StickerLab;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		6A00000000000000000000F4 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/getsentry/sentry-cocoa.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 9.36.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		6A00000000000000000000F2 /* StickerLabCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 6A00000000000000000000F1 /* XCLocalSwiftPackageReference "StickerLab" */;
+			productName = StickerLabCore;
+		};
+		6A00000000000000000000F5 /* Sentry */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 6A00000000000000000000F4 /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
+			productName = Sentry;
+		};
+/* End XCSwiftPackageProductDependency section */
+
+/* Begin XCBuildConfiguration section */
+		6A0000000000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		6A0000000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		6A0000000000000000000014 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconCoral AppIconAmber AppIconSky AppIconLilac AppIconPink";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Gush;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Gush uses the microphone to record voice notes you can listen to later.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_FILE = Gush/Info.plist;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.pipper.gush;
+				DEVELOPMENT_TEAM = F7TMXPM448;
+				CODE_SIGN_ENTITLEMENTS = Gush/Gush.entitlements;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		6A0000000000000000000015 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconCoral AppIconAmber AppIconSky AppIconLilac AppIconPink";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Gush;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Gush uses the microphone to record voice notes you can listen to later.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_FILE = Gush/Info.plist;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.pipper.gush;
+				DEVELOPMENT_TEAM = F7TMXPM448;
+				CODE_SIGN_ENTITLEMENTS = Gush/Gush.entitlements;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		6A0000000000000000000029 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.pipper.gush.uitests;
+				DEVELOPMENT_TEAM = F7TMXPM448;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Gush;
+			};
+			name = Debug;
+		};
+		6A000000000000000000002A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.pipper.gush.uitests;
+				DEVELOPMENT_TEAM = F7TMXPM448;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Gush;
+			};
+			name = Release;
+		};
+		6A00000000000000000000B3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "iMessage App Icon";
+				CODE_SIGN_ENTITLEMENTS = GushMessages/GushMessages.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				DEVELOPMENT_TEAM = F7TMXPM448;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = GushMessages/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Gush;
+				MARKETING_VERSION = 0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.pipper.gush.messages;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		6A00000000000000000000B4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "iMessage App Icon";
+				CODE_SIGN_ENTITLEMENTS = GushMessages/GushMessages.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				DEVELOPMENT_TEAM = F7TMXPM448;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = GushMessages/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Gush;
+				MARKETING_VERSION = 0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.pipper.gush.messages;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		6A0000000000000000000007 /* Build configuration list for PBXNativeTarget "Gush" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6A0000000000000000000014 /* Debug */,
+				6A0000000000000000000015 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6A0000000000000000000011 /* Build configuration list for PBXProject "Gush" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6A0000000000000000000012 /* Debug */,
+				6A0000000000000000000013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6A0000000000000000000026 /* Build configuration list for PBXNativeTarget "GushUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6A0000000000000000000029 /* Debug */,
+				6A000000000000000000002A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6A00000000000000000000B2 /* Build configuration list for PBXNativeTarget "GushMessages" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (6A00000000000000000000B3 /* Debug */, 6A00000000000000000000B4 /* Release */, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 6A0000000000000000000010 /* Project object */;
+}

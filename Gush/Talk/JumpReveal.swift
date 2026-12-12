@@ -8,6 +8,8 @@ struct JumpReward: Equatable {
 /// The moment the gem hit the ticket. Home's ticket and stickers react from this one clock.
 struct JumpImpact: Equatable {
     let date: Date
+    /** the day of the ticket it landed on */
+    let day: Date
     /** it was the last gem the day needed */
     let completesGoal: Bool
     /** how hard it landed */
@@ -147,6 +149,10 @@ struct JumpSequence: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var revealStarted: Date?
     @State private var landed: JumpLanding?
+    /** where Home says it's headed now; the running task reads this, not the value it started with */
+    @State private var latest: JumpLanding?
+    /** its day's ticket had gone by the time it arrived, so it fades where it is */
+    @State private var missed = false
     @State private var swallowed = false
     @State private var popped = false
     @State private var contact = false
@@ -156,7 +162,7 @@ struct JumpSequence: View {
         GeometryReader { geometry in
             let landing = landed ?? landing ?? JumpLanding(
                 rect: CGRect(x: geometry.size.width / 2 - 26, y: geometry.size.height * 0.24, width: 52, height: 52),
-                cut: .brilliant, completesGoal: false)
+                cut: .brilliant, completesGoal: false, day: .now)
             let motion = JumpMotion(canvas: geometry.size, target: landing.rect)
             TimelineView(.animation) { timeline in
                 let elapsed = timeline.date.timeIntervalSince(reward.loadingStarted)
@@ -176,6 +182,7 @@ struct JumpSequence: View {
         .sensoryFeedback(.impact(flexibility: .solid, intensity: 0.8), trigger: popped)
         .sensoryFeedback(.impact(weight: .medium), trigger: contact)
         .sensoryFeedback(.success, trigger: cheered)
+        .onChange(of: landing, initial: true) { _, value in latest = value }
         .task { await play() }
     }
 
@@ -193,10 +200,19 @@ struct JumpSequence: View {
                 popped = true
             }
             try await Self.wait(until: start.addingTimeInterval(contactTime))
-            let completesGoal = landing?.completesGoal ?? false
-            landed = landing
+            // read once, so the gem, its twinkles and the ticket's knock all agree on where it went
+            let target = latest
+            if target?.receives == false {
+                missed = true
+                try await Self.wait(until: start.addingTimeInterval(contactTime + 0.4))
+                onFinished()
+                return
+            }
+            let completesGoal = target?.completesGoal ?? false
+            landed = target
             contact = true
-            onContact(JumpImpact(date: .now, completesGoal: completesGoal, force: reduceMotion ? 1 : JumpMotion.force))
+            onContact(JumpImpact(date: .now, day: target?.day ?? .now, completesGoal: completesGoal,
+                                 force: reduceMotion ? 1 : JumpMotion.force))
             if completesGoal {
                 try await Self.wait(until: start.addingTimeInterval(contactTime + JumpMotion.cheer))
                 cheered = true
@@ -249,6 +265,7 @@ struct JumpSequence: View {
                     .position(x: motion.titleCenter.x, y: motion.titleCenter.y + 22 * (1 - titleIn))
             }
         }
+        .opacity(missed ? 1 - JumpMotion.ramp(time, JumpMotion.contact, JumpMotion.contact + 0.35) : 1)
     }
 
     @ViewBuilder private func gem(_ cut: GemCut, motion: JumpMotion, time: Double) -> some View {

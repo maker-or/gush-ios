@@ -35,6 +35,8 @@ struct TalkScreen: View {
     @State private var draft: RecordingDraft?
     @State private var permissionDenied = false
     @State private var recordingError: String?
+    /** leaving the app stopped the recording, not Done, so it isn't kept until they say so */
+    @State private var cutOff = false
 
     /** what this pretend talk was, and what the phone made of it */
     static let script = [
@@ -87,7 +89,7 @@ struct TalkScreen: View {
             if !isPreview && !micOff { await beginCapture() }
         }
         .onChange(of: scenePhase) { _, scene in
-            if scene == .background && capture.startedAt != nil { finishCapture() }
+            if scene == .background && capture.startedAt != nil { finishCapture(confirmed: false) }
             if scene == .active && permissionDenied && AVAudioApplication.shared.recordPermission == .granted {
                 permissionDenied = false
                 Task { await beginCapture() }
@@ -101,18 +103,34 @@ struct TalkScreen: View {
             if phase == .talking {
                 Button("Try again") { Task { await beginCapture() } }
             }
-            if phase == .settling {
+            // after a failed rollback the library needs Gush reopened, and another save can't work
+            if phase == .settling, recordings.loadError == nil {
                 Button("Try again") {
                     recordingError = nil
                     loadingStarted = .now
                     saveAttempt += 1
                 }
+            }
+            if phase == .settling {
                 Button("Close", role: .cancel) { dismiss() }
             } else {
                 Button("OK", role: .cancel) { recordingError = nil }
             }
         } message: {
             Text(recordingError ?? "")
+        }
+        .alert("Keep what you said?", isPresented: Binding(get: { cutOff && scenePhase == .active },
+                                                            set: { if !$0 { cutOff = false } })) {
+            Button("Keep it") {
+                cutOff = false
+                beginSettling()
+            }
+            Button("Let it go", role: .destructive) {
+                cutOff = false
+                dismiss()
+            }
+        } message: {
+            Text("You left Gush while you were talking.")
         }
         .statusBarHidden(phase == .words)
         // here, not where it's presented: Home and the welcome both open it
@@ -245,10 +263,11 @@ struct TalkScreen: View {
         }
     }
 
-    private func finishCapture() {
+    /** `confirmed`: they tapped Done. Otherwise it's held until they choose to keep it. */
+    private func finishCapture(confirmed: Bool = true) {
         do {
             draft = try capture.finish()
-            beginSettling()
+            if confirmed { beginSettling() } else { cutOff = true }
         } catch {
             logCaptureError(error)
             recordingError = VoiceAudioError.capture(underlying: error).localizedDescription

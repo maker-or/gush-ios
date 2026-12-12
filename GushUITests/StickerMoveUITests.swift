@@ -93,6 +93,7 @@ final class StickerMoveUITests: XCTestCase {
 
         XCTAssertTrue(last.exists)
         XCTAssertLessThanOrEqual(last.frame.maxY, grid.frame.maxY + 2, "The last sticker scrolls fully into the sheet")
+        XCTAssertGreaterThanOrEqual(last.frame.minY, grid.frame.minY - 2, "The last sticker isn't clipped at the top")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Grid scrolled to the end"
         shot.lifetime = .keepAlways

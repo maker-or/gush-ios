@@ -5,7 +5,7 @@ struct HomeDailyTicket: View {
     let date: Date
     let isVisible: Bool
     var pendingJump: JumpReward?
-    var previewJump: JumpReward?
+    var previewGems: PreviewGems?
     var impact: JumpImpact?
 
     @Environment(GushStore.self) private var store
@@ -19,7 +19,12 @@ struct HomeDailyTicket: View {
     private static let rippleMargin: CGFloat = 24
 
     /** worked out rather than stored, so the reaction starts on the very frame the gem lands */
-    private var playing: JumpImpact? { reduceMotion || impact == settledImpact ? nil : impact }
+    private var playing: JumpImpact? {
+        guard let impact, !reduceMotion, impact != settledImpact,
+              // a gem that landed on yesterday's ticket doesn't knock today's
+              calendar.isDate(impact.day, inSameDayAs: date) else { return nil }
+        return impact
+    }
 
     var body: some View {
         let gems = gems
@@ -78,7 +83,8 @@ struct HomeDailyTicket: View {
         return face(gems, foiled: !spreading)
             .overlay {
                 if spreading {
-                    face(gems, foiled: true)
+                    // while it waits it's drawn as finished, so the gold is ready the moment the gem lands
+                    face(gems, foiled: true, finished: waiting)
                         .mask { Circle().frame(width: radius * 2, height: radius * 2).position(spot) }
                         .accessibilityHidden(true)
                     // the bright lip of the foil as it runs out to the edges
@@ -97,8 +103,9 @@ struct HomeDailyTicket: View {
         (TicketTokens.width / 2 + gems.layout.offset(for: gems.target)) * scale
     }
 
-    private func face(_ gems: TicketGems, foiled: Bool) -> some View {
-        GoldenTicketView(date: date, goal: gems.goal, completed: gems.total, claimedAt: nil, castsShadow: false,
+    private func face(_ gems: TicketGems, foiled: Bool, finished: Bool = false) -> some View {
+        GoldenTicketView(date: date, goal: gems.goal, completed: finished ? gems.goal : gems.total,
+                         claimedAt: gems.claimedAt, castsShadow: false,
                          sockets: TicketSockets(layout: gems.layout, empty: gems.empty, foiled: foiled))
     }
 
@@ -126,7 +133,8 @@ struct HomeDailyTicket: View {
             }
             .anchorPreference(key: JumpLandingAnchor.self, value: .bounds) {
                 gems.target == index
-                    ? JumpLandingAnchor.Location(bounds: $0, cut: cut, completesGoal: gems.landingCompletesGoal) : nil
+                    ? JumpLandingAnchor.Location(bounds: $0, cut: cut, completesGoal: gems.landingCompletesGoal,
+                                                 day: date, receives: gems.expectsGem) : nil
             }
             .position(x: size.width / 2 + gems.layout.offset(for: index) * scale,
                       y: gems.layout.centerY(for: index) * scale)
@@ -139,8 +147,14 @@ struct HomeDailyTicket: View {
         let jumps = store.ticketJumps(on: date, calendar: calendar)
         // a saved jump isn't shown until its gem lands
         let isHeldBack = pendingJump?.slotID.map { id in jumps.contains { $0.id == id } } ?? false
-        return TicketGems(goal: goal, total: jumps.count - (isHeldBack ? 1 : 0) + (previewJump == nil ? 0 : 1),
-                          expectsGem: pendingJump != nil)
+        // a saved jump only lands on the day it was kept: past midnight it isn't this ticket's
+        let expectsGem = pendingJump.map { $0.slotID == nil || isHeldBack } ?? false
+        // practice gems from the states gallery only count on the day they landed
+        let practice = previewGems.map { calendar.isDate($0.day, inSameDayAs: date) ? $0.count : 0 } ?? 0
+        let shown = isHeldBack ? jumps.filter { $0.id != pendingJump?.slotID } : jumps
+        let total = shown.count + practice
+        let claimedAt = goal > 0 && shown.count >= goal ? shown[goal - 1].keptAt ?? shown[goal - 1].date : nil
+        return TicketGems(goal: goal, total: total, expectsGem: expectsGem, claimedAt: claimedAt)
     }
 }
 
@@ -148,8 +162,10 @@ struct HomeDailyTicket: View {
 private struct TicketGems {
     let goal: Int
     let total: Int
-    /** a gem is on its way */
+    /** a gem is on its way to this ticket */
     let expectsGem: Bool
+    /** when the day's last needed jump was kept */
+    let claimedAt: Date?
 
     var completed: Int { min(total, goal) }
     /** past the goal they share one bonus gem */
@@ -196,6 +212,16 @@ struct JumpLanding: Equatable {
     let cut: GemCut
     /** it's the last gem the day needs */
     let completesGoal: Bool
+    /** the ticket's day */
+    let day: Date
+    /** false when the gem on its way belongs to another day's ticket */
+    var receives = true
+}
+
+/// Gems landed by the states gallery's practice runs: shown on that day's ticket, never saved.
+struct PreviewGems: Equatable {
+    let day: Date
+    var count: Int
 }
 
 struct JumpLandingAnchor: PreferenceKey {
@@ -203,6 +229,8 @@ struct JumpLandingAnchor: PreferenceKey {
         let bounds: Anchor<CGRect>
         let cut: GemCut
         let completesGoal: Bool
+        let day: Date
+        let receives: Bool
     }
 
     static let defaultValue: Location? = nil

@@ -17,7 +17,7 @@ struct HomeScreen: View {
     var onOpen: (DaySlot) -> Void = { _ in }
     var onTrayVisibility: (Bool) -> Void = { _ in }
     var pendingJump: JumpReward?
-    var previewJump: JumpReward?
+    var previewGems: PreviewGems?
     /** the last gem to land: the ticket takes the knock, and the stickers cheer for a finished day */
     var jumpImpact: JumpImpact?
     var onJumpTarget: (JumpLanding) -> Void = { _ in }
@@ -179,7 +179,8 @@ struct HomeScreen: View {
                     GeometryReader { geometry in
                         let rect = geometry[target.bounds].offsetBy(dx: geometry.frame(in: .global).minX,
                                                                     dy: geometry.frame(in: .global).minY)
-                        let destination = JumpLanding(rect: rect, cut: target.cut, completesGoal: target.completesGoal)
+                        let destination = JumpLanding(rect: rect, cut: target.cut, completesGoal: target.completesGoal,
+                                                      day: target.day, receives: target.receives)
                         Color.clear
                             .onChange(of: destination, initial: true) { _, value in onJumpTarget(value) }
                     }
@@ -399,7 +400,7 @@ struct HomeScreen: View {
     private func dateTicket(sheetEdge: CGFloat) -> some View {
         TimelineView(.everyMinute) { context in
             HomeDailyTicket(date: context.date, isVisible: isFront && picked == nil,
-                            pendingJump: pendingJump, previewJump: previewJump, impact: jumpImpact)
+                            pendingJump: pendingJump, previewGems: previewGems, impact: jumpImpact)
                 .frame(height: 470, alignment: .top)
         }
         .mask(alignment: .top) {

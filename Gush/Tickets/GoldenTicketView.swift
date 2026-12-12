@@ -139,6 +139,9 @@ struct GoldenTicketView: View {
     private var accessibilityTitle: Text {
         let day = date.formatted(dateFormat.day()) + " " + date.formatted(dateFormat.month(.wide))
         if sockets != nil {
+            // Home's ticket: golden once the foil is on, with the count kept as its value
+            if isGolden, let claimedTime { return Text("Golden Ticket for \(day), claimed at \(claimedTime).") }
+            if isGolden { return Text("Golden Ticket for \(day).") }
             return Text("Ticket for \(day), \(progress.completed) of \(progress.goal) Jumps.")
         }
         if progress.state == .golden {

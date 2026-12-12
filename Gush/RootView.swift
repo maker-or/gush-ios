@@ -13,6 +13,7 @@ import UIKit
  */
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.calendar) private var calendar
     @State private var store: GushStore
     @State private var recordings: RecordingLibrary
     @State private var path: [Route] = []
@@ -28,7 +29,8 @@ struct RootView: View {
     /** the last gem to land; Home has that gem from then on, while its sparks finish over the top */
     @State private var jumpImpact: JumpImpact?
     @State private var jumpLanded = false
-    @State private var previewJump: JumpReward?
+    /** the states gallery's practice gems, which show on the ticket but are never saved */
+    @State private var previewGems: PreviewGems?
     #if DEBUG
     @State private var publishedFixtureID: UUID?
     #endif
@@ -155,7 +157,8 @@ struct RootView: View {
                 GeometryReader { geometry in
                     let origin = geometry.frame(in: .global).origin
                     let landing = jumpTarget.map {
-                        JumpLanding(rect: $0.rect.offsetBy(dx: -origin.x, dy: -origin.y), cut: $0.cut, completesGoal: $0.completesGoal)
+                        JumpLanding(rect: $0.rect.offsetBy(dx: -origin.x, dy: -origin.y), cut: $0.cut,
+                                    completesGoal: $0.completesGoal, day: $0.day, receives: $0.receives)
                     }
                     JumpSequence(reward: pendingJump, landing: landing, onContact: landJump, onFinished: finishJump)
                 }
@@ -173,7 +176,11 @@ struct RootView: View {
                 micOff: mode == .micOff,
                 startKeeping: mode == .keep,
                 isPreview: mode != .talk,
-                onJumpSaved: { pendingJump = $0 }
+                onJumpSaved: { reward in
+                    pendingJump = reward
+                    // a real jump: practice gems shouldn't make its day look further along than it is
+                    if reward.slotID != nil { previewGems = nil }
+                }
             )
                 .environment(store)
                 .environment(recordings)
@@ -236,7 +243,7 @@ struct RootView: View {
                 onOpen: reveal,
                 onTrayVisibility: { trayVisible = $0 },
                 pendingJump: jumpLanded ? nil : pendingJump,
-                previewJump: previewJump,
+                previewGems: previewGems,
                 jumpImpact: jumpImpact,
                 onJumpTarget: { jumpTarget = $0 }
             )
@@ -250,7 +257,13 @@ struct RootView: View {
     }
 
     private func landJump(_ impact: JumpImpact) {
-        if let pendingJump, pendingJump.slotID == nil { previewJump = pendingJump }
+        if let pendingJump, pendingJump.slotID == nil {
+            if let gems = previewGems, calendar.isDate(gems.day, inSameDayAs: impact.day) {
+                previewGems?.count = gems.count + 1
+            } else {
+                previewGems = PreviewGems(day: impact.day, count: 1)
+            }
+        }
         jumpLanded = true
         jumpImpact = impact
     }
