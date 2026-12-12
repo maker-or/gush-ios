@@ -43,7 +43,8 @@ final class WelcomeRevealUITests: XCTestCase {
         app.buttons["Close"].tap()
         XCTAssertTrue(sticker.waitForExistence(timeout: 5))
         let ticket = app.descendants(matching: .any)["sheetDate"]
-        XCTAssertTrue(ticket.label.hasSuffix("1 of 1 Jumps."))
+        // a finished day is announced as golden; its count is the value
+        XCTAssertTrue(ticket.label.hasPrefix("Golden Ticket for "), ticket.label)
         XCTAssertEqual(ticket.value as? String, "1 Jump")
         XCTAssertFalse(plans.exists)
     }
