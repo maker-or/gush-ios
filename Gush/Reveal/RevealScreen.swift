@@ -120,9 +120,10 @@ struct RevealScreen: View {
                         }
                     }
                     .frame(height: max(side * 1.1, geo.size.height * 0.36))
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardSpace = $0 }
                     // It arrives from the sticker queue above the grid.
                     .scaleEffect(entered || reduceMotion ? 1 : 0.96, anchor: entryAnchor)
+                    // Measure the unscaled frame so changing the entry anchor cannot move its own input.
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardSpace = $0 }
                     Spacer(minLength: 0)
                     Text(stage == .back ? "swipe to flip" : "peel from the corner")
                         .font(.system(size: 15, weight: .semibold, design: .monospaced))

@@ -16,6 +16,11 @@ enum MessagesStickerPublisher {
 
     static func publish(_ stickers: [MessagesStickerSource], to directory: URL?) async {
         guard let directory else { return }
+        do { try RecordingLibrary.prepareLocalDirectory(directory) }
+        catch {
+            log.error("Could not exclude Messages artwork from backup")
+            return
+        }
         for sticker in stickers {
             guard !Task.isCancelled else { return }
             let file = MessagesStickerLibrary.imageURL(for: sticker.id, in: directory)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gush's logo: the jelly ring from the loader (`jellyRing` in Gush/Talk/JumpSurface.metal), fatter and
+"""Gush's logo: the jelly ring from the loader (`jellyRing` in Gush/Talk/GemSurface.metal), fatter and
 brighter so it holds up at home screen sizes. Writes AppIcon.icon and the launch screen's ring.
 Needs numpy and Pillow. Run Scripts/generate-app-icons.js afterwards to refresh the picker's preview."""
 import json

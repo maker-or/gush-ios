@@ -22,7 +22,7 @@ final class HoldToTalkUITests: XCTestCase {
         }
     }
 
-    func testDoneSavesAndAwardsTheJumpAutomatically() {
+    func testDoneSavesAndAwardsTheGemAutomatically() {
         let app = XCUIApplication()
         app.launchArguments = ["-test-journal", "-screen", "firstday", "-dailyTalkGoal", "2"]
         app.launch()
@@ -44,7 +44,7 @@ final class HoldToTalkUITests: XCTestCase {
         done.tap()
 
         let ticket = app.descendants(matching: .any)["sheetDate"]
-        let credited = NSPredicate(format: "exists == true AND value == %@", "1 Jump")
+        let credited = NSPredicate(format: "exists == true AND value == %@", "1 Gem")
         let earned = XCTNSPredicateExpectation(predicate: credited, object: ticket)
         XCTAssertEqual(XCTWaiter.wait(for: [earned], timeout: 9), .completed)
     }

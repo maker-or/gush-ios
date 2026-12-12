@@ -4,9 +4,9 @@ import SwiftUI
 struct HomeDailyTicket: View {
     let date: Date
     let isVisible: Bool
-    var pendingJump: JumpReward?
+    var pendingGem: GemReward?
     var previewGems: PreviewGems?
-    var impact: JumpImpact?
+    var impact: GemImpact?
 
     @Environment(GushStore.self) private var store
     @Environment(\.calendar) private var calendar
@@ -14,12 +14,12 @@ struct HomeDailyTicket: View {
     @AppStorage(GushStore.dailyTalkGoalKey) private var savedGoal = 0
     @AppStorage(GushStore.reminderCountKey) private var legacyReminders = 0
     /** the last knock that has finished playing */
-    @State private var settledImpact: JumpImpact?
+    @State private var settledImpact: GemImpact?
 
     private static let rippleMargin: CGFloat = 24
 
     /** worked out rather than stored, so the reaction starts on the very frame the gem lands */
-    private var playing: JumpImpact? {
+    private var playing: GemImpact? {
         guard let impact, !reduceMotion, impact != settledImpact,
               // a gem that landed on yesterday's ticket doesn't knock today's
               calendar.isDate(impact.day, inSameDayAs: date) else { return nil }
@@ -29,7 +29,7 @@ struct HomeDailyTicket: View {
     var body: some View {
         let gems = gems
         TimelineView(.animation(paused: playing == nil)) { timeline in
-            let recoil = JumpRecoil(time: playing.map { max(0, timeline.date.timeIntervalSince($0.date)) },
+            let recoil = GemRecoil(time: playing.map { max(0, timeline.date.timeIntervalSince($0.date)) },
                                     completesGoal: playing?.completesGoal ?? false, force: playing?.force ?? 1)
             ticket(gems, recoil: recoil)
         }
@@ -42,13 +42,13 @@ struct HomeDailyTicket: View {
         }
         .task(id: impact) {
             guard let impact else { return }
-            let length = impact.completesGoal ? JumpRecoil.goalLength : JumpRecoil.length
+            let length = impact.completesGoal ? GemRecoil.goalLength : GemRecoil.length
             do { try await Task.sleep(for: .seconds(max(0, length - Date.now.timeIntervalSince(impact.date)))) } catch { return }
             settledImpact = impact
         }
     }
 
-    private func ticket(_ gems: TicketGems, recoil: JumpRecoil) -> some View {
+    private func ticket(_ gems: TicketGems, recoil: GemRecoil) -> some View {
         GeometryReader { geometry in
             let scale = geometry.size.width / TicketTokens.width
             let hit = CGPoint(x: geometry.size.width / 2 + gems.layout.offset(for: gems.landed) * scale,
@@ -73,7 +73,7 @@ struct HomeDailyTicket: View {
     }
 
     /** The ticket itself. A day that's just been finished is still paper, with the foil spreading over it. */
-    private func paper(_ gems: TicketGems, recoil: JumpRecoil, hit: CGPoint, scale: CGFloat) -> some View {
+    private func paper(_ gems: TicketGems, recoil: GemRecoil, hit: CGPoint, scale: CGFloat) -> some View {
         // while the day's last gem is still on its way the foil waits under the socket, a speck:
         // building it at the moment of impact would drop frames
         let waiting = gems.expectsGem && gems.landingCompletesGoal && !reduceMotion
@@ -109,15 +109,17 @@ struct HomeDailyTicket: View {
                          sockets: TicketSockets(layout: gems.layout, empty: gems.empty, foiled: foiled))
     }
 
-    private func gemRow(_ gems: TicketGems, recoil: JumpRecoil, size: CGSize, scale: CGFloat) -> some View {
+    private func gemRow(_ gems: TicketGems, recoil: GemRecoil, size: CGSize, scale: CGFloat) -> some View {
         let diameter = gems.layout.width * scale
         return ForEach(0..<max(gems.layout.count, gems.target + 1), id: \.self) { index in
             let cut = GemCut.socket(at: index)
+            // the gems turn with the ticket: they go lavender as the foil spreads over a finished day
+            let color = TicketTokens.gem(at: index, golden: gems.completed >= gems.goal ? Double(recoil.foil) : 0)
             let isExtra = index == gems.goal
             let filled = isExtra ? gems.extra > 0 : index < gems.completed
             let pose = recoil.gem(at: index, landed: gems.landed)
             Group {
-                if filled { JumpGem(cut: cut) } else { Color.clear }
+                if filled { RewardGem(cut: cut, color: color) } else { Color.clear }
             }
             .frame(width: diameter, height: diameter)
             .scaleEffect(x: 1 / pose.stretch, y: pose.stretch, anchor: .bottom)
@@ -131,9 +133,12 @@ struct HomeDailyTicket: View {
                         .offset(y: 13 * scale)
                 }
             }
-            .anchorPreference(key: JumpLandingAnchor.self, value: .bounds) {
+            .anchorPreference(key: GemLandingAnchor.self, value: .bounds) {
                 gems.target == index
-                    ? JumpLandingAnchor.Location(bounds: $0, cut: cut, completesGoal: gems.landingCompletesGoal,
+                    // it lands on the ticket as it is now: paper, or foil for a bonus gem after the goal
+                    ? GemLandingAnchor.Location(bounds: $0, cut: cut,
+                                                 color: TicketTokens.gem(at: index, golden: gems.completed >= gems.goal ? 1 : 0),
+                                                 completesGoal: gems.landingCompletesGoal,
                                                  day: date, receives: gems.expectsGem) : nil
             }
             .position(x: size.width / 2 + gems.layout.offset(for: index) * scale,
@@ -143,15 +148,16 @@ struct HomeDailyTicket: View {
     }
 
     private var gems: TicketGems {
-        let goal = GushStore.dailyTalkGoal(saved: savedGoal, legacyReminders: legacyReminders)
-        let jumps = store.ticketJumps(on: date, calendar: calendar)
-        // a saved jump isn't shown until its gem lands
-        let isHeldBack = pendingJump?.slotID.map { id in jumps.contains { $0.id == id } } ?? false
-        // a saved jump only lands on the day it was kept: past midnight it isn't this ticket's
-        let expectsGem = pendingJump.map { $0.slotID == nil || isHeldBack } ?? false
+        let configured = GushStore.dailyTalkGoal(saved: savedGoal, legacyReminders: legacyReminders)
+        let recordings = store.ticketGems(on: date, calendar: calendar)
+        let goal = recordings.first?.commitment ?? configured
+        // a saved recording isn't shown until its gem lands
+        let isHeldBack = pendingGem?.slotID.map { id in recordings.contains { $0.id == id } } ?? false
+        // a saved recording only lands on the day it was kept: past midnight it isn't this ticket's
+        let expectsGem = pendingGem.map { $0.slotID == nil || isHeldBack } ?? false
         // practice gems from the states gallery only count on the day they landed
         let practice = previewGems.map { calendar.isDate($0.day, inSameDayAs: date) ? $0.count : 0 } ?? 0
-        let shown = isHeldBack ? jumps.filter { $0.id != pendingJump?.slotID } : jumps
+        let shown = isHeldBack ? recordings.filter { $0.id != pendingGem?.slotID } : recordings
         let total = shown.count + practice
         let claimedAt = goal > 0 && shown.count >= goal ? shown[goal - 1].keptAt ?? shown[goal - 1].date : nil
         return TicketGems(goal: goal, total: total, expectsGem: expectsGem, claimedAt: claimedAt)
@@ -164,7 +170,7 @@ private struct TicketGems {
     let total: Int
     /** a gem is on its way to this ticket */
     let expectsGem: Bool
-    /** when the day's last needed jump was kept */
+    /** when the day's last needed Gem was kept */
     let claimedAt: Date?
 
     var completed: Int { min(total, goal) }
@@ -207,9 +213,11 @@ struct TicketGemLayout {
     }
 }
 
-struct JumpLanding: Equatable {
+struct GemLanding: Equatable {
     let rect: CGRect
     let cut: GemCut
+    /** the ticket's shade where it lands */
+    let color: Color
     /** it's the last gem the day needs */
     let completesGoal: Bool
     /** the ticket's day */
@@ -224,10 +232,11 @@ struct PreviewGems: Equatable {
     var count: Int
 }
 
-struct JumpLandingAnchor: PreferenceKey {
+struct GemLandingAnchor: PreferenceKey {
     struct Location {
         let bounds: Anchor<CGRect>
         let cut: GemCut
+        let color: Color
         let completesGoal: Bool
         let day: Date
         let receives: Bool

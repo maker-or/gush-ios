@@ -1,25 +1,17 @@
 import SwiftUI
 
 /**
- * Home's round mic button and the tall glass pill used during onboarding.
- * Hold it and a warm grey rises
- * from the bottom while the pill squishes down like jelly; full, it pops back and starts listening.
+ * The mic button, the same on Home and in the welcome, so the control people learn first is the
+ * one they use every day. Hold it and a grey fills it from the side while it squishes down like
+ * jelly; full, it pops back and starts listening.
  * A quick tap wobbles it and lifts a little grey, a nudge to keep holding. VoiceOver starts
  * talking on a plain double-tap.
  */
 struct TalkPill: View {
-    enum Style {
-        /** the tall glass pill in the welcome */
-        case glass
-        /** Home's: an icon and no words */
-        case mic
-    }
-
     static let holdSeconds = 1.1
 
     @Binding var pressing: Bool
     var accessibilityID = "holdToTalk"
-    var style: Style = .glass
     var onTalk: () -> Void = {}
     @State private var progress: CGFloat = 0
     @State private var finished = 0
@@ -28,8 +20,8 @@ struct TalkPill: View {
     @State private var pressedAt: ContinuousClock.Instant?
     @State private var fillReset: Task<Void, Never>?
 
-    static let width: CGFloat = 114
-    static let height: CGFloat = 172
+    static let micSize = CGSize(width: 96, height: 84)
+
     var body: some View {
         face
         // pressed like jelly: wider and shorter the longer you hold, sitting on its base
@@ -86,21 +78,15 @@ struct TalkPill: View {
         .accessibilityAction { completeHold() }
     }
 
-    @ViewBuilder private var face: some View {
-        switch style {
-        case .glass:
-            TalkPillGlass(progress: progress)
-                .frame(width: Self.width, height: Self.height)
-        case .mic:
-            micGlass
-                .background { Capsule().fill(Color(red: 0x7E / 255, green: 0x6F / 255, blue: 0xD0 / 255)) }
-                .overlay {
-                    Image(systemName: "mic.fill")
-                        .font(.title3.weight(.medium))
-                        .foregroundStyle(.white)
-                }
-                .frame(width: 96, height: 84)
-        }
+    private var face: some View {
+        micGlass
+            .background { Capsule().fill(Gush.glassViolet) }
+            .overlay {
+                Image(systemName: "mic.fill")
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(.white)
+            }
+            .frame(width: Self.micSize.width, height: Self.micSize.height)
     }
 
     private var micGlass: some View {

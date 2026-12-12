@@ -142,7 +142,7 @@ final class StickerGeneration {
     }
 
     /**
-     * No cloud transcription: if authorization, locale support or recognition fails, use test copy.
+     * No cloud transcription: if authorization, locale support or recognition fails, use the recording time.
      * `outcome` says how it went: ok, not_authorized, no_recognizer, no_on_device, failed, empty
      * or timed_out.
      */
@@ -182,10 +182,6 @@ final class StickerGeneration {
             group.cancelAll()
             return (text: heard.0, outcome: heard.1)
         }
-    }
-
-    static func randomPick(from styles: [StickerStyle]) -> StickerPick {
-        StickerPicker.testCopy(for: styles.randomElement() ?? Catalog.styles[0])
     }
 
     static func kind(for pick: StickerPick) -> StickerKind {

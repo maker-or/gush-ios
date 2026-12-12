@@ -20,6 +20,7 @@ struct StatesGallery: View {
         ("you", [
             ("your life (pinch home together)", "square.grid.3x3.fill", "life"),
             ("profile", "person.crop.circle.fill", "profile"),
+            ("app icon", "app.badge", "icon"),
             ("the plans sheet", "creditcard", "paywall"),
         ]),
         ("when things aren't there yet", [
@@ -72,10 +73,10 @@ struct StatesGallery: View {
         case .hello: "nice to meet you"
         case .intro: "what gush does"
         case .nudges: "check-in routine"
+        case .committed: "daily commitment"
         case .moment: "their first moment"
         case .yourName: "your name"
         case .birthday: "birthday"
-        case .icon: "app icon"
         case .done: "you're in"
         }
     }

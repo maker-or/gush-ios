@@ -7,7 +7,7 @@ import UIKit
  * sticker is drawn over home, which shows through as it's peeled, so it can be stuck down there. The welcome shows on first launch. "every screen and state" (in profile) jumps anywhere.
  *
  * Launching with `-screen <name>` opens one screen straight away (for screenshots): home,
- * firstday, spread, waiting, ready, ticking (ready in 6 seconds), talk, micoff, keep, jump, reveal, life, life-moment, profile, states, or onboarding,
+ * firstday, spread, waiting, ready, ticking (ready in 6 seconds), talk, micoff, keep, gem, reveal, life, life-moment, profile, states, or onboarding,
  * packs (the sticker wrapper concept), intro, nudges, nudge-times, moment, icon, paywall, youre-in.
  * Add `-reveal-slot <id>` to `-screen reveal` to preview a specific sticker from today's sheet.
  */
@@ -20,15 +20,17 @@ struct RootView: View {
     @State private var talk: TalkMode?
     @State private var revealing: DaySlot?
     @State private var onboarding: OnboardingFlow.Step?
+    @State private var tourID: Int?
+    @State private var tourTargets: [HomeTip: CGRect] = [:]
     @State private var paywall = false
     @State private var trayVisible = false
     @State private var homeMomentID: Int?
-    @State private var pendingJump: JumpReward?
-    @State private var landingJump = false
-    @State private var jumpTarget: JumpLanding?
+    @State private var pendingGem: GemReward?
+    @State private var landingGem = false
+    @State private var gemTarget: GemLanding?
     /** the last gem to land; Home has that gem from then on, while its sparks finish over the top */
-    @State private var jumpImpact: JumpImpact?
-    @State private var jumpLanded = false
+    @State private var gemImpact: GemImpact?
+    @State private var gemLanded = false
     /** the states gallery's practice gems, which show on the ticket but are never saved */
     @State private var previewGems: PreviewGems?
     #if DEBUG
@@ -39,13 +41,13 @@ struct RootView: View {
     @State private var life = false
     /** the very first welcome: drawn over home from the first frame, not slid up as a sheet */
     @State private var firstRun: Bool
-    private let resumeWelcomeID: Int?
 
-    enum Route: Hashable { case profile }
+    enum Route: Hashable { case profile, appIcon }
 
     private enum WelcomeAction: Equatable {
         case reveal(Int)
-        case showPlans(Int)
+        case awardGem(Int)
+        case showTour(Int)
     }
 
     enum TalkMode: String, Identifiable {
@@ -80,7 +82,7 @@ struct RootView: View {
     #endif
 
     init() {
-        let previewSamples = Self.screen.map { !["firstday", "onboarding", "moment"].contains($0) } ?? false
+        let previewSamples = Self.screen.map { !["firstday", "onboarding", "moment", "welcome-peel"].contains($0) } ?? false
         let waitingFor: [TimeInterval] = switch Self.screen {
         case "waiting": [82, 116]
         case "ready": [-600]
@@ -94,11 +96,20 @@ struct RootView: View {
         let store = GushStore(previewSamples: previewSamples, showcase: Self.screen == "stickers",
                               waitingFor: waitingFor, directory: directory, profileDefaults: Self.profileDefaults)
         #if DEBUG
-        if let id = Self.messagesPublishFixtureID { store.seedMessagesPublishFixture(id: id) }
+        if let id = Self.messagesPublishFixtureID { store.seedReadyFixture(id: id) }
+        // Preview the entire peel → Gem → plans handoff only in an isolated journal and profile.
+        if Self.screen == "welcome-peel", directory != RecordingLibrary.defaultDirectory,
+           Self.profileDefaults !== UserDefaults.standard {
+            store.seedReadyFixture(id: UUID(), welcome: true)
+        }
         #endif
         _store = State(initialValue: store)
         _recordings = State(initialValue: RecordingLibrary(directory: directory))
-        resumeWelcomeID = Self.screen == nil ? store.unplacedWelcomeSticker?.id : nil
+        // closed after the first recording was saved: that was the welcome's last step, so finish it
+        // and go straight on to the reveal
+        if Self.screen == nil, !store.onboarded, let resumeID = store.unplacedWelcomeSticker?.id {
+            store.finishWelcome(reveal: resumeID)
+        }
         // the welcome is already on screen at the first frame, straight on from the launch screen
         _firstRun = State(initialValue: Self.screen == "onboarding" || (Self.screen == nil && !store.onboarded))
     }
@@ -108,11 +119,21 @@ struct RootView: View {
             home
                 .scaleEffect(life ? 0.45 : 1)
                 .opacity(life ? 0 : 1)
-                .allowsHitTesting(!life && (!landingJump || jumpLanded))
+                .accessibilityHidden(tourID != nil)
+                .allowsHitTesting(tourID == nil && !life && (!landingGem || gemLanded))
             if life {
                 LifeScreen(onToday: { withAnimation(zoom) { life = false } }, showMoment: Self.screen == "life-moment")
                     .transition(.scale(scale: 1.8).combined(with: .opacity))
                     .zIndex(1)
+            }
+        }
+        .overlay {
+            if let tourID {
+                HomeTour(targets: tourTargets) {
+                    self.tourID = nil
+                    paywall = true
+                    store.didShowWelcomePaywall(for: tourID)
+                }
             }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: life)
@@ -132,8 +153,7 @@ struct RootView: View {
         }
         .overlay {
             if firstRun {
-                OnboardingFlow(startAt: resumeWelcomeID == nil ? .name : .icon,
-                               starterStickerID: resumeWelcomeID, onDone: finishOnboarding)
+                OnboardingFlow(onDone: finishOnboarding)
                 .environment(store)
                 .environment(recordings)
                 .transition(.opacity)
@@ -153,32 +173,32 @@ struct RootView: View {
         }
         #endif
         .overlay {
-            if let pendingJump, landingJump {
+            if let pendingGem, landingGem {
                 GeometryReader { geometry in
                     let origin = geometry.frame(in: .global).origin
-                    let landing = jumpTarget.map {
-                        JumpLanding(rect: $0.rect.offsetBy(dx: -origin.x, dy: -origin.y), cut: $0.cut,
+                    let landing = gemTarget.map {
+                        GemLanding(rect: $0.rect.offsetBy(dx: -origin.x, dy: -origin.y), cut: $0.cut, color: $0.color,
                                     completesGoal: $0.completesGoal, day: $0.day, receives: $0.receives)
                     }
-                    JumpSequence(reward: pendingJump, landing: landing, onContact: landJump, onFinished: finishJump)
+                    GemSequence(reward: pendingGem, landing: landing, onContact: landGem, onFinished: finishGem)
                 }
                 .ignoresSafeArea()
-            } else if let pendingJump {
+            } else if let pendingGem {
                 // Keep the recorder's loader visible under the cover as it dismisses.
-                JumpLoadingScreen(startedAt: pendingJump.loadingStarted)
+                GemLoadingScreen(startedAt: pendingGem.loadingStarted)
             }
         }
         .tint(Gush.accent)
         .environment(store)
         .environment(recordings)
-        .fullScreenCover(item: $talk, onDismiss: { landingJump = pendingJump != nil }) { mode in
+        .fullScreenCover(item: $talk, onDismiss: { landingGem = pendingGem != nil }) { mode in
             TalkScreen(
                 micOff: mode == .micOff,
                 startKeeping: mode == .keep,
                 isPreview: mode != .talk,
-                onJumpSaved: { reward in
-                    pendingJump = reward
-                    // a real jump: practice gems shouldn't make its day look further along than it is
+                onGemSaved: { reward in
+                    pendingGem = reward
+                    // a real Gem: practice gems shouldn't make its day look further along than it is
                     if reward.slotID != nil { previewGems = nil }
                 }
             )
@@ -234,7 +254,7 @@ struct RootView: View {
             HomeScreen(
                 picked: $homeMomentID,
                 onTalk: {
-                    if jumpLanded { finishJump() }
+                    if gemLanded { finishGem() }
                     talk = .talk
                 },
                 onProfile: { path.append(.profile) },
@@ -242,46 +262,64 @@ struct RootView: View {
                 isFront: isHomeInFront,
                 onOpen: reveal,
                 onTrayVisibility: { trayVisible = $0 },
-                pendingJump: jumpLanded ? nil : pendingJump,
+                pendingGem: gemLanded ? nil : (pendingGem ?? welcomeReward),
                 previewGems: previewGems,
-                jumpImpact: jumpImpact,
-                onJumpTarget: { jumpTarget = $0 }
+                gemImpact: gemImpact,
+                onGemTarget: { gemTarget = $0 },
+                tourID: tourID,
+                onTourTarget: { tourTargets[$0] = $1 }
             )
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .profile:
                     ProfileScreen(onReplayOnboarding: { onboarding = .name }, onStates: { states = true })
+                case .appIcon:
+                    AppIconScreen()
                 }
             }
         }
     }
 
-    private func landJump(_ impact: JumpImpact) {
-        if let pendingJump, pendingJump.slotID == nil {
+    /// Hide the earned Gem while the first sticker is still being peeled, without showing a loader.
+    private var welcomeReward: GemReward? {
+        guard let id = store.welcomeRevealID, store.welcomeGemLandedID != id,
+              let slot = store.welcomeSticker(id: id) else { return nil }
+        return GemReward(slotID: id, loadingStarted: slot.keptAt ?? .distantPast, isWelcome: true)
+    }
+
+    private func landGem(_ impact: GemImpact) {
+        if let pendingGem, pendingGem.isWelcome, let id = pendingGem.slotID {
+            store.markWelcomeGemLanded(id)
+        }
+        if let pendingGem, pendingGem.slotID == nil {
             if let gems = previewGems, calendar.isDate(gems.day, inSameDayAs: impact.day) {
                 previewGems?.count = gems.count + 1
             } else {
                 previewGems = PreviewGems(day: impact.day, count: 1)
             }
         }
-        jumpLanded = true
-        jumpImpact = impact
+        gemLanded = true
+        gemImpact = impact
     }
 
-    private func finishJump() {
-        pendingJump = nil
-        landingJump = false
-        jumpLanded = false
+    private func finishGem() {
+        // An overnight reveal can finish without contacting today's ticket.
+        if let pendingGem, pendingGem.isWelcome, !gemLanded, let id = pendingGem.slotID {
+            store.markWelcomeGemLanded(id)
+        }
+        pendingGem = nil
+        landingGem = false
+        gemLanded = false
     }
 
     private var isHomeInFront: Bool {
-        talk == nil && revealing == nil && onboarding == nil && !states && !goldenTicketDemo && !life && !firstRun && !trayVisible && !paywall && path.isEmpty
+        talk == nil && revealing == nil && onboarding == nil && !states && !goldenTicketDemo && !life && !firstRun && !trayVisible && !paywall && tourID == nil && path.isEmpty
     }
 
     private var welcomeAction: WelcomeAction? {
-        guard isHomeInFront, pendingJump == nil, homeMomentID == nil, scenePhase == .active, store.saveError == nil,
+        guard isHomeInFront, pendingGem == nil, homeMomentID == nil, scenePhase == .active, store.saveError == nil,
               let id = store.welcomeRevealID, let slot = store.welcomeSticker(id: id) else { return nil }
-        if slot.isOpen { return .showPlans(id) }
+        if slot.isOpen { return welcomeReward == nil ? .showTour(id) : .awardGem(id) }
         if let until = slot.until, until <= .now { return .reveal(id) }
         return nil
     }
@@ -299,12 +337,17 @@ struct RootView: View {
         switch welcomeAction {
         case let .reveal(id):
             if let sticker = store.welcomeSticker(id: id) { reveal(sticker) }
-        case let .showPlans(id):
-            // Reveal stays above Home for two beats after handoff; wait for its final fade, too.
+        case let .awardGem(id):
+            // The sticker has settled. Let the reveal overlay finish fading before the reward.
             do { try await Task.sleep(for: .milliseconds(280)) } catch { return }
-            guard welcomeAction == .showPlans(id) else { return }
-            paywall = true
-            store.didShowWelcomePaywall(for: id)
+            guard welcomeAction == .awardGem(id), let reward = welcomeReward else { return }
+            previewGems = nil
+            pendingGem = reward
+            landingGem = true
+        case let .showTour(id):
+            do { try await Task.sleep(for: .milliseconds(280)) } catch { return }
+            guard welcomeAction == .showTour(id) else { return }
+            tourID = id
         case nil:
             break
         }
@@ -354,17 +397,25 @@ struct RootView: View {
         case "talk": talk = .previewTalk
         case "micoff": talk = .micOff
         case "keep": talk = .keep
-        case "jump":
+        case "gem":
             Task {
                 // Give the simulator launch screen time to clear before the visual fixture plays.
                 do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
-                pendingJump = JumpReward(slotID: nil, loadingStarted: .now)
-                landingJump = true
+                pendingGem = GemReward(slotID: nil, loadingStarted: .now, peelAt: .now + GushStore.prototypeWait)
+                landingGem = true
             }
         case "reveal":
             let slotID = UserDefaults.standard.string(forKey: "reveal-slot").flatMap(Int.init)
             reveal(store.slots.first { $0.id == slotID } ?? store.slots.first ?? GushStore.midDaySlots[0])
+        case "tour":
+            Task {
+                do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+                // the newest placed sticker leads the grid, as the welcome sticker does after onboarding
+                tourID = store.slots.filter(\.isOpen)
+                    .max { (store.placed[$0.id]?.date ?? .distantPast) < (store.placed[$1.id]?.date ?? .distantPast) }?.id ?? -1
+            }
         case "profile": path = [.profile]
+        case "icon": path = [.profile, .appIcon]
         case "life", "life-moment": life = true
         case "states": states = true
         case "golden-ticket": goldenTicketDemo = true

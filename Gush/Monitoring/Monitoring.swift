@@ -1,42 +1,8 @@
+import OSLog
 import Sentry
 import SwiftUI
 
-/**
- * Crash, hang and performance reports, sent to Sentry (project sphere-ye/gush-ios). They carry
- * timings, frame drops, stack traces and the device model: never recordings, transcripts, names
- * or anything else someone said or wrote in Gush.
- */
-enum Monitoring {
-    /** Where reports go. A DSN only lets the app send to this project, so it's safe in the app. */
-    private static let dsn = "https://5326562d8eb52dc3b3517133987d0734@o4508008392818688.ingest.us.sentry.io/4512572367241216"
-
-    static func start() {
-        SentrySDK.start { options in
-            options.dsn = dsn
-            #if DEBUG
-            options.environment = "development"
-            #else
-            options.environment = "production"
-            #endif
-            // no IP addresses or other personal details
-            options.sendDefaultPii = false
-
-            // Every session is traced and profiled while only TestFlight testers have the app, so
-            // each report of lag or heat comes with data. Lower both (0.1 is a usual start) before
-            // the App Store release.
-            options.tracesSampleRate = 1.0
-            options.configureProfiling = {
-                $0.lifecycle = .trace
-                $0.sessionSampleRate = 1.0
-            }
-            // Apple's own hang, CPU and disk reports from testers' phones, with flame graphs
-            options.enableMetricKit = true
-            // Session Replay stays off: it records the screen, which costs CPU on phones that are
-            // already running hot, and would capture what people wrote.
-        }
-    }
-}
-
+// No SentrySDK.start call. Unconfigured SDK spans are inert.
 extension View {
     /**
      * Measures everything from when this view appears to when it goes: the slow and frozen frames
@@ -110,7 +76,8 @@ private struct MonitoredSpan: ViewModifier {
  * up as issues with counts. Only timings, lengths and reasons: never what anyone said.
  */
 enum StickerReport {
-    /** how long a stand-in sticker makes you wait, for comparing with how long generation took */
+    private static let timing = Logger(subsystem: "dev.pipper.gush", category: "StickerTiming")
+    /** Compare time from save to artwork against the demo wait. */
     private static let window = GushStore.prototypeWait
 
     static func start(_ slot: DaySlot, resumed: Bool) -> Span {
@@ -136,9 +103,12 @@ enum StickerReport {
     }
 
     /** Call once the sticker's saved, or hasn't been: only a saved one counts as ready. */
-    static func finish(_ trace: Span, slot: DaySlot, resumed: Bool, result: Result) {
+    static func finish(_ trace: Span, slot: DaySlot, resumed: Bool, result: Result, personalized: Bool = false) {
         if let kept = slot.keptAt {
             let took = Date.now.timeIntervalSince(kept)
+            if result == .saved && personalized {
+                timing.info("Artwork ready after \(took, privacy: .public)s, resumed: \(resumed, privacy: .public)")
+            }
             seconds(trace, "kept_to_result", took)
             if result == .saved { trace.setTag(value: took <= window ? "yes" : "no", key: "within_two_minutes") }
         }

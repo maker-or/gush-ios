@@ -87,7 +87,7 @@ struct GoldenTicketView: View {
             .accessibilityRepresentation {
                 if sockets != nil {
                     accessibilityTitle
-                        .accessibilityValue(completed == 1 ? Text("1 Jump") : Text("\(completed) Jumps"))
+                        .accessibilityValue(completed == 1 ? Text("1 Gem") : Text("\(completed) Gems"))
                         .accessibilityIdentifier("sheetDate")
                 } else {
                     accessibilityTitle
@@ -142,7 +142,7 @@ struct GoldenTicketView: View {
             // Home's ticket: golden once the foil is on, with the count kept as its value
             if isGolden, let claimedTime { return Text("Golden Ticket for \(day), claimed at \(claimedTime).") }
             if isGolden { return Text("Golden Ticket for \(day).") }
-            return Text("Ticket for \(day), \(progress.completed) of \(progress.goal) Jumps.")
+            return Text("Ticket for \(day), \(progress.completed) of \(progress.goal) Gems.")
         }
         if progress.state == .golden {
             if let claimedTime { return Text("Golden Ticket for \(day), claimed at \(claimedTime).") }

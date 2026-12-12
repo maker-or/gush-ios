@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A locked note in ink, with the sign-in sheet as the paper.
+/// A locked note in ink, with the privacy sheet as the paper.
 struct PrivacySticker: View {
     var body: some View {
         Canvas { context, size in
