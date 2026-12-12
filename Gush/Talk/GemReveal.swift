@@ -165,7 +165,7 @@ struct GemSequence: View {
         GeometryReader { geometry in
             let landing = landed ?? landing ?? GemLanding(
                 rect: CGRect(x: geometry.size.width / 2 - 26, y: geometry.size.height * 0.24, width: 52, height: 52),
-                cut: .brilliant, completesGoal: false, day: .now)
+                cut: .brilliant, color: TicketTokens.gem(at: 0, golden: 0), completesGoal: false, day: .now)
             let motion = GemMotion(canvas: geometry.size, target: landing.rect)
             TimelineView(.animation) { timeline in
                 let elapsed = timeline.date.timeIntervalSince(reward.loadingStarted)
@@ -173,7 +173,7 @@ struct GemSequence: View {
                 if reward.isWelcome {
                     welcome(motion: motion, landing: landing, elapsed: time ?? 0)
                 } else if reduceMotion {
-                    still(motion: motion, cut: landing.cut, time: time, elapsed: elapsed)
+                    still(motion: motion, landing: landing, time: time, elapsed: elapsed)
                 } else {
                     sequence(motion: motion, landing: landing, time: time ?? 0, elapsed: elapsed)
                 }
@@ -257,14 +257,14 @@ struct GemSequence: View {
         return ZStack {
             OnboardingPaper.color.opacity(enter * (1 - fade))
             if reduceMotion {
-                RewardGem(cut: landing.cut)
+                RewardGem(cut: landing.cut, color: landing.color)
                     .frame(width: motion.width, height: motion.width * GemMotion.aspect)
                     .position(x: motion.center.x, y: motion.center.y - motion.lift)
                     .opacity(enter * (1 - fade))
             } else {
                 GemSparks(motion: motion, landing: landing, time: time, landed: contact)
-                if !contact, time >= GemMotion.pop { gem(landing.cut, motion: motion, time: time) }
-                GemStardust(motion: motion, color: landing.cut.color, time: time)
+                if !contact, time >= GemMotion.pop { gem(landing, motion: motion, time: time) }
+                GemStardust(motion: motion, color: landing.color, time: time)
             }
             Text("your first Gem")
                 .font(.largeTitle.weight(.semibold))
@@ -279,13 +279,13 @@ struct GemSequence: View {
     }
 
     /** Reduce Motion: the gem and its name, then a fade to Home with the gem already in place. */
-    private func still(motion: GemMotion, cut: GemCut, time: Double?, elapsed: Double) -> some View {
+    private func still(motion: GemMotion, landing: GemLanding, time: Double?, elapsed: Double) -> some View {
         ZStack {
             if time == nil {
                 GemSurface(elapsed: elapsed, time: 0, still: true)
             } else {
                 GemSurface(elapsed: .infinity, time: GemMotion.swallowed, still: true)
-                RewardGem(cut: cut)
+                RewardGem(cut: landing.cut, color: landing.color)
                     .frame(width: motion.width, height: motion.width * GemMotion.aspect)
                     .position(x: motion.center.x, y: motion.center.y - motion.lift)
                 title.position(motion.titleCenter)
@@ -307,8 +307,8 @@ struct GemSequence: View {
                     .opacity(sky)
             }
             GemSparks(motion: motion, landing: landing, time: time, landed: contact)
-            if !contact, time > GemMotion.pop { gem(landing.cut, motion: motion, time: time) }
-            GemStardust(motion: motion, color: landing.cut.color, time: time)
+            if !contact, time > GemMotion.pop { gem(landing, motion: motion, time: time) }
+            GemStardust(motion: motion, color: landing.color, time: time)
             if titleIn > 0, titleOut < 1 {
                 title
                     .scaleEffect(0.5 + 0.5 * titleIn - 0.14 * titleOut)
@@ -319,11 +319,11 @@ struct GemSequence: View {
         .opacity(missed ? 1 - GemMotion.ramp(time, GemMotion.contact, GemMotion.contact + 0.35) : 1)
     }
 
-    @ViewBuilder private func gem(_ cut: GemCut, motion: GemMotion, time: Double) -> some View {
+    @ViewBuilder private func gem(_ landing: GemLanding, motion: GemMotion, time: Double) -> some View {
         let pose = motion.pose(at: time)
         let taken = motion.taken(at: time)
         if taken < 1 {
-            RewardGem(cut: cut)
+            RewardGem(cut: landing.cut, color: landing.color)
                 .frame(width: pose.width, height: pose.width * pose.aspect)
                 // it comes apart from the top, along a soft edge the shards hide
                 .mask {
@@ -337,7 +337,7 @@ struct GemSequence: View {
         }
         if case let rebuilt = motion.rebuilt(at: time), rebuilt > 0 {
             let size = motion.target.width
-            RewardGem(cut: cut)
+            RewardGem(cut: landing.cut, color: landing.color)
                 .frame(width: size, height: size)
                 .brightness(0.18 * (1 - rebuilt))
                 .mask(alignment: .bottom) { Rectangle().frame(height: size * rebuilt) }
@@ -384,7 +384,7 @@ private struct GemSparks: View {
     }
 
     private var palette: [Color] {
-        [landing.cut.color, landing.cut.color.mix(with: .white, by: 0.45), Color(red: 0.72, green: 0.61, blue: 0.97)]
+        [landing.color, landing.color.mix(with: .white, by: 0.45), landing.color.mix(with: .black, by: 0.18)]
     }
 
     private func glow(in context: GraphicsContext) {
@@ -395,7 +395,7 @@ private struct GemSparks: View {
         let radius = motion.width * 1.05
         context.fill(Path(ellipseIn: CGRect(x: middle.x - radius, y: middle.y - radius, width: radius * 2, height: radius * 2)),
                      with: .radialGradient(Gradient(colors: [.white.opacity(0.95 * strength),
-                                                             landing.cut.color.opacity(0.20 * strength), .clear]),
+                                                             landing.color.opacity(0.20 * strength), .clear]),
                                            center: middle, startRadius: 0, endRadius: radius))
     }
 
@@ -423,7 +423,7 @@ private struct GemSparks: View {
         let size = motion.target.width
         let middle = CGPoint(x: motion.target.midX, y: motion.target.midY)
         let white = Color.white
-        let tint = landing.cut.color.mix(with: .white, by: 0.35)
+        let tint = landing.color.mix(with: .white, by: 0.35)
         star(in: context, at: CGPoint(x: middle.x - size * 0.22, y: middle.y - size * 0.24), age: age - 0.10,
              length: 0.56, radius: size * 0.34, turn: 45, glow: tint, color: white)
         for (index, (angle, distance)) in [(-25.0, 0.78), (200.0, 0.74), (95.0, 0.70)].enumerated() {

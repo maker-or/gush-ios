@@ -1,9 +1,9 @@
 import SwiftUI
 
+/** A Gem: its cut gives the shape; its colour comes from the ticket it sits on. */
 struct RewardGem: View {
     let cut: GemCut
-
-    private var color: Color { cut.color }
+    let color: Color
 
     var body: some View {
         Canvas { context, size in
@@ -96,19 +96,6 @@ enum GemCut: Equatable {
     static func socket(at index: Int) -> Self {
         let sequence: [Self] = [.brilliant, .hexagon, .heart, .sapphire, .marquise, .octagon, .triangle, .kite]
         return sequence[index % sequence.count]
-    }
-
-    var color: Color {
-        switch self {
-        case .brilliant: Color(red: 0.68, green: 0.25, blue: 0.92)
-        case .heart: Color(red: 0.92, green: 0.18, blue: 0.50)
-        case .marquise: Color(red: 1, green: 0.72, blue: 0.13)
-        case .triangle: Color(red: 0.98, green: 0.37, blue: 0.14)
-        case .octagon: Color(red: 0.45, green: 0.71, blue: 0.18)
-        case .hexagon: Color(red: 0.16, green: 0.72, blue: 0.61)
-        case .sapphire: Color(red: 0.22, green: 0.43, blue: 0.90)
-        case .kite: Color(red: 0.80, green: 0.27, blue: 0.40)
-        }
     }
 
     var crown: CGPoint {

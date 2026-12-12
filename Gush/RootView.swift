@@ -177,7 +177,7 @@ struct RootView: View {
                 GeometryReader { geometry in
                     let origin = geometry.frame(in: .global).origin
                     let landing = gemTarget.map {
-                        GemLanding(rect: $0.rect.offsetBy(dx: -origin.x, dy: -origin.y), cut: $0.cut,
+                        GemLanding(rect: $0.rect.offsetBy(dx: -origin.x, dy: -origin.y), cut: $0.cut, color: $0.color,
                                     completesGoal: $0.completesGoal, day: $0.day, receives: $0.receives)
                     }
                     GemSequence(reward: pendingGem, landing: landing, onContact: landGem, onFinished: finishGem)

@@ -46,7 +46,7 @@ struct GemStardust: View {
     private func shards(in context: GraphicsContext) {
         guard time > GemMotion.depart, time < GemMotion.contact + 0.1 else { return }
         let from = motion.pose(at: GemMotion.depart)
-        let colors = [color, color.mix(with: .white, by: 0.5), color.mix(with: .black, by: 0.22), Color(red: 0.62, green: 0.70, blue: 1), .white]
+        let colors = [color, color.mix(with: .white, by: 0.5), color.mix(with: .black, by: 0.22), color.mix(with: .white, by: 0.25), .white]
         var random = SplitMix(seed: 23)
         for index in 0..<170 {
             let v = random.next()

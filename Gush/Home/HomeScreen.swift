@@ -181,7 +181,7 @@ struct HomeScreen: View {
                     GeometryReader { geometry in
                         let rect = geometry[target.bounds].offsetBy(dx: geometry.frame(in: .global).minX,
                                                                     dy: geometry.frame(in: .global).minY)
-                        let destination = GemLanding(rect: rect, cut: target.cut, completesGoal: target.completesGoal,
+                        let destination = GemLanding(rect: rect, cut: target.cut, color: target.color, completesGoal: target.completesGoal,
                                                       day: target.day, receives: target.receives)
                         Color.clear
                             .onChange(of: destination, initial: true) { _, value in onGemTarget(value) }

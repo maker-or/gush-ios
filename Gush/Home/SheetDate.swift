@@ -113,11 +113,13 @@ struct HomeDailyTicket: View {
         let diameter = gems.layout.width * scale
         return ForEach(0..<max(gems.layout.count, gems.target + 1), id: \.self) { index in
             let cut = GemCut.socket(at: index)
+            // the gems turn with the ticket: they go lavender as the foil spreads over a finished day
+            let color = TicketTokens.gem(at: index, golden: gems.completed >= gems.goal ? Double(recoil.foil) : 0)
             let isExtra = index == gems.goal
             let filled = isExtra ? gems.extra > 0 : index < gems.completed
             let pose = recoil.gem(at: index, landed: gems.landed)
             Group {
-                if filled { RewardGem(cut: cut) } else { Color.clear }
+                if filled { RewardGem(cut: cut, color: color) } else { Color.clear }
             }
             .frame(width: diameter, height: diameter)
             .scaleEffect(x: 1 / pose.stretch, y: pose.stretch, anchor: .bottom)
@@ -133,7 +135,10 @@ struct HomeDailyTicket: View {
             }
             .anchorPreference(key: GemLandingAnchor.self, value: .bounds) {
                 gems.target == index
-                    ? GemLandingAnchor.Location(bounds: $0, cut: cut, completesGoal: gems.landingCompletesGoal,
+                    // it lands on the ticket as it is now: paper, or foil for a bonus gem after the goal
+                    ? GemLandingAnchor.Location(bounds: $0, cut: cut,
+                                                 color: TicketTokens.gem(at: index, golden: gems.completed >= gems.goal ? 1 : 0),
+                                                 completesGoal: gems.landingCompletesGoal,
                                                  day: date, receives: gems.expectsGem) : nil
             }
             .position(x: size.width / 2 + gems.layout.offset(for: index) * scale,
@@ -211,6 +216,8 @@ struct TicketGemLayout {
 struct GemLanding: Equatable {
     let rect: CGRect
     let cut: GemCut
+    /** the ticket's shade where it lands */
+    let color: Color
     /** it's the last gem the day needs */
     let completesGoal: Bool
     /** the ticket's day */
@@ -229,6 +236,7 @@ struct GemLandingAnchor: PreferenceKey {
     struct Location {
         let bounds: Anchor<CGRect>
         let cut: GemCut
+        let color: Color
         let completesGoal: Bool
         let day: Date
         let receives: Bool
