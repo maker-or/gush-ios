@@ -40,11 +40,9 @@ Checked items describe the current app. Open items are follow-ups or ideas to co
 
 [OnboardingFlow](Gush/Onboarding/OnboardingFlow.swift#L43) · [RootView](Gush/RootView.swift#L134) · [TalkButton](Gush/Home/TalkButton.swift#L18)
 
-- [ ] Replace the generic introduction with a short demonstration using the actual ticket, gem, mic and sticker sheet. Explain “Talk now. Earn a Gem. Peel a sticker and tap it to listen again.”
 - [x] ~~Replace simulated Apple sign-in and the new-phone recovery promise with on-device privacy information.~~
 - [x] ~~Keep the commitment and time selection steps. Continue stays visible, and confirmation uses a checkmark and the selected daily count.~~
 - [x] ~~Teach the control people will use again. The welcome uses the default glass Talk pill and Home uses the mic variant. Reuse the Home variant, hold feedback and wording in both.~~
-- [ ] Offer a way to explore Home without recording. Denying the mic currently returns the user to a mandatory recording step. Keep Settings recovery and make the first real save eligible for the welcome treatment later.
 - [x] ~~Move icon customization to Profile or after the first replay. Today it separates the save from the reward and can bring up a system dialog.~~
 - [x] ~~Let the first recording play the same gem sequence as subsequent recordings. Give the first Gem its own reveal after sticker placement. Hold its ticket slot empty until the Gem lands, then present plans.~~
 - [ ] Explain the exception with “Your first sticker is ready” once it really is. If artwork is still processing, show that state before starting the reveal.
@@ -55,7 +53,6 @@ Checked items describe the current app. Open items are follow-ups or ideas to co
 [TalkScreen](Gush/Talk/TalkScreen.swift#L57) · [GemReveal](Gush/Talk/GemReveal.swift#L85) · [RootView](Gush/RootView.swift#L155) · [GushStore](Gush/Model/GushStore.swift#L291)
 
 - [ ] Distinguish requesting permission, connecting the microphone, actively recording, paused and saving. Show recording feedback only after capture actually starts.
-- [ ] Explain that the checkmark saves immediately. The close button dismisses and discards. Confirm discard once someone has recorded meaningful audio.
 - [x] ~~Persist promptly on Done. The settling screen currently sleeps for 320 ms or 1 s before calling save, and waits for an active scene. Let the animation run independently of durability.~~
 - [x] ~~Prewarm at capture start, reuse the session for the transcript, and grant the Gem only after a successful save.~~
 - [x] ~~Grant one Gem for each saved recording and animate it into the ticket.~~
