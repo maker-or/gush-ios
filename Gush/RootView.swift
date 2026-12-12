@@ -148,7 +148,6 @@ struct RootView: View {
                     withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.25)) { revealing = nil }
                 }
                 .transition(.opacity)
-                .monitored("Peel", operation: "ui.peel")
             }
         }
         .overlay {
