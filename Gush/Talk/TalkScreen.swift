@@ -17,7 +17,7 @@ struct TalkScreen: View {
     /** Welcome records a real sticker, ready for its reveal after setup. */
     var onWelcomeRecording: ((Int) -> Void)? = nil
 
-    var onJumpSaved: ((JumpReward) -> Void)? = nil
+    var onGemSaved: ((GemReward) -> Void)? = nil
 
     enum Phase: Equatable { case talking, settling, words }
 
@@ -62,12 +62,12 @@ struct TalkScreen: View {
                 WordsBack(lines: Self.script, lit: Self.litLine, ink: talkInk, onDone: beginSettling)
                     .transition(.opacity)
             case .settling:
-                JumpLoadingScreen(startedAt: loadingStarted)
+                GemLoadingScreen(startedAt: loadingStarted)
                     .transition(.opacity)
                     .task(id: scenePhase == .active ? saveAttempt : nil) {
                         guard scenePhase == .active, recordingError == nil else { return }
                         do {
-                            try await Task.sleep(for: .milliseconds(onJumpSaved == nil ? 1000 : 320))
+                            try await Task.sleep(for: .milliseconds(onGemSaved == nil ? 1000 : 320))
                         } catch { return }
                         saveRecording()
                     }
@@ -305,8 +305,9 @@ struct TalkScreen: View {
             }
         }
         stuck = true
-        if let onJumpSaved {
-            onJumpSaved(JumpReward(slotID: savedSlot, loadingStarted: loadingStarted))
+        if let onGemSaved {
+            let peelAt = savedSlot.flatMap(store.peelDeadline(id:)) ?? (isPreview ? .now + GushStore.prototypeWait : nil)
+            onGemSaved(GemReward(slotID: savedSlot, loadingStarted: loadingStarted, peelAt: peelAt))
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) { dismiss() }

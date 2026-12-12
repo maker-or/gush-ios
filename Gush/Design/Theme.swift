@@ -14,6 +14,8 @@ enum Gush {
     static let raised = Color.white
     /** words on screens with their own palette (Talk, Reveal) */
     static let text = Color(red: 0x04 / 255, green: 0x1A / 255, blue: 0x2E / 255)
+    static let glassViolet = Color(red: 0x7E / 255, green: 0x6F / 255, blue: 0xD0 / 255)
+    static let peelInk = Color(red: 0.25, green: 0.13, blue: 0.46)
     static let yellow = Color(red: 1, green: 0.949, blue: 0)
     /** the accent: the date's blue, for the one thing to press, toggles and links */
     static let accent = Color(red: 0x14 / 255, green: 0x86 / 255, blue: 0xC8 / 255)

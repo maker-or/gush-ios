@@ -4,7 +4,7 @@ import SwiftUI
 @main
 struct GushApp: App {
     init() {
-        Monitoring.start()
+        // Leave remote diagnostics disabled. Generation timing stays on the device.
         StickerFonts.register()
     }
 

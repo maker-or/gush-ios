@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct JumpGem: View {
+struct RewardGem: View {
     let cut: GemCut
 
     private var color: Color { cut.color }

@@ -16,11 +16,13 @@ struct HomeScreen: View {
     /** A ready sticker was picked in the tray. */
     var onOpen: (DaySlot) -> Void = { _ in }
     var onTrayVisibility: (Bool) -> Void = { _ in }
-    var pendingJump: JumpReward?
+    var pendingGem: GemReward?
     var previewGems: PreviewGems?
     /** the last gem to land: the ticket takes the knock, and the stickers cheer for a finished day */
-    var jumpImpact: JumpImpact?
-    var onJumpTarget: (JumpLanding) -> Void = { _ in }
+    var gemImpact: GemImpact?
+    var onGemTarget: (GemLanding) -> Void = { _ in }
+    var tourID: Int?
+    var onTourTarget: (HomeTip, CGRect) -> Void = { _, _ in }
     @State private var queuePresented = false
     @State private var queuedReveal: DaySlot?
 
@@ -128,7 +130,7 @@ struct HomeScreen: View {
         GeometryReader { geo in
             let canvas = geo.size
             let cell = Self.cellWidth(in: canvas.width)
-            let goal = GushStore.dailyTalkGoal(saved: savedGoal, legacyReminders: legacyReminders)
+            let goal = store.commitment(on: .now, calendar: .current, fallback: configuredGoal)
             let ticketScale = min(324, max(0, canvas.width - 48)) / TicketTokens.width
             let gemHeight = TicketGemLayout(goal: goal).bottom * ticketScale + 44
             let ticketSlotHeight = max(gemHeight, min(400, canvas.height * 0.46))
@@ -174,15 +176,15 @@ struct HomeScreen: View {
                 }
             }
             .frame(width: canvas.width, height: canvas.height, alignment: .topLeading)
-            .overlayPreferenceValue(JumpLandingAnchor.self) { target in
+            .overlayPreferenceValue(GemLandingAnchor.self) { target in
                 if let target {
                     GeometryReader { geometry in
                         let rect = geometry[target.bounds].offsetBy(dx: geometry.frame(in: .global).minX,
                                                                     dy: geometry.frame(in: .global).minY)
-                        let destination = JumpLanding(rect: rect, cut: target.cut, completesGoal: target.completesGoal,
+                        let destination = GemLanding(rect: rect, cut: target.cut, completesGoal: target.completesGoal,
                                                       day: target.day, receives: target.receives)
                         Color.clear
-                            .onChange(of: destination, initial: true) { _, value in onJumpTarget(value) }
+                            .onChange(of: destination, initial: true) { _, value in onGemTarget(value) }
                     }
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -199,7 +201,7 @@ struct HomeScreen: View {
                     .onEnded { _ in pinchFired = false }
             )
         }
-        .onChange(of: jumpImpact) { _, impact in
+        .onChange(of: gemImpact) { _, impact in
             if impact?.completesGoal == true, !reduceMotion { cheers += 1 }
         }
         .background {
@@ -282,6 +284,9 @@ struct HomeScreen: View {
             }
         }
         .frame(width: cell, height: cell)
+        .onGeometryChange(for: CGRect?.self) { geo in
+            tourID == slot.id ? geo.frame(in: .global) : nil
+        } action: { if let rect = $0 { onTourTarget(.sticker, rect) } }
         .modifier(Cheer(trigger: cheers, delay: 1.0 + 0.07 * Double(gridIDs.firstIndex(of: slot.id) ?? 0)))
         .contentShape(.rect)
         .onTapGesture { if moving == nil { open(slot.id) } }
@@ -400,7 +405,7 @@ struct HomeScreen: View {
     private func dateTicket(sheetEdge: CGFloat) -> some View {
         TimelineView(.everyMinute) { context in
             HomeDailyTicket(date: context.date, isVisible: isFront && picked == nil,
-                            pendingJump: pendingJump, previewGems: previewGems, impact: jumpImpact)
+                            pendingGem: pendingGem, previewGems: previewGems, impact: gemImpact)
                 .frame(height: 470, alignment: .top)
         }
         .mask(alignment: .top) {
@@ -422,8 +427,18 @@ struct HomeScreen: View {
         }
     }
 
+    private var configuredGoal: Int {
+        GushStore.dailyTalkGoal(saved: savedGoal, legacyReminders: legacyReminders)
+    }
+
     private var collectibleCount: some View {
-        let count = store.earnedCollectibleCount
+        TimelineView(.everyMinute) { context in
+            streakBadge(store.ticketStreak(asOf: context.date, calendar: .current,
+                                           fallbackGoal: configuredGoal, excluding: pendingGem?.slotID))
+        }
+    }
+
+    private func streakBadge(_ count: Int) -> some View {
         return Text("\(Image(systemName: "ticket"))  \(count.formatted())")
             .font(.subheadline.weight(.semibold))
             .monospacedDigit()
@@ -433,7 +448,7 @@ struct HomeScreen: View {
             .frame(minHeight: 44)
             .glassEffect(.regular, in: .capsule)
             .accessibilityIdentifier("collectibleCount")
-            .accessibilityLabel("Collectibles earned")
+            .accessibilityLabel("Current ticket streak")
             .accessibilityValue(Text(count, format: .number))
     }
 
@@ -442,6 +457,13 @@ struct HomeScreen: View {
             dateTicket(sheetEdge: ticketSlotHeight - Self.ticketOffset)
                 .padding(.horizontal, 24)
                 .frame(height: ticketSlotHeight, alignment: .top)
+                .onGeometryChange(for: CGRect?.self) { geo in
+                    guard tourID != nil else { return nil }
+                    let frame = geo.frame(in: .global)
+                    let width = min(324, frame.width - 48)
+                    return CGRect(x: frame.midX - width / 2, y: frame.minY, width: width,
+                                  height: frame.height - Self.ticketOffset)
+                } action: { if let rect = $0 { onTourTarget(.ticket, rect) } }
                 .offset(y: Self.ticketOffset)
             stickerPanel(cell: cell)
         }
@@ -520,6 +542,9 @@ struct HomeScreen: View {
 
     private var talkFooter: some View {
         TalkPill(pressing: $talking, style: .mic, onTalk: onTalk)
+            .onGeometryChange(for: CGRect?.self) { geo in
+                tourID == nil ? nil : geo.frame(in: .global)
+            } action: { if let rect = $0 { onTourTarget(.mic, rect) } }
             .offset(y: 6) // tight in the footer: the sheet gets the space instead
             .frame(maxWidth: .infinity)
             .frame(height: 76)

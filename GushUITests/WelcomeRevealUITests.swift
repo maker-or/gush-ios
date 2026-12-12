@@ -2,9 +2,9 @@ import XCTest
 
 @MainActor
 final class WelcomeRevealUITests: XCTestCase {
-    func testFirstRecordingGoesThroughSetupAndPlacementBeforeThePlansSheet() {
+    func testFirstRecordingShowsStickerThenGemThenPlans() {
         let app = XCUIApplication()
-        app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString, "-screen", "moment", "-dailyTalkGoal", "1"]
+        app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString, "-screen", "moment", "-dailyTalkGoal", "2"]
         app.launch()
 
         let talk = app.buttons["welcomeHoldToTalk"]
@@ -39,13 +39,16 @@ final class WelcomeRevealUITests: XCTestCase {
         let sticker = app.buttons["daySticker-1000"]
         XCTAssertTrue(sticker.waitForExistence(timeout: 8), "The newly revealed sticker lands on Home")
         XCTAssertFalse(plans.exists, "Give the user a moment to see the sticker on Home")
-        XCTAssertTrue(plans.waitForExistence(timeout: 8), "The plans sheet appears only after placement")
+        let reward = app.descendants(matching: .any)["welcomeGemReveal"]
+        XCTAssertTrue(reward.waitForExistence(timeout: 6))
+        XCTAssertEqual(reward.label, "your first Gem")
+        XCTAssertFalse(plans.exists)
+        XCTAssertTrue(plans.waitForExistence(timeout: 9), "The plans sheet waits for the Gem to land")
         app.buttons["Close"].tap()
         XCTAssertTrue(sticker.waitForExistence(timeout: 5))
         let ticket = app.descendants(matching: .any)["sheetDate"]
-        // a finished day is announced as golden; its count is the value
-        XCTAssertTrue(ticket.label.hasPrefix("Golden Ticket for "), ticket.label)
-        XCTAssertEqual(ticket.value as? String, "1 Jump")
+        XCTAssertTrue(ticket.label.hasSuffix("1 of 2 Gems."), ticket.label)
+        XCTAssertEqual(ticket.value as? String, "1 Gem")
         XCTAssertFalse(plans.exists)
     }
 }

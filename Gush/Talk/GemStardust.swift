@@ -2,7 +2,7 @@ import SwiftUI
 
 // The gem comes apart into shards that stream over to the ticket and build it again in its socket.
 
-extension JumpMotion {
+extension GemMotion {
     /** It comes out of the pop and floats, long enough to read, then comes apart. */
     func pose(at time: Double) -> Pose {
         let seed = width * 0.22
@@ -33,8 +33,8 @@ extension JumpMotion {
 }
 
 /// The shards themselves, drawn over the gem.
-struct JumpStardust: View {
-    let motion: JumpMotion
+struct GemStardust: View {
+    let motion: GemMotion
     let color: Color
     let time: Double
 
@@ -44,8 +44,8 @@ struct JumpStardust: View {
     }
 
     private func shards(in context: GraphicsContext) {
-        guard time > JumpMotion.depart, time < JumpMotion.contact + 0.1 else { return }
-        let from = motion.pose(at: JumpMotion.depart)
+        guard time > GemMotion.depart, time < GemMotion.contact + 0.1 else { return }
+        let from = motion.pose(at: GemMotion.depart)
         let colors = [color, color.mix(with: .white, by: 0.5), color.mix(with: .black, by: 0.22), Color(red: 0.62, green: 0.70, blue: 1), .white]
         var random = SplitMix(seed: 23)
         for index in 0..<170 {
@@ -53,16 +53,16 @@ struct JumpStardust: View {
             let reach = v < 0.3 ? 0.36 + 0.4 * v : 0.48 * (1 - (v - 0.3) / 0.7)
             let u = (random.next() * 2 - 1) * reach
             let (r1, r2, r3, r4) = (random.next(), random.next(), random.next(), random.next())
-            let leave = JumpMotion.depart + 0.40 * v * 0.94 + 0.05 * r1
-            let t = JumpMotion.ramp(time, leave, leave + 0.56 + 0.14 * r2)
+            let leave = GemMotion.depart + 0.40 * v * 0.94 + 0.05 * r1
+            let t = GemMotion.ramp(time, leave, leave + 0.56 + 0.14 * r2)
             guard t > 0, t < 1 else { continue }
             let start = CGPoint(x: from.point.x + u * from.width, y: from.point.y + (v - 0.5) * from.width * from.aspect)
             let end = CGPoint(x: motion.target.midX + u * motion.target.width * 0.7, y: motion.target.midY + (0.5 - v) * motion.target.width * 0.6)
             let swing = -motion.side * (120 + 90 * r3)
             let a = CGPoint(x: start.x + swing, y: start.y - 20 - 60 * r4)
             let b = CGPoint(x: end.x + swing * 0.55 + 50 * (r1 - 0.5), y: end.y - 150 - 70 * r2)
-            let moved = JumpMotion.smooth(pow(t, 0.92))
-            let point = JumpMotion.bezier(start, a, b, end, moved)
+            let moved = GemMotion.smooth(pow(t, 0.92))
+            let point = GemMotion.bezier(start, a, b, end, moved)
             let twinkle = 0.75 + 0.25 * sin(time * 26 + Double(index))
             let size = (6 + 10 * r3) * (1 - 0.62 * moved) * min(1, t * 7) * twinkle
             var facet = context
@@ -75,7 +75,7 @@ struct JumpStardust: View {
         }
         // where they're gathering: a faint haze, gone before the gem is whole
         let filling = motion.rebuilt(at: time)
-        let strength = 0.5 * sin(.pi * min(1, filling * 1.15 + 0.05)) * (1 - JumpMotion.ramp(filling, 0.75, 1))
+        let strength = 0.5 * sin(.pi * min(1, filling * 1.15 + 0.05)) * (1 - GemMotion.ramp(filling, 0.75, 1))
         guard strength > 0 else { return }
         let middle = CGPoint(x: motion.target.midX, y: motion.target.midY)
         let radius = motion.target.width * 1.1

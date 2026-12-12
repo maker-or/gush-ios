@@ -72,6 +72,7 @@ struct StatesGallery: View {
         case .hello: "nice to meet you"
         case .intro: "what gush does"
         case .nudges: "check-in routine"
+        case .committed: "daily commitment"
         case .moment: "their first moment"
         case .yourName: "your name"
         case .birthday: "birthday"

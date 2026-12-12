@@ -7,14 +7,21 @@ struct StickerPocket: View {
     let onTap: () -> Void
 
     @State private var pop = 0
+    @State private var previewID: Int?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            let states = slots.map { StickerWaitState(slot: $0, now: timeline.date) }
-            let readyCount = states.count(where: \.isReady)
-            let countdown = states.first { $0.dialTime != nil }
+            // The store orders pending stickers by deadline, including those still being generated.
+            let readyCount = slots.count { ($0.until ?? .distantFuture) <= timeline.date }
+            let timers = slots.filter { ($0.countdownDeadline ?? .distantPast) > timeline.date }
+            let primary = readyCount == 0 ? timers.first : nil
+            let preview = timers.first { $0.id == previewID }
+            let current = preview ?? primary
+            let next = timers.firstIndex { $0.id == current?.id }.map { $0 + 1 } ?? 0
+            let hasNext = next < timers.count
+            let countdown = current.map { StickerWaitState(slot: $0, now: timeline.date) }
             let status = [readyCount > 0 ? "\(readyCount) ready to peel" : nil,
                           countdown?.status].compactMap { $0 }.joined(separator: ", ")
             Button(action: onTap) {
@@ -30,8 +37,30 @@ struct StickerPocket: View {
             .accessibilityIdentifier("pendingStickerQueue")
             .accessibilityLabel("Sticker tray")
             .accessibilityValue("\(slots.count) \(slots.count == 1 ? "sticker" : "stickers"), \(status.isEmpty ? "making your sticker…" : status)")
-            .accessibilityHint("Shows pending and ready stickers")
+            .accessibilityHint(hasNext ? "Swipe up for the next countdown, or tap to open the tray" : "Opens the sticker tray")
+            .accessibilityActions {
+                if hasNext {
+                    Button("Next countdown") { previewID = timers[next].id }
+                }
+            }
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 12)
+                    .onEnded { drag in
+                        let delta = drag.translation
+                        guard abs(delta.height) > abs(delta.width) else { return }
+                        if delta.height < 0, hasNext { previewID = timers[next].id }
+                        else if delta.height > 0 { previewID = nil }
+                    }
+            )
+            .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: previewID)
+            .task(id: previewID) {
+                guard previewID != nil else { return }
+                do { try await Task.sleep(for: .seconds(3)) } catch { return }
+                previewID = nil
+            }
+            .onChange(of: isFront) { _, front in if !front { previewID = nil } }
             .onChange(of: readyCount) { before, after in
+                if after > before { previewID = nil }
                 guard after > before,
                       slots.contains(where: { slot in
                           guard let until = slot.until else { return false }
@@ -44,27 +73,36 @@ struct StickerPocket: View {
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: pop)
     }
 
-    // one capsule at the navigation bar's standard item height, mirroring the
-    // collectible count on the leading side so all three bar items match
     private func readout(countdown: String?, hasReady: Bool) -> some View {
-        let peelInk = Color(red: 0.13, green: 0.40, blue: 0.26)
-        return HStack(spacing: 6) {
-            Text(countdown ?? (hasReady ? "0:00" : "–:––"))
+        let showingPeel = countdown == nil && hasReady
+        return HStack(spacing: 0) {
+            Text(countdown ?? (hasReady ? "Peel" : "Making…"))
                 .monospacedDigit()
+                .foregroundStyle(showingPeel ? Gush.peelInk : Gush.ink)
+                .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
                 .accessibilityIdentifier("stickerQueueTime")
-            if hasReady {
-                Text("Peel").foregroundStyle(peelInk)
-            }
+                .padding(.horizontal, 12)
+                .frame(minWidth: 68, minHeight: 44)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .background {
+                    if showingPeel { Capsule().fill(Gush.glassViolet) }
+                }
             if slots.count > 1 {
                 Text("+\(slots.count - 1)")
+                    .font(.caption.weight(.semibold))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .accessibilityIdentifier("stickerQueueExtra")
+                    .padding(.horizontal, 3)
+                    .frame(width: 32, height: 32)
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .frame(width: 44, height: 44)
             }
         }
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(Gush.ink)
-        .padding(.horizontal, 12)
-        .frame(minHeight: 44)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .contentShape(Rectangle())
     }
 }
 
@@ -73,8 +111,9 @@ struct StickerWaitState {
     private let total: TimeInterval
 
     init(slot: DaySlot, now: Date) {
-        remaining = slot.until?.timeIntervalSince(now)
-        if let until = slot.until, let kept = slot.keptAt {
+        let deadline = slot.countdownDeadline
+        remaining = slot.isGenerating && (deadline ?? .distantPast) <= now ? nil : deadline?.timeIntervalSince(now)
+        if let until = deadline, let kept = slot.keptAt {
             total = max(1, until.timeIntervalSince(kept))
         } else {
             total = GushStore.prototypeWait
@@ -99,56 +138,5 @@ struct StickerWaitState {
         if seconds >= 3600 { return "\(seconds / 3600)h \(seconds % 3600 / 60)m left" }
         if seconds >= 60 { return "\(seconds / 60)m \(seconds % 60)s left" }
         return "\(seconds)s left"
-    }
-}
-
-struct StickerTimerGlass: View {
-    let state: StickerWaitState
-    let diameter: CGFloat
-    var showsReadout = true
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let progress = state.progress ?? 0
-        let scale = diameter / TalkPill.width
-        TalkPillGlass(progress: 0, scale: scale)
-            .frame(width: diameter, height: diameter)
-            .overlay { rim(progress: progress, scale: scale) }
-            .overlay { readout.foregroundStyle(Gush.ink) }
-            .accessibilityHidden(true)
-    }
-
-    private func rim(progress: CGFloat, scale: CGFloat) -> some View {
-        // Center the track between the inner pane and the outside edge of the glass.
-        let inset = TalkPillGlass.paneInset * scale / 2
-        let width = 4.6 * scale
-        let stone = Color(red: 0.46, green: 0.42, blue: 0.36)
-        let tip = Color(red: 0.72, green: 0.66, blue: 0.55)
-        return ZStack {
-            Circle().stroke(stone.opacity(0.18), lineWidth: width)
-            Circle()
-                .trim(from: 0, to: progress)
-                .stroke(AngularGradient(colors: [stone.opacity(0.7), stone, tip], center: .center,
-                                        startAngle: .zero, endAngle: .degrees(Double(max(0.001, progress)) * 360)),
-                        style: StrokeStyle(lineWidth: width, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-        }
-        .padding(inset)
-        .animation(reduceMotion ? nil : .linear(duration: 0.95), value: progress)
-        .allowsHitTesting(false)
-    }
-
-    @ViewBuilder private var readout: some View {
-        if state.isReady && showsReadout {
-            Text("peel")
-                .font(.system(size: diameter * 0.25, weight: .semibold, design: .rounded))
-        } else if showsReadout, let time = state.dialTime {
-            Text(time)
-                .font(.system(size: diameter * 0.29, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-        } else {
-            Image(systemName: state.isReady ? "sparkle" : "hourglass")
-                .font(.system(size: diameter * 0.28, weight: .medium))
-        }
     }
 }

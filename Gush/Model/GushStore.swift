@@ -33,6 +33,11 @@ struct DaySlot: Identifiable, Codable {
     var styleMaterial: String?
     var generatedAt: Date?
     var isWelcomeRecording: Bool?
+    var commitment: Int?
+    var peelAt: Date?
+
+    // A deadline can be visible before artwork exists. Only waiting slots can be peeled.
+    var countdownDeadline: Date? { until ?? (isGenerating ? peelAt : nil) }
 
     var isGenerating: Bool { state == .generating }
     var isPending: Bool { !isOpen }
@@ -78,24 +83,36 @@ final class GushStore {
     var slots: [DaySlot] { opened(on: .now, includeRecentPlacements: true) + waiting }
     var journalDates: [Date] { entries.compactMap(\.date) }
 
-    var earnedCollectibleCount: Int {
-        let calendar = Calendar.current
-        let recordingsByDay = Dictionary(grouping: journalDates, by: calendar.startOfDay(for:))
-        return recordingsByDay.values.count { $0.count >= 4 }
+    func ticketStreak(asOf date: Date, calendar: Calendar, fallbackGoal: Int, excluding pendingID: Int?) -> Int {
+        var streak = TicketStreak(calendar: calendar)
+        for slot in entries where slot.recording != nil && slot.id != pendingID {
+            guard let saved = slot.keptAt ?? slot.date else { continue }
+            streak.record(at: saved, goal: slot.commitment ?? fallbackGoal)
+        }
+        return streak.count(asOf: date)
+    }
+
+    func commitment(on date: Date, calendar: Calendar, fallback: Int) -> Int {
+        ticketGems(on: date, calendar: calendar).first?.commitment ?? fallback
+    }
+
+    private var configuredGoal: Int {
+        Self.dailyTalkGoal(saved: UserDefaults.standard.integer(forKey: Self.dailyTalkGoalKey),
+                           legacyReminders: UserDefaults.standard.integer(forKey: Self.reminderCountKey))
     }
 
     static let dailyTalkGoalKey = "dailyTalkGoal"
     static let reminderCountKey = "nudgesPerDay"
-    static let dailyTalkGoals = 1...10
+    static let dailyTalkGoals = 2...5
     static let defaultDailyTalkGoal = 2
 
     static func dailyTalkGoal(saved: Int, legacyReminders: Int) -> Int {
-        if dailyTalkGoals.contains(saved) { return saved }
-        if dailyTalkGoals.contains(legacyReminders) { return legacyReminders }
-        return defaultDailyTalkGoal
+        let goal = saved > 0 ? saved : legacyReminders
+        guard goal > 0 else { return defaultDailyTalkGoal }
+        return min(dailyTalkGoals.upperBound, max(dailyTalkGoals.lowerBound, goal))
     }
 
-    func ticketJumps(on day: Date, calendar: Calendar) -> [DaySlot] {
+    func ticketGems(on day: Date, calendar: Calendar) -> [DaySlot] {
         entries.filter { slot in
             guard slot.recording != nil, let completed = slot.keptAt ?? slot.date else { return false }
             return calendar.isDate(completed, inSameDayAs: day)
@@ -118,6 +135,7 @@ final class GushStore {
 
     private static let sampleKey = "gushShowTestData"
     private static let profileNameKey = "gushProfileName"
+    private static let welcomeGemKey = "gushWelcomeGemLandedID"
     private static let welcomeRevealKey = "gushWelcomeRevealID"
     private static let gridOrderKey = "gushHomeGridOrder"
     private let profileDefaults: UserDefaults
@@ -151,8 +169,17 @@ final class GushStore {
 
     var onboarded: Bool { profileDefaults.bool(forKey: "onboarded") }
     private(set) var welcomeRevealID: Int?
+    private(set) var welcomeGemLandedID: Int?
+
+    func markWelcomeGemLanded(_ id: Int) {
+        guard id == welcomeRevealID else { return }
+        welcomeGemLandedID = id
+        profileDefaults.set(id, forKey: Self.welcomeGemKey)
+    }
+
     var unplacedWelcomeSticker: DaySlot? { entries.last { $0.isWelcomeRecording == true && !$0.isOpen } }
 
+    func peelDeadline(id: Int) -> Date? { entries.first { $0.id == id }?.peelAt }
     func welcomeSticker(id: Int) -> DaySlot? { entries.first { $0.id == id && $0.isWelcomeRecording == true } }
 
     func finishWelcome(reveal id: Int?) {
@@ -170,7 +197,6 @@ final class GushStore {
     }
 
     static let prototypeWait: TimeInterval = 2 * 60
-    static let shippingWait: TimeInterval = 2 * 60 * 60
 
     /**
      * `waitingFor`: seconds until a sample sticker is ready, to look at the wait (`-screen waiting`,
@@ -180,6 +206,7 @@ final class GushStore {
          directory: URL = RecordingLibrary.defaultDirectory, profileDefaults: UserDefaults = .standard) {
         self.profileDefaults = profileDefaults
         profileName = profileDefaults.string(forKey: Self.profileNameKey)
+        welcomeGemLandedID = profileDefaults.object(forKey: Self.welcomeGemKey) as? Int
         welcomeRevealID = profileDefaults.object(forKey: Self.welcomeRevealKey) as? Int
         gridOrder = (profileDefaults.array(forKey: Self.gridOrderKey) as? [Int] ?? []).filter { $0 >= 0 }
         journalURL = directory.appending(path: "journal.json")
@@ -194,6 +221,11 @@ final class GushStore {
         do {
             let journal = try JSONDecoder().decode(Journal.self, from: Data(contentsOf: journalURL))
             entries = journal.entries
+            // Older journals did not store the goal. Use the current setting until the next journal save persists it.
+            let legacyGoal = configuredGoal
+            for i in entries.indices where entries[i].commitment == nil {
+                entries[i].commitment = legacyGoal
+            }
             placed = journal.placements
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             // The first launch has no journal yet.
@@ -204,10 +236,11 @@ final class GushStore {
     }
 
     #if DEBUG
-    func seedMessagesPublishFixture(id: UUID) {
+    func seedReadyFixture(id: UUID, welcome: Bool = false) {
         let recording = VoiceRecording(id: id, recordedAt: .now, duration: 1)
         entries.append(DaySlot(id: 1000, kind: .candy("little win"), moment: "today", state: .waiting(until: .distantPast),
-                               recording: recording, keptAt: .now))
+                               recording: recording, keptAt: .now, isWelcomeRecording: welcome))
+        if welcome { finishWelcome(reveal: 1000) }
     }
     #endif
 
@@ -291,12 +324,15 @@ final class GushStore {
     func keep(_ draft: RecordingDraft, using library: RecordingLibrary,
               generator: StickerGeneration, isWelcomeRecording: Bool = false) throws -> Int {
         let id = (entries.map(\.id).max() ?? 999) + 1
+        let saved = Date.now
         var slot = DaySlot(id: id, kind: .candy("today"), moment: "today", state: .generating,
-                           recording: draft.recording, keptAt: .now,
-                           isWelcomeRecording: isWelcomeRecording ? true : nil)
+                           recording: draft.recording, keptAt: saved,
+                           isWelcomeRecording: isWelcomeRecording ? true : nil,
+                           commitment: commitment(on: saved, calendar: .current, fallback: configuredGoal),
+                           peelAt: isWelcomeRecording ? nil : saved + Self.prototypeWait)
         let standsIn = !generator.usesModel && submitted.isEmpty
         if standsIn {
-            finish(&slot, pick: StickerGeneration.randomPick(from: eligibleStyles()), transcript: "", usedModel: false)
+            finish(&slot, pick: nil, transcript: "")
         }
         let updated = entries + [slot]
         try library.keep(draft) { try persist(updated, placements: placed) }
@@ -334,12 +370,11 @@ final class GushStore {
                 return
             }
             var updated = self.entries
-            self.finish(&updated[i], pick: result.pick ?? StickerGeneration.randomPick(from: styles),
-                        transcript: result.transcript, usedModel: result.pick != nil)
+            self.finish(&updated[i], pick: result.pick, transcript: result.transcript)
             do {
                 try self.persist(updated, placements: self.placed)
                 self.entries = updated
-                StickerReport.finish(trace, slot: updated[i], resumed: resumed, result: .saved)
+                StickerReport.finish(trace, slot: updated[i], resumed: resumed, result: .saved, personalized: result.pick != nil)
                 if let until = updated[i].until, until > .now { ReadyNotice.schedule(id: slot.id, at: until) }
             } catch {
                 StickerReport.finish(trace, slot: updated[i], resumed: resumed, result: .notSaved)
@@ -367,19 +402,27 @@ final class GushStore {
         return oldest.map { [$0] } ?? Catalog.styles
     }
 
-    private func finish(_ slot: inout DaySlot, pick: StickerPick, transcript: String, usedModel: Bool) {
-        slot.kind = StickerGeneration.kind(for: pick)
+    private func finish(_ slot: inout DaySlot, pick: StickerPick?, transcript: String) {
+        if let pick {
+            slot.kind = StickerGeneration.kind(for: pick)
+            slot.styleMaterial = Catalog.style(pick.stickerID)?.material.rawValue
+        } else {
+            // Keep the memory identifiable without inventing words the person never said.
+            let time = (slot.date ?? .now).formatted(date: .omitted, time: .shortened)
+            slot.kind = .candy(time)
+            slot.styleMaterial = StickerLabCore.Material.candy.rawValue
+        }
         slot.said = transcript
-        slot.styleMaterial = Catalog.style(pick.stickerID)?.material.rawValue
         slot.generatedAt = .now
-        let readyNow = usedModel || slot.isWelcomeRecording == true
-        slot.state = .waiting(until: readyNow ? .now : (slot.keptAt ?? .now) + Self.prototypeWait)
+        let deadline = slot.peelAt ?? ((slot.keptAt ?? .now) + Self.prototypeWait)
+        slot.state = .waiting(until: slot.isWelcomeRecording == true ? .now : deadline)
     }
 
-    /** Ready and timed stickers come first, followed by model jobs without an ETA. */
+    /** Order by the original deadline even while artwork is being made. */
     var waiting: [DaySlot] {
         (entries + previews).filter { $0.isPending && $0.id != opening }.sorted {
-            let left = $0.until ?? .distantFuture, right = $1.until ?? .distantFuture
+            let left = $0.countdownDeadline ?? .distantFuture
+            let right = $1.countdownDeadline ?? .distantFuture
             return left == right ? $0.id < $1.id : left < right
         }
     }

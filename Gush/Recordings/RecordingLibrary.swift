@@ -34,6 +34,7 @@ final class RecordingLibrary {
     init(directory: URL = RecordingLibrary.defaultDirectory) {
         self.directory = directory
         do {
+            try Self.prepareLocalDirectory(directory)
             let data = try Data(contentsOf: index)
             recordings = try JSONDecoder().decode([VoiceRecording].self, from: data).sorted { $0.recordedAt > $1.recordedAt }
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
@@ -44,11 +45,19 @@ final class RecordingLibrary {
         }
     }
 
+    static func prepareLocalDirectory(_ directory: URL) throws {
+        var url = directory
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        var flags = URLResourceValues()
+        flags.isExcludedFromBackup = true
+        try url.setResourceValues(flags)
+    }
+
     func audioURL(for recording: VoiceRecording) -> URL { directory.appending(path: recording.filename) }
 
     func keep(_ draft: RecordingDraft, commitMoment: () throws -> Void) throws {
         guard loadError == nil else { throw VoiceAudioError.libraryUnavailable }
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Self.prepareLocalDirectory(directory)
         let recording = draft.recording
         let destination = audioURL(for: recording)
         let updated = ([recording] + recordings).sorted { $0.recordedAt > $1.recordedAt }

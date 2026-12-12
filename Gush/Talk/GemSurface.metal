@@ -5,7 +5,7 @@ using namespace metal;
 // The screen as something soft. `depth` above 0 is a dimple that draws what's on the surface down
 // into its middle, turning it by `twist`; below 0 it swells up instead. `ripple` is a wave running
 // out from the centre: seconds since it started, and how far it moves things.
-[[ stitchable ]] half4 jumpSurface(
+[[ stitchable ]] half4 gemSurface(
     float2 position, SwiftUI::Layer layer, float2 center, float depth, float radius, float twist, float2 ripple
 ) {
     float2 away = position - center;

@@ -93,7 +93,7 @@ struct TalkPill: View {
                 .frame(width: Self.width, height: Self.height)
         case .mic:
             micGlass
-                .background { Capsule().fill(Color(red: 0x7E / 255, green: 0x6F / 255, blue: 0xD0 / 255)) }
+                .background { Capsule().fill(Gush.glassViolet) }
                 .overlay {
                     Image(systemName: "mic.fill")
                         .font(.title3.weight(.medium))
