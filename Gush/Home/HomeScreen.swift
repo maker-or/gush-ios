@@ -545,7 +545,7 @@ struct HomeScreen: View {
     }
 
     private var talkFooter: some View {
-        TalkPill(pressing: $talking, style: .mic, onTalk: onTalk)
+        TalkPill(pressing: $talking, onTalk: onTalk)
             .onGeometryChange(for: CGRect?.self) { geo in
                 tourID == nil ? nil : geo.frame(in: .global)
             } action: { if let rect = $0 { onTourTarget(.mic, rect) } }

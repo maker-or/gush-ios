@@ -14,7 +14,7 @@ final class AppIconUITests: XCTestCase {
 
         for color in [alternate, original] {
             app.buttons[color].tap()
-            app.buttons["continue"].tap()
+            app.buttons["use this icon"].tap()
             let prompt = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["OK"].firstMatch
             if prompt.waitForExistence(timeout: 2) { prompt.tap() }
             let appPrompt = app.alerts.buttons["OK"].firstMatch

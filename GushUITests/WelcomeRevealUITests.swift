@@ -18,15 +18,13 @@ final class WelcomeRevealUITests: XCTestCase {
         guard started == .completed else { return XCTFail("The simulator microphone did not start") }
         done.tap()
 
-        let proceed = app.buttons["continue"]
         let plans = app.buttons["start my free week"]
-        XCTAssertTrue(app.descendants(matching: .any)["selectedAppIcon"].waitForExistence(timeout: 7), "Done saves and goes directly to the app icon")
-        XCTAssertFalse(app.staticTexts["First try sticker"].exists)
-        XCTAssertFalse(plans.exists)
-        proceed.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["taking that in"].waitForExistence(timeout: 3), "Done shows the loader while it saves")
+        XCTAssertFalse(app.descendants(matching: .any)["selectedAppIcon"].exists, "The icon is chosen in Profile, not in the welcome")
 
         let back = app.descendants(matching: .any)["A new sticker, face down"]
-        XCTAssertTrue(back.waitForExistence(timeout: 10), "The saved onboarding note is ready without a countdown")
+        XCTAssertTrue(back.waitForExistence(timeout: 10), "Done saves and goes straight on to the reveal, without a countdown")
+        XCTAssertFalse(app.staticTexts["First try sticker"].exists)
         XCTAssertFalse(plans.exists)
         back.tap()
         let front = app.descendants(matching: .any)["Your sticker, on its backing paper"]

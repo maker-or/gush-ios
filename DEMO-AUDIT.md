@@ -24,7 +24,7 @@ Keep the existing audio capture, model prewarming, local journal, generation res
 The core walkthrough is complete from a product design perspective. The acceptance checklist below tracks verification separately.
 
 - [x] ~~Keep birthday between name and the welcome reveal. Choose 2–5 recordings a day, select times and confirm the commitment.~~
-- [x] ~~Record, choose an icon, peel the first sticker as soon as its artwork is ready, place it, then see the first Gem land before plans.~~
+- [x] ~~Record, peel the first sticker as soon as its artwork is ready, place it, then see the first Gem land before plans.~~
 - [x] ~~Earn a Gem on later saves, track the next peel in the Home control and tray, then open a placed sticker to replay the recording.~~
 
 - [x] ~~Later Gem reveals say “sticker ready at 3:42 PM” under “+1 Gem”, so the wait is explained when it first appears.~~
@@ -43,9 +43,9 @@ Checked items describe the current app. Open items are follow-ups or ideas to co
 - [ ] Replace the generic introduction with a short demonstration using the actual ticket, gem, mic and sticker sheet. Explain “Talk now. Earn a Gem. Peel a sticker and tap it to listen again.”
 - [x] ~~Replace simulated Apple sign-in and the new-phone recovery promise with on-device privacy information.~~
 - [x] ~~Keep the commitment and time selection steps. Continue stays visible, and confirmation uses a checkmark and the selected daily count.~~
-- [ ] Teach the control people will use again. The welcome uses the default glass Talk pill and Home uses the mic variant. Reuse the Home variant, hold feedback and wording in both.
+- [x] ~~Teach the control people will use again. The welcome uses the default glass Talk pill and Home uses the mic variant. Reuse the Home variant, hold feedback and wording in both.~~
 - [ ] Offer a way to explore Home without recording. Denying the mic currently returns the user to a mandatory recording step. Keep Settings recovery and make the first real save eligible for the welcome treatment later.
-- [ ] Move icon customization to Profile or after the first replay. Today it separates the save from the reward and can bring up a system dialog.
+- [x] ~~Move icon customization to Profile or after the first replay. Today it separates the save from the reward and can bring up a system dialog.~~
 - [x] ~~Let the first recording play the same gem sequence as subsequent recordings. Give the first Gem its own reveal after sticker placement. Hold its ticket slot empty until the Gem lands, then present plans.~~
 - [ ] Explain the exception with “Your first sticker is ready” once it really is. If artwork is still processing, show that state before starting the reveal.
 - [x] ~~Consider a one-time “Tap to hear your moment” hint. Covered by the coach marks before plans.~~
@@ -56,7 +56,7 @@ Checked items describe the current app. Open items are follow-ups or ideas to co
 
 - [ ] Distinguish requesting permission, connecting the microphone, actively recording, paused and saving. Show recording feedback only after capture actually starts.
 - [ ] Explain that the checkmark saves immediately. The close button dismisses and discards. Confirm discard once someone has recorded meaningful audio.
-- [ ] Persist promptly on Done. The settling screen currently sleeps for 320 ms or 1 s before calling save, and waits for an active scene. Let the animation run independently of durability.
+- [x] ~~Persist promptly on Done. The settling screen currently sleeps for 320 ms or 1 s before calling save, and waits for an active scene. Let the animation run independently of durability.~~
 - [x] ~~Prewarm at capture start, reuse the session for the transcript, and grant the Gem only after a successful save.~~
 - [x] ~~Grant one Gem for each saved recording and animate it into the ticket.~~
 - [ ] For a later recording show “Moment saved” and “Peel in 2 minutes” with the actual local ready time. Update from the saved deadline if the app was interrupted. For an overdue job say “Finishing your sticker.”
@@ -198,7 +198,7 @@ These are proposed tests, not recorded passes. Existing [UI tests](GushUITests) 
 
 | Run | Pass condition |
 | --- | --- |
-| 1. Clean install | No launch fixture. Set a goal of two recordings, pick two times, record, choose an icon, peel and place the first sticker, see one Gem land, close plans and tap to hear the note. |
+| 1. Clean install | No launch fixture. Set a goal of two recordings, pick two times, record, peel and place the first sticker, see one Gem land, close plans and tap to hear the note. |
 | 2. Second recording | Confirm the deadline, see +1 Gem and gold, then verify the tray is waiting even after successful on-device generation. |
 | 3. Close and return | Terminate during the wait. Reopen with the original deadline, two gems and no duplicate note. Unlock, flip, peel and replay. |
 | 4. Prove persistence | Swap the two stickers. Cold-launch again. Verify grid order, audio, ticket and empty queue. Open Your Life and return. |

@@ -14,7 +14,7 @@ private let onboardingLog = Logger(subsystem: "dev.pipper.gush", category: "Onbo
  *   6. what Gush does
  *   7. how often to check in and when it fits into the day
  *   8. record their first moment
- *   9. choose their app icon, then reveal and place their sticker on Home
+ *   9. reveal and place their sticker on Home (the app icon is chosen later, in Profile)
  * The plans are presented by Home after the first sticker lands.
  * Every step sits on plain white paper, with ink and ink buttons to match.
  * Purchases are simulated.
@@ -22,13 +22,11 @@ private let onboardingLog = Logger(subsystem: "dev.pipper.gush", category: "Onbo
 struct OnboardingFlow: View {
     var startAt: Step = .name
     var startAtNudgeTimes = false
-    var starterStickerID: Int? = nil
     let onDone: (Int?) -> Void
 
-    enum Step: Int, CaseIterable { case name, promise, yourName, birthday, hello, intro, nudges, committed, moment, icon, done }
+    enum Step: Int, CaseIterable { case name, promise, yourName, birthday, hello, intro, nudges, committed, moment, done }
 
     @State private var step: Step = .name
-    @State private var keptStickerID: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var forward = true
     @State private var fromSplash = false
@@ -47,12 +45,7 @@ struct OnboardingFlow: View {
                 case .intro: JournalIntro { go(.nudges) }
                 case .nudges: NudgeFrequency(choosingTimes: $choosingNudgeTimes) { go(.committed) }
                 case .committed: CommitmentConfirmation { go(.moment) }
-                case .moment:
-                    Moment { stickerID in
-                        keptStickerID = stickerID
-                        go(.icon)
-                    }
-                case .icon: PickIcon { onDone(keptStickerID ?? starterStickerID) }
+                case .moment: Moment { stickerID in onDone(stickerID) }
                 case .done: YoureIn { onDone(nil) }
                 }
             }
@@ -1010,7 +1003,7 @@ private struct Moment: View {
     let onNext: (Int) -> Void
 
     /**
-     * 8: the same as Home. Hold the talk pill until the grey fills, and the app's own recording
+     * 8: the same as Home. Hold Home's mic button until the grey fills, and the app's own recording
      * screen opens. Keep what they said and the welcome carries on; close it without keeping and
      * they're back here to try again.
      */
@@ -1057,8 +1050,8 @@ private struct HoldHint: View {
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
-            // the pill is centred under this, TalkPill.width wide
-            let pillLeft = w / 2 - TalkPill.width / 2
+            // the mic is centred under this, TalkPill.micSize.width wide
+            let pillLeft = w / 2 - TalkPill.micSize.width / 2
             ZStack(alignment: .topLeading) {
                 Text("press and hold\nit to talk")
                     .font(.custom("BradleyHandITCTT-Bold", size: 25, relativeTo: .title3))
@@ -1108,85 +1101,6 @@ private nonisolated struct HandArrow: Shape {
         p.addLine(to: e)
         p.addLine(to: CGPoint(x: e.x - 16, y: e.y + 9))
         return p
-    }
-}
-
-// MARK: - 9. Their app icon
-
-/** Preview the choices before applying one to the real Home Screen. */
-private struct PickIcon: View {
-    @Environment(GushStore.self) private var store
-    @State private var icon = AppIconStyle.current
-    @State private var applying = false
-    @State private var cannotApply = false
-    let onNext: () -> Void
-
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
-
-    var body: some View {
-        StoryPage(title: "make the icon yours.", highlightedName: store.callName) {
-            VStack(spacing: 8) {
-                GushIcon(style: icon, size: 120)
-                    .shadow(color: Gush.ink.opacity(0.18), radius: 14, y: 8)
-                    .id(icon)
-                    .transition(.scale(scale: 0.9).combined(with: .opacity))
-                Text("Gush")
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(Gush.ink)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Gush icon, \(icon.title)")
-            .accessibilityIdentifier("selectedAppIcon")
-        } footer: {
-            VStack(spacing: 18) {
-                LazyVGrid(columns: columns, spacing: 14) {
-                    ForEach(AppIconStyle.allCases) { style in
-                        Button {
-                            withAnimation(.spring(duration: 0.35, bounce: 0.3)) { icon = style }
-                        } label: {
-                            GushIcon(style: style, size: 64)
-                                .padding(4)
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 64 * 0.225 + 4, style: .continuous)
-                                        .strokeBorder(Gush.ink, lineWidth: 2)
-                                        .opacity(icon == style ? 1 : 0)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(style.title)
-                        .accessibilityAddTraits(icon == style ? .isSelected : [])
-                    }
-                }
-                InkButton(title: "continue", action: apply)
-                    .disabled(applying)
-            }
-        }
-        .sensoryFeedback(.selection, trigger: icon)
-        .alert("Couldn’t change the app icon", isPresented: $cannotApply) {
-            Button("Try again", action: apply)
-            Button("Continue without changing", role: .cancel, action: onNext)
-        }
-    }
-
-    private func apply() {
-        guard !applying else { return }
-        let app = UIApplication.shared
-        guard app.supportsAlternateIcons, app.alternateIconName != icon.alternateName else {
-            onNext()
-            return
-        }
-        applying = true
-        Task { @MainActor in
-            defer { applying = false }
-            do {
-                try await app.setAlternateIconName(icon.alternateName)
-                onNext()
-            } catch {
-                cannotApply = true
-            }
-        }
     }
 }
 

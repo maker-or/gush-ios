@@ -28,9 +28,10 @@ struct TalkScreen: View {
     @State private var ripple = VoiceRipple()
     @State private var touchFocal: CGPoint?
     @State private var loadingStarted = Date.now
-    @State private var saveAttempt = 0
     @State private var generator: StickerGeneration?
-    @State private var stuck = false
+    /** kept: saved the moment they tapped Done, while the loader carries on */
+    @State private var saved = false
+    @State private var savedSlot: Int?
     @State private var capture = RecordingCapture()
     @State private var draft: RecordingDraft?
     @State private var permissionDenied = false
@@ -64,18 +65,22 @@ struct TalkScreen: View {
             case .settling:
                 GemLoadingScreen(startedAt: loadingStarted)
                     .transition(.opacity)
-                    .task(id: scenePhase == .active ? saveAttempt : nil) {
-                        guard scenePhase == .active, recordingError == nil else { return }
-                        do {
-                            try await Task.sleep(for: .milliseconds(onGemSaved == nil ? 1000 : 320))
-                        } catch { return }
-                        saveRecording()
+                    // the recording is already safe; the loader still gets its moment, and the reward
+                    // waits for Gush to be on screen
+                    .task(id: saved && scenePhase == .active) {
+                        guard saved, scenePhase == .active else { return }
+                        let minimum: TimeInterval = onGemSaved == nil ? 1 : 0.32
+                        let shown = Date.now.timeIntervalSince(loadingStarted)
+                        if shown < minimum {
+                            do { try await Task.sleep(for: .seconds(minimum - shown)) } catch { return }
+                        }
+                        finishSettling()
                     }
             }
         }
         .tint(Gush.accent)
         .overlay(alignment: .topLeading) {
-            if !stuck && ((phase != .talking && phase != .settling) || micOff || permissionDenied) {
+            if !saved && ((phase != .talking && phase != .settling) || micOff || permissionDenied) {
                 CloseButton { dismiss() }
                     .padding(.leading, 18)
                     .padding(.top, 8)
@@ -108,7 +113,7 @@ struct TalkScreen: View {
                 Button("Try again") {
                     recordingError = nil
                     loadingStarted = .now
-                    saveAttempt += 1
+                    saveRecording()
                 }
             }
             if phase == .settling {
@@ -274,13 +279,15 @@ struct TalkScreen: View {
         }
     }
 
+    /** Done: the loader comes up and the recording is saved straight away, underneath it. */
     private func beginSettling() {
         loadingStarted = .now
         withAnimation(.easeOut(duration: 0.25)) { phase = .settling }
+        saveRecording()
     }
 
     private func saveRecording() {
-        guard !stuck else { return }
+        guard !saved else { return }
         let savedSlot: Int?
         if isPreview {
             store.keepPreview(Self.sticker, said: Self.script.joined(separator: " "), followUp: Self.followUp)
@@ -304,7 +311,12 @@ struct TalkScreen: View {
                 return
             }
         }
-        stuck = true
+        self.savedSlot = savedSlot
+        saved = true
+    }
+
+    /** After the loader's moment: hand Home the Gem, or go back to the welcome. */
+    private func finishSettling() {
         if let onGemSaved {
             let peelAt = savedSlot.flatMap(store.peelDeadline(id:)) ?? (isPreview ? .now + GushStore.prototypeWait : nil)
             onGemSaved(GemReward(slotID: savedSlot, loadingStarted: loadingStarted, peelAt: peelAt))

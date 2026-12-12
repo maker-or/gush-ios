@@ -41,9 +41,8 @@ struct RootView: View {
     @State private var life = false
     /** the very first welcome: drawn over home from the first frame, not slid up as a sheet */
     @State private var firstRun: Bool
-    private let resumeWelcomeID: Int?
 
-    enum Route: Hashable { case profile }
+    enum Route: Hashable { case profile, appIcon }
 
     private enum WelcomeAction: Equatable {
         case reveal(Int)
@@ -106,7 +105,11 @@ struct RootView: View {
         #endif
         _store = State(initialValue: store)
         _recordings = State(initialValue: RecordingLibrary(directory: directory))
-        resumeWelcomeID = Self.screen == nil ? store.unplacedWelcomeSticker?.id : nil
+        // closed after the first recording was saved: that was the welcome's last step, so finish it
+        // and go straight on to the reveal
+        if Self.screen == nil, !store.onboarded, let resumeID = store.unplacedWelcomeSticker?.id {
+            store.finishWelcome(reveal: resumeID)
+        }
         // the welcome is already on screen at the first frame, straight on from the launch screen
         _firstRun = State(initialValue: Self.screen == "onboarding" || (Self.screen == nil && !store.onboarded))
     }
@@ -150,8 +153,7 @@ struct RootView: View {
         }
         .overlay {
             if firstRun {
-                OnboardingFlow(startAt: resumeWelcomeID == nil ? .name : .icon,
-                               starterStickerID: resumeWelcomeID, onDone: finishOnboarding)
+                OnboardingFlow(onDone: finishOnboarding)
                 .environment(store)
                 .environment(recordings)
                 .transition(.opacity)
@@ -271,6 +273,8 @@ struct RootView: View {
                 switch route {
                 case .profile:
                     ProfileScreen(onReplayOnboarding: { onboarding = .name }, onStates: { states = true })
+                case .appIcon:
+                    AppIconScreen()
                 }
             }
         }
@@ -411,6 +415,7 @@ struct RootView: View {
                     .max { (store.placed[$0.id]?.date ?? .distantPast) < (store.placed[$1.id]?.date ?? .distantPast) }?.id ?? -1
             }
         case "profile": path = [.profile]
+        case "icon": path = [.profile, .appIcon]
         case "life", "life-moment": life = true
         case "states": states = true
         case "golden-ticket": goldenTicketDemo = true
