@@ -7,9 +7,9 @@
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
-		<string>SplashGreen</string>
+		<string>SplashSky</string>
 		<key>UIImageName</key>
-		<string>SplashGlyph</string>
+		<string>SplashRing</string>
 		<key>UIImageRespectsSafeAreaInsets</key>
 		<false/>
 	</dict>

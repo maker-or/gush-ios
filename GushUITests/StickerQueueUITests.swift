@@ -16,6 +16,26 @@ final class StickerQueueUITests: XCTestCase {
         wait(for: [XCTNSPredicateExpectation(predicate: ticks, object: nil)], timeout: 5)
     }
 
+    func testShortPeelReturnsToPaperThenFullDragPlacesSticker() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString,
+                               "-screen", "reveal", "-reveal-slot", "0"]
+        app.launch()
+        let back = app.descendants(matching: .any)["A new sticker, face down"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        back.tap()
+        let front = app.descendants(matching: .any)["Your sticker, on its backing paper"]
+        XCTAssertTrue(front.waitForExistence(timeout: 5))
+        let corner = front.coordinate(withNormalizedOffset: CGVector(dx: 0.78, dy: 0.78))
+        let smallPull = front.coordinate(withNormalizedOffset: CGVector(dx: 0.73, dy: 0.73))
+        corner.press(forDuration: 0.1, thenDragTo: smallPull, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(front.isHittable)
+        let fullPull = front.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.15))
+        corner.press(forDuration: 0.1, thenDragTo: fullPull, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(app.buttons["daySticker-0"].waitForExistence(timeout: 8))
+        XCTAssertTrue(front.waitForNonExistence(timeout: 5))
+    }
+
     func testRevealedStickerLandsFirstInTheGrid() {
         let app = XCUIApplication()
         app.launchArguments = ["-test-journal", "-screen", "ready"]

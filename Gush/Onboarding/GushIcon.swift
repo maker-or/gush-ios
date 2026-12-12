@@ -1,17 +1,17 @@
 import SwiftUI
 import UIKit
 
-/// Colorways of AppIcon.icon, built by Icon Composer. Green is the unchanged primary icon.
+/// The jelly ring is the primary icon; the rest are the handwritten gush in different colours.
 enum AppIconStyle: String, CaseIterable, Identifiable {
-    case green, coral, amber, sky, lilac, pink
+    case jelly, coral, amber, sky, lilac, pink
 
     var id: Self { self }
     var title: String { rawValue }
-    var alternateName: String? { self == .green ? nil : "AppIcon\(rawValue.capitalized)" }
+    var alternateName: String? { self == .jelly ? nil : "AppIcon\(rawValue.capitalized)" }
     var previewName: String { "IconPreview\(rawValue.capitalized)" }
 
     static var current: Self {
-        allCases.first { $0.alternateName == UIApplication.shared.alternateIconName } ?? .green
+        allCases.first { $0.alternateName == UIApplication.shared.alternateIconName } ?? .jelly
     }
 }
 

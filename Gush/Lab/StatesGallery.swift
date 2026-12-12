@@ -11,7 +11,7 @@ struct StatesGallery: View {
 
     private let sections: [(String, [(String, String, String)])] = [
         ("the day", [
-            ("home, mid-afternoon", "rectangle.stack.fill", "home"),
+            ("home", "rectangle.stack.fill", "home"),
             ("talking", "mic.fill", "talk"),
             ("keeping it (after talking)", "hand.draw.fill", "keep"),
             ("opening a sticker", "sparkles", "reveal"),
@@ -73,7 +73,6 @@ struct StatesGallery: View {
         case .intro: "what gush does"
         case .nudges: "check-in routine"
         case .moment: "their first moment"
-        case .surface: "where stickers live"
         case .yourName: "your name"
         case .birthday: "birthday"
         case .icon: "app icon"

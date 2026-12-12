@@ -14,11 +14,10 @@ private let onboardingLog = Logger(subsystem: "dev.pipper.gush", category: "Onbo
  *   5. welcome: their name sticker pasted up like a poster, half curling off, rolled flat
  *   6. what Gush does
  *   7. how often to check in and when it fits into the day
- *   8. record their first moment and choose a mood color
- *   9. choose the background for Home
- *  10. choose their app icon, then reveal and place their sticker on Home
+ *   8. record their first moment
+ *   9. choose their app icon, then reveal and place their sticker on Home
  * The plans are presented by Home after the first sticker lands.
- * Every step sits on plain paper that follows the theme (white, or black on Dark), with ink and ink buttons to match.
+ * Every step sits on plain white paper, with ink and ink buttons to match.
  * Sign-in and purchases are simulated.
  */
 struct OnboardingFlow: View {
@@ -27,7 +26,7 @@ struct OnboardingFlow: View {
     var starterStickerID: Int? = nil
     let onDone: (Int?) -> Void
 
-    enum Step: Int, CaseIterable { case name, promise, yourName, birthday, hello, intro, nudges, moment, surface, icon, done }
+    enum Step: Int, CaseIterable { case name, promise, yourName, birthday, hello, intro, nudges, moment, icon, done }
 
     @State private var step: Step = .name
     @State private var keptStickerID: Int?
@@ -51,9 +50,8 @@ struct OnboardingFlow: View {
                 case .moment:
                     Moment { stickerID in
                         keptStickerID = stickerID
-                        go(.surface)
+                        go(.icon)
                     }
-                case .surface: PickSurface { go(.icon) }
                 case .icon: PickIcon { onDone(keptStickerID ?? starterStickerID) }
                 case .done: YoureIn { onDone(nil) }
                 }
@@ -84,7 +82,6 @@ struct OnboardingFlow: View {
             choosingNudgeTimes = startAt == .nudges && startAtNudgeTimes
         }
         .sensoryFeedback(.selection, trigger: step)
-        .gushTheme()
     }
 
     private var pageTransition: AnyTransition {
@@ -135,9 +132,9 @@ private enum Light {
     static let ink = Gush.ink
 }
 
-/** The paper every screen but Home sits on: white on the White and Sky themes, black on Dark. */
+/** The paper every screen but Home sits on. */
 enum OnboardingPaper {
-    static let color = Color(light: .white, dark: .black)
+    static let color = Color.white
 }
 
 /** A light step's question: SF Pro, like the welcome's line, in ink. */
@@ -187,8 +184,8 @@ private struct InkButton: View {
 // MARK: - 1. the name
 
 /**
- * 1. The splash: the app icon as a whole screen, its deep green edge to edge and the "gush"
- * glyph in the middle, exactly where the launch screen put them, so nothing jumps. It rests for
+ * 1. The splash: the app icon as a whole screen, its pale sky edge to edge and the
+ * jelly ring in the middle, exactly where the launch screen put them, so nothing jumps. It rests for
  * a moment, then scales up and fades into the welcome.
  */
 private struct NameSplash: View {
@@ -196,8 +193,8 @@ private struct NameSplash: View {
 
     var body: some View {
         ZStack {
-            Color(.splashGreen)
-            Image(.splashGlyph)
+            Color(.splashSky)
+            Image(.splashRing)
                 .accessibilityLabel("Gush")
         }
         .ignoresSafeArea()
@@ -283,7 +280,6 @@ private struct Promise: View {
 /// Signing in, as a sheet over the welcome photo: Apple only, and the reason it's worth it.
 private struct SignInSheet: View {
     let onSignedIn: () -> Void
-    @Environment(\.colorScheme) private var colorScheme
     @State private var advanced = false
 
     /** sign-in is simulated for now (see the flow's header); advance at most once, however it's triggered */
@@ -312,7 +308,7 @@ private struct SignInSheet: View {
                 SignInWithAppleButton(.continue) { _ in } onCompletion: { result in
                     if case .success = result { advance() }
                 }
-                    .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                    .signInWithAppleButtonStyle(.black)
                     .frame(height: 56)
                     .clipShape(.capsule)
                     // simulated sign-in: a tap anywhere on the button advances, exactly once
@@ -329,7 +325,6 @@ private struct SignInSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .presentationBackground { OnboardingPaper.color }
-        .gushTheme()
     }
 }
 
@@ -1059,7 +1054,6 @@ private struct Moment: View {
      * screen opens. Keep what they said and the welcome carries on; close it without keeping and
      * they're back here to try again.
      */
-    @AppStorage(HomeSurface.storageKey) private var surface: HomeSurface = .white
     @State private var pressing = false
     @State private var talking = false
     @State private var recordedStickerID: Int?
@@ -1073,7 +1067,7 @@ private struct Moment: View {
         } footer: {
             VStack(spacing: 0) {
                 HoldHint()
-                TalkPill(pressing: $pressing, surface: surface == .dark ? .dark : .white, accessibilityID: "welcomeHoldToTalk") {
+                TalkPill(pressing: $pressing, accessibilityID: "welcomeHoldToTalk") {
                     recordedStickerID = nil
                     talking = true
                 }
@@ -1083,7 +1077,7 @@ private struct Moment: View {
         .fullScreenCover(isPresented: $talking, onDismiss: {
             if let recordedStickerID { onNext(recordedStickerID) }
         }) {
-            TalkScreen(plainPaper: true, onWelcomeRecording: { recordedStickerID = $0 })
+            TalkScreen(onWelcomeRecording: { recordedStickerID = $0 })
         }
     }
 }
@@ -1157,120 +1151,7 @@ private nonisolated struct HandArrow: Shape {
     }
 }
 
-// MARK: - 9. Where their stickers live
-
-/** Choose the theme: White, Dark or Sky. The page itself turns as they pick, so they see it everywhere. */
-private struct PickSurface: View {
-    @Environment(GushStore.self) private var store
-    @AppStorage(HomeSurface.storageKey) private var surface: HomeSurface = .white
-    let onNext: () -> Void
-
-    var body: some View {
-        StoryPage(title: "pick where your stickers live.", highlightedName: store.callName) {
-            PhoneMockup(surface: surface, name: store.callName)
-        } footer: {
-            VStack(spacing: 18) {
-                HStack(spacing: 28) {
-                    ForEach(HomeSurface.allCases) { option in
-                        VStack(spacing: 6) {
-                            swatchButton(option.title, selected: surface == option) {
-                                HomeSurfaceBackground(surface: option).clipShape(.circle)
-                            } action: {
-                                surface = option
-                            }
-                            Text(option.title.lowercased())
-                                .font(.footnote.weight(surface == option ? .semibold : .regular))
-                                .foregroundStyle(Gush.ink.opacity(surface == option ? 1 : 0.6))
-                                .accessibilityHidden(true)
-                        }
-                    }
-                }
-                InkButton(title: "continue", action: onNext)
-            }
-        }
-        .sensoryFeedback(.selection, trigger: surface)
-    }
-
-    private func swatchButton<Fill: View>(
-        _ name: String, selected: Bool, @ViewBuilder fill: () -> Fill, action: @escaping () -> Void
-    ) -> some View {
-        Button {
-            withAnimation(.smooth(duration: 0.35)) { action() }
-        } label: {
-            fill()
-                .frame(width: 40, height: 40)
-                .overlay { Circle().strokeBorder(Gush.ink.opacity(0.2), lineWidth: 1) }
-                .padding(4)
-                .overlay { Circle().strokeBorder(Gush.ink, lineWidth: 2).opacity(selected ? 1 : 0) }
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-/**
- * The top of a phone showing Home: the chosen surface, today's date, and a name sticker. Drawn at a
- * real phone's size and shrunk, so it looks like home does; the bottom fades into the page.
- */
-private struct PhoneMockup: View {
-    let surface: HomeSurface
-    let name: String
-    var width: CGFloat = 214
-
-    /** a phone's screen in points */
-    private static let screen = CGSize(width: 402, height: 874)
-    /** how much of the phone shows, from the top */
-    private static let shown: CGFloat = 0.7
-
-    var body: some View {
-        let scale = width / Self.screen.width
-        let bezel = width * 0.04
-        let corner = width * 0.15
-        ZStack(alignment: .top) {
-            home
-                .frame(width: Self.screen.width, height: Self.screen.height)
-                .scaleEffect(scale, anchor: .topLeading)
-                .frame(width: width, height: Self.screen.height * scale, alignment: .topLeading)
-                .clipShape(.rect(cornerRadius: corner, style: .continuous))
-            Capsule()
-                .fill(.black)
-                .frame(width: width * 0.3, height: width * 0.088)
-                .padding(.top, width * 0.03)
-        }
-        .padding(bezel)
-        .background(Color(white: 0.08), in: .rect(cornerRadius: corner + bezel, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: corner + bezel, style: .continuous)
-                .strokeBorder(Gush.ink.opacity(0.15), lineWidth: 1)
-        }
-        .frame(height: (Self.screen.height * scale + bezel * 2) * Self.shown, alignment: .top)
-        .clipped()
-        .mask {
-            LinearGradient(stops: [.init(color: .black, location: 0.72), .init(color: .clear, location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Your home on \(surface.title.lowercased())")
-    }
-
-    private var home: some View {
-        ZStack(alignment: .topLeading) {
-            HomeBackdrop(surface: surface)
-            HomeDailyTicket(date: .now, isVisible: false)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 104)
-            StickerView(kind: .candy(name.isEmpty ? "you" : name), width: 236)
-                .rotationEffect(.degrees(-8))
-                .position(x: 220, y: 330)
-        }
-    }
-}
-
-// MARK: - 10. Their app icon
+// MARK: - 9. Their app icon
 
 /** Preview the choices before applying one to the real Home Screen. */
 private struct PickIcon: View {

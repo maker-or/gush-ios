@@ -3,16 +3,23 @@ import SwiftUI
 enum TicketState { case empty, filling, golden }
 enum TicketStyle { case hero, collection, mini }
 
+/// Home's ticket keeps its gems in sockets cut into it, instead of filling with strips.
+struct TicketSockets {
+    let layout: TicketGemLayout
+    /** the ones still empty, pressed into the paper */
+    let empty: Range<Int>
+    /** whether a finished day shows as foil (it's still paper while the foil spreads over it) */
+    var foiled = true
+}
+
 struct GoldenTicketView: View {
     let date: Date
     let goal: Int
     let completed: Int
     let claimedAt: Date?
     var style: TicketStyle = .hero
-    var onClaimAnimationFinished: (() -> Void)? = nil
-    /** fade the lower part out where the ticket tucks behind Home's sticker sheet */
-    var blendsIntoSheet = false
     var castsShadow = true
+    var sockets: TicketSockets?
 
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
@@ -23,24 +30,18 @@ struct GoldenTicketView: View {
     @Environment(\.ticketPreviewReduceMotion) private var previewReduceMotion
     @State private var isPresented = false
     @State private var isInViewport = true
-    @State private var claim: TicketClaim?
-    @State private var displayed: TicketProgress?
-    @State private var stripProgress: CGFloat = 0
-    @State private var pendingStrip: TicketProgress?
     @State private var idleClock = TicketClock()
     @State private var tilt: Tilt?
-    @State private var haptics: TicketHaptics?
 
     private var progress: TicketProgress {
         TicketProgress(day: calendar.startOfDay(for: date), goal: goal, completed: completed)
     }
 
-    private var visibleProgress: TicketProgress { displayed ?? progress }
     private var reduceMotion: Bool { systemReduceMotion || previewReduceMotion }
 
     private var isActive: Bool { isPresented && isInViewport && hostIsVisible && scenePhase == .active }
-    private var hasMotion: Bool { isActive && !reduceMotion && style == .hero && visibleProgress.state == .golden && claim == nil }
-    private var hasTimeline: Bool { isActive && (claim != nil || hasMotion) }
+    private var isGolden: Bool { progress.state == .golden && sockets?.foiled != false }
+    private var hasMotion: Bool { isActive && !reduceMotion && style == .hero && isGolden }
 
     var body: some View {
         let dateText = dateText
@@ -50,7 +51,7 @@ struct GoldenTicketView: View {
                 GeometryReader { proxy in
                     let scale = proxy.size.width / TicketTokens.width
                     if scale > 0 {
-                        if hasTimeline {
+                        if hasMotion {
                             TimelineView(.animation) { timeline in
                                 ticket(scale: scale, now: timeline.date, dateText: dateText)
                             }
@@ -66,29 +67,11 @@ struct GoldenTicketView: View {
                 let intersection = CGRect(origin: .zero, size: viewport.size).intersection(proxy.frame(in: .scrollView))
                 return !intersection.isNull && intersection.width > 0 && intersection.height > 0
             } action: { isInViewport = $0 }
-            .onAppear {
-                if displayed == nil {
-                    displayed = progress
-                    stripProgress = CGFloat(progress.completed)
-                }
-                isPresented = true
-            }
+            .onAppear { isPresented = true }
             .onDisappear {
                 isPresented = false
-                suspendEffects()
-            }
-            .onChange(of: isActive, initial: true) { _, active in
-                if active {
-                    if style == .hero {
-                        let feedback = TicketHaptics()
-                        feedback.prepare()
-                        haptics = feedback
-                    }
-                    resumeClaim()
-                    if let pendingStrip { showStrip(pendingStrip) }
-                } else {
-                    suspendEffects()
-                }
+                idleClock.pause(at: .now)
+                tilt?.stop()
             }
             .onChange(of: hasMotion, initial: true) { _, listen in
                 if listen {
@@ -101,153 +84,40 @@ struct GoldenTicketView: View {
                     tilt?.stop()
                 }
             }
-            .onChange(of: reduceMotion) { _, reduced in
-                if claim?.clock.startedAt == nil {
-                    claim?.reduceMotion = reduced
-                } else if reduced, claim?.reduceMotion == false {
-                    finishClaim()
+            .accessibilityRepresentation {
+                if sockets != nil {
+                    accessibilityTitle
+                        .accessibilityValue(completed == 1 ? Text("1 Jump") : Text("\(completed) Jumps"))
+                        .accessibilityIdentifier("sheetDate")
+                } else {
+                    accessibilityTitle
                 }
             }
-            .onChange(of: progress) { old, new in
-                update(from: old, to: new)
-            }
-            .task(id: claim) {
-                guard let claim, claim.clock.startedAt != nil else { return }
-                let remaining = max(0, claim.duration - claim.clock.elapsed(at: .now))
-                do { try await Task.sleep(for: .seconds(remaining)) }
-                catch { return }
-                guard self.claim == claim, !Task.isCancelled else { return }
-                finishClaim()
-            }
-            .accessibilityRepresentation { accessibilityTitle }
-    }
-
-    private func update(from old: TicketProgress, to new: TicketProgress) {
-        if old.day == new.day, old.goal == new.goal {
-            if old.completed == new.goal - 1, new.state == .golden {
-                pendingStrip = nil
-                displayed = new
-                stripProgress = CGFloat(old.completed)
-                claim = TicketClaim(reduceMotion: reduceMotion, clock: TicketClock())
-                if isActive { resumeClaim() }
-                return
-            }
-            if new.completed > old.completed, new.state != .golden {
-                if isActive { showStrip(new) }
-                else { pendingStrip = new }
-                return
-            }
-        }
-        if claim != nil { haptics?.cancelPlayback() }
-        claim = nil
-        pendingStrip = nil
-        displayed = new
-        stripProgress = CGFloat(new.completed)
-        idleClock = TicketClock()
-    }
-
-    private func showStrip(_ progress: TicketProgress) {
-        pendingStrip = nil
-        feedback().playTalk()
-        let animation = !reduceMotion && style != .mini ? Animation.easeOut(duration: TicketTokens.wipeDuration) : nil
-        withAnimation(animation) {
-            displayed = progress
-            stripProgress = CGFloat(progress.completed)
-        }
-    }
-
-    private func resumeClaim() {
-        guard let claim, claim.clock.startedAt == nil else { return }
-        let elapsed = claim.clock.elapsed(at: .now)
-        if elapsed < TicketTokens.buildup { feedback().playClaim(elapsed: elapsed) }
-        self.claim?.clock.resume(at: .now)
-    }
-
-    private func feedback() -> TicketHaptics {
-        if let haptics { return haptics }
-        let feedback = TicketHaptics()
-        haptics = feedback
-        return feedback
-    }
-
-    private func finishClaim() {
-        guard claim != nil else { return }
-        claim = nil
-        idleClock = TicketClock()
-        onClaimAnimationFinished?()
-    }
-
-    private func suspendEffects() {
-        tilt?.stop()
-        haptics?.stop()
-        haptics = nil
-        claim?.clock.pause(at: .now)
-        idleClock.pause(at: .now)
     }
 
     private func ticket(scale: CGFloat, now: Date, dateText: String) -> some View {
-        let progress = visibleProgress
-        let frame = claim.map { TicketClaimFrame(claim: $0, now: now) }
+        let golden = isGolden
         let elapsed = idleClock.elapsed(at: now)
-        let allowIdleEffects = style == .hero && !reduceMotion && claim == nil
-        let glowAmount = frame?.glow ?? (progress.state == .golden ? 1 : 0)
-        let isHero = style == .hero
-        let angle = frame?.angle ?? 0
         let lightTilt = (tilt?.lean ?? .zero) * Float(TicketTokens.maximumTilt * .pi / 180)
 
-        let content = Color.clear
+        return Color.clear
             .frame(width: TicketTokens.width * scale, height: TicketTokens.height * scale)
             .overlay {
-                Group {
-                    if let blend = frame?.crossfade {
-                        face(scale: scale, dateText: dateText,
-                             golden: false, completed: progress.goal - 1)
-                            .overlay {
-                                face(scale: scale, dateText: dateText, golden: true)
-                                    .opacity(blend)
-                            }
-                    } else {
-                        let golden = frame?.showsGold ?? (progress.state == .golden)
-                        face(scale: scale, dateText: dateText, golden: golden,
-                             completed: frame == nil || golden ? progress.completed : progress.goal - 1,
-                             tilt: lightTilt, flash: frame?.flash ?? 0)
-                            .scaleEffect(x: angle > 90 && angle < 270 ? -1 : 1)
-                    }
-                }
-                .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0),
-                                  perspective: TicketTokens.width * scale / TicketTokens.perspectiveDistance)
-                .scaleEffect(frame?.scale ?? 1)
-                .offset(x: (frame?.shake ?? 0) * scale, y: 0) // stays put: no idle float
+                face(scale: scale, dateText: dateText, golden: golden, tilt: lightTilt)
             }
             .background {
-                if isHero, glowAmount > 0 {
+                if style == .hero, golden {
                     TicketRadiance(scale: scale,
-                                   glow: allowIdleEffects ? 0.75 + 0.25 * TicketPhase.wave(elapsed, period: TicketTokens.glowPeriod) : 0.75)
-                        .opacity(glowAmount)
+                                   glow: !reduceMotion ? 0.75 + 0.25 * TicketPhase.wave(elapsed, period: TicketTokens.glowPeriod) : 0.75)
                 }
             }
-        if blendsIntoSheet { return AnyView(content.mask(ticketFadeMask)) }
-        return AnyView(content)
     }
 
-    private var ticketFadeMask: LinearGradient {
-        LinearGradient(stops: [
-            .init(color: .white, location: 0),
-            .init(color: .white, location: 0.38),
-            .init(color: .clear, location: 0.60),
-        ], startPoint: .top, endPoint: .bottom)
-    }
-
-    private func face(scale: CGFloat, dateText: String, golden: Bool,
-                      completed: Int? = nil, tilt: SIMD2<Float> = .zero,
-                      shine: Float? = nil, flash: Double = 0) -> some View {
-        let progress = visibleProgress
-        let completed = completed ?? progress.completed
-        let strips = claim == nil && displayed != nil ? stripProgress : CGFloat(completed)
-        return TicketFace(
-            scale: scale, style: style, goal: progress.goal, completed: completed, golden: golden,
-            strips: golden ? 0 : strips, dateText: dateText,
-            tilt: tilt, shine: shine, flash: flash, castsShadow: castsShadow
+    private func face(scale: CGFloat, dateText: String, golden: Bool, tilt: SIMD2<Float>) -> some View {
+        TicketFace(
+            scale: scale, style: style, goal: progress.goal, golden: golden,
+            strips: golden || sockets != nil ? 0 : CGFloat(progress.completed), dateText: dateText,
+            tilt: tilt, castsShadow: castsShadow, sockets: sockets
         )
     }
 
@@ -268,6 +138,9 @@ struct GoldenTicketView: View {
 
     private var accessibilityTitle: Text {
         let day = date.formatted(dateFormat.day()) + " " + date.formatted(dateFormat.month(.wide))
+        if sockets != nil {
+            return Text("Ticket for \(day), \(progress.completed) of \(progress.goal) Jumps.")
+        }
         if progress.state == .golden {
             if let claimedTime { return Text("Golden Ticket for \(day), claimed at \(claimedTime).") }
             return Text("Golden Ticket for \(day).")
@@ -330,69 +203,9 @@ private struct TicketClock: Equatable {
     }
 }
 
-private struct TicketClaim: Equatable {
-    var reduceMotion: Bool
-    var clock: TicketClock
-    var duration: Double {
-        TicketTokens.buildup + (reduceMotion ? TicketTokens.crossfadeDuration : TicketTokens.flipDuration)
-            + TicketTokens.settleDuration
-    }
-}
-
-private struct TicketClaimFrame {
-    var angle = 0.0
-    var scale = 1.0
-    var shake = 0.0
-    var flash = 0.0
-    var glow = 0.0
-    var crossfade: Double?
-    var showsGold: Bool { angle >= 90 }
-
-    init(claim: TicketClaim, now: Date) {
-        let elapsed = claim.clock.elapsed(at: now)
-        let afterPeak = elapsed - TicketTokens.buildup
-        let revealTime = claim.reduceMotion ? TicketTokens.crossfadeDuration : TicketTokens.flipDuration
-        glow = TicketPhase.smooth((afterPeak - revealTime) / TicketTokens.settleDuration)
-
-        if claim.reduceMotion {
-            crossfade = TicketPhase.smooth(afterPeak / revealTime)
-        } else if afterPeak < 0 {
-            let progress = elapsed / TicketTokens.buildup
-            scale += 0.03 * TicketPhase.smooth(progress)
-            shake = sin(progress * 6 * .pi) * progress
-        } else {
-            let progress = min(1, afterPeak / revealTime)
-            angle = 360 * TicketPhase.flip(progress)
-            scale += 0.03 * (1 - progress) + 0.065 * sin(.pi * progress)
-            let flashPhase = afterPeak / TicketTokens.flashDuration
-            if flashPhase < 1 { flash = 0.6 * sin(.pi * flashPhase) }
-        }
-    }
-}
-
 private enum TicketPhase {
     static func wave(_ elapsed: Double, period: Double) -> Double {
         (1 - cos(2 * .pi * elapsed / period)) / 2
-    }
-
-    static func smooth(_ value: Double) -> Double {
-        let t = max(0, min(1, value))
-        return t * t * (3 - 2 * t)
-    }
-
-    static func flip(_ progress: Double) -> Double {
-        guard progress > 0, progress < 1 else { return progress }
-        func cubic(_ t: Double, _ first: Double, _ second: Double) -> Double {
-            let inverse = 1 - t
-            return 3 * inverse * inverse * t * first + 3 * inverse * t * t * second + t * t * t
-        }
-        var lower = 0.0
-        var upper = 1.0
-        for _ in 0..<12 {
-            let middle = (lower + upper) / 2
-            if cubic(middle, 0.3, 0.4) < progress { lower = middle } else { upper = middle }
-        }
-        return cubic((lower + upper) / 2, 1.4, 1)
     }
 }
 
@@ -400,14 +213,12 @@ private struct TicketFace: View {
     let scale: CGFloat
     let style: TicketStyle
     let goal: Int
-    let completed: Int
     let golden: Bool
     let strips: CGFloat
     let dateText: String
     let tilt: SIMD2<Float>
-    let shine: Float?
-    let flash: Double
     let castsShadow: Bool
+    let sockets: TicketSockets?
 
     private var bleed: CGFloat { TicketTokens.bleed * scale }
     private var shape: TicketShape { TicketShape(bleed: bleed) }
@@ -426,22 +237,10 @@ private struct TicketFace: View {
                               strokeScale: TicketTokens.miniGlobeStrokeScale)
                         .foregroundStyle(ink)
                 } else {
-                    TicketInk(scale: scale, dateText: dateText, golden: golden)
+                    TicketInk(scale: scale, dateText: dateText, golden: golden, sockets: sockets)
                         .frame(width: width, height: height)
                 }
             }
-            .overlay {
-                if let shine {
-                    Rectangle()
-                        .fill(.white)
-                        .colorEffect(ShaderLibrary.ticketShine(
-                            .float4(Float(scale), Float(TicketTokens.bleed),
-                                    Float(TicketTokens.height / 2), tan(TicketTokens.shineAngle + tilt.x)),
-                            .float2(shine, TicketTokens.shineWidth)
-                        ))
-                }
-            }
-            .overlay { if flash > 0 { Rectangle().fill(.white.opacity(flash)) } }
             .frame(width: width + 2 * bleed, height: height + 2 * bleed)
             .clipShape(shape)
             .background {
@@ -461,18 +260,13 @@ private struct TicketFace: View {
     }
 }
 
-private struct TicketMaterialEffect: ViewModifier, Animatable {
+private struct TicketMaterialEffect: ViewModifier {
     let scale: CGFloat
     let goal: Int
     let golden: Bool
-    var strips: CGFloat
+    let strips: CGFloat
     let tilt: SIMD2<Float>
     let style: TicketStyle
-
-    var animatableData: CGFloat {
-        get { strips }
-        set { strips = newValue }
-    }
 
     func body(content: Content) -> some View {
         let gold = TicketTokens.goldColors
@@ -493,6 +287,7 @@ private struct TicketInk: View {
     let scale: CGFloat
     let dateText: String
     let golden: Bool
+    let sockets: TicketSockets?
 
     private var ink: Color { golden ? TicketTokens.goldInk : TicketTokens.paperInk }
 
@@ -510,6 +305,9 @@ private struct TicketInk: View {
                 GlobeMark(radius: tokens.sideGlobeRadius, scale: scale)
                     .position(x: x * scale, y: tokens.height * scale / 2)
             }
+            if let sockets {
+                gemLetterpress(sockets)
+            }
             // printed into the metal, not laid over it: multiply-blend lets the material's
             // grain and relief shading show through the glyphs, with a letterpressed edge
             line(at: tokens.dateBaseline, tracking: tokens.dateTracking,
@@ -524,6 +322,31 @@ private struct TicketInk: View {
         .foregroundStyle(ink)
         .shadow(color: tokens.relief.opacity(golden ? 0.45 : 0.60),
                 radius: 0, y: tokens.reliefOffset * scale)
+    }
+
+    private func gemLetterpress(_ sockets: TicketSockets) -> some View {
+        let layout = sockets.layout
+        return Canvas { context, _ in
+            for index in sockets.empty {
+                let span = layout.width * scale
+                let rect = CGRect(x: (TicketTokens.width / 2 + layout.offset(for: index)) * scale - span / 2,
+                                  y: layout.centerY(for: index) * scale - span / 2,
+                                  width: span, height: span)
+                let cut = GemCut.socket(at: index).outline(in: rect)
+                var recess = context
+                recess.clip(to: cut)
+                // The interior carries only a faint tone. The paper grain supplies the surface.
+                recess.fill(cut, with: .linearGradient(
+                    Gradient(colors: [ink.opacity(0.17), ink.opacity(0.05)]),
+                    startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                    endPoint: CGPoint(x: rect.midX, y: rect.maxY)))
+                recess.stroke(cut.offsetBy(dx: 0, dy: -1.15 * scale),
+                              with: .color(TicketTokens.relief.opacity(0.80)), lineWidth: 1.45 * scale)
+                recess.stroke(cut.offsetBy(dx: 0, dy: 1.05 * scale),
+                              with: .color(ink.opacity(0.57)), lineWidth: 1.55 * scale)
+            }
+        }
+        .blendMode(.multiply)
     }
 
     private func line(at baseline: CGFloat, tracking: CGFloat = 0, font: Font,

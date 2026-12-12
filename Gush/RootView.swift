@@ -7,12 +7,11 @@ import UIKit
  * sticker is drawn over home, which shows through as it's peeled, so it can be stuck down there. The welcome shows on first launch. "every screen and state" (in profile) jumps anywhere.
  *
  * Launching with `-screen <name>` opens one screen straight away (for screenshots): home,
- * firstday, spread, waiting, ready, ticking (ready in 6 seconds), talk, micoff, keep, reveal, life, life-moment, profile, states, or onboarding,
- * packs (the sticker wrapper concept), intro, nudges, nudge-times, moment, surface, icon, paywall, youre-in.
+ * firstday, spread, waiting, ready, ticking (ready in 6 seconds), talk, micoff, keep, jump, reveal, life, life-moment, profile, states, or onboarding,
+ * packs (the sticker wrapper concept), intro, nudges, nudge-times, moment, icon, paywall, youre-in.
  * Add `-reveal-slot <id>` to `-screen reveal` to preview a specific sticker from today's sheet.
  */
 struct RootView: View {
-    @AppStorage(HomeSurface.storageKey) private var surface: HomeSurface = .white
     @Environment(\.scenePhase) private var scenePhase
     @State private var store: GushStore
     @State private var recordings: RecordingLibrary
@@ -23,6 +22,13 @@ struct RootView: View {
     @State private var paywall = false
     @State private var trayVisible = false
     @State private var homeMomentID: Int?
+    @State private var pendingJump: JumpReward?
+    @State private var landingJump = false
+    @State private var jumpTarget: JumpLanding?
+    /** the last gem to land; Home has that gem from then on, while its sparks finish over the top */
+    @State private var jumpImpact: JumpImpact?
+    @State private var jumpLanded = false
+    @State private var previewJump: JumpReward?
     #if DEBUG
     @State private var publishedFixtureID: UUID?
     #endif
@@ -41,7 +47,7 @@ struct RootView: View {
     }
 
     enum TalkMode: String, Identifiable {
-        case talk, previewTalk, micOff, keep, feel
+        case talk, previewTalk, micOff, keep
         var id: String { rawValue }
     }
 
@@ -100,7 +106,7 @@ struct RootView: View {
             home
                 .scaleEffect(life ? 0.45 : 1)
                 .opacity(life ? 0 : 1)
-                .allowsHitTesting(!life)
+                .allowsHitTesting(!life && (!landingJump || jumpLanded))
             if life {
                 LifeScreen(onToday: { withAnimation(zoom) { life = false } }, showMoment: Self.screen == "life-moment")
                     .transition(.scale(scale: 1.8).combined(with: .opacity))
@@ -124,7 +130,7 @@ struct RootView: View {
         }
         .overlay {
             if firstRun {
-                OnboardingFlow(startAt: resumeWelcomeID == nil ? .name : .surface,
+                OnboardingFlow(startAt: resumeWelcomeID == nil ? .name : .icon,
                                starterStickerID: resumeWelcomeID, onDone: finishOnboarding)
                 .environment(store)
                 .environment(recordings)
@@ -144,21 +150,33 @@ struct RootView: View {
             }
         }
         #endif
-        .gushTheme()
+        .overlay {
+            if let pendingJump, landingJump {
+                GeometryReader { geometry in
+                    let origin = geometry.frame(in: .global).origin
+                    let landing = jumpTarget.map {
+                        JumpLanding(rect: $0.rect.offsetBy(dx: -origin.x, dy: -origin.y), cut: $0.cut, completesGoal: $0.completesGoal)
+                    }
+                    JumpSequence(reward: pendingJump, landing: landing, onContact: landJump, onFinished: finishJump)
+                }
+                .ignoresSafeArea()
+            } else if let pendingJump {
+                // Keep the recorder's loader visible under the cover as it dismisses.
+                JumpLoadingScreen(startedAt: pendingJump.loadingStarted)
+            }
+        }
         .tint(Gush.accent)
         .environment(store)
         .environment(recordings)
-        .fullScreenCover(item: $talk) { mode in
+        .fullScreenCover(item: $talk, onDismiss: { landingJump = pendingJump != nil }) { mode in
             TalkScreen(
                 micOff: mode == .micOff,
                 startKeeping: mode == .keep,
-                startFeeling: mode == .feel,
                 isPreview: mode != .talk,
-                surface: surface
+                onJumpSaved: { pendingJump = $0 }
             )
                 .environment(store)
                 .environment(recordings)
-                .gushTheme()
         }
         .fullScreenCover(item: $onboarding) { step in
             OnboardingFlow(startAt: step, startAtNudgeTimes: Self.screen == "nudge-times", onDone: finishOnboarding)
@@ -186,7 +204,6 @@ struct RootView: View {
                 },
                 onClose: { states = false }
             )
-            .gushTheme()
         }
         .task { store.resumeGeneration(using: recordings) }
         .task(id: store.messagesStickers.map(\.id)) { await publishMessagesStickers() }
@@ -208,14 +225,20 @@ struct RootView: View {
     private var home: some View {
         NavigationStack(path: $path) {
             HomeScreen(
-                surface: $surface,
                 picked: $homeMomentID,
-                onTalk: { talk = .talk },
+                onTalk: {
+                    if jumpLanded { finishJump() }
+                    talk = .talk
+                },
                 onProfile: { path.append(.profile) },
                 onZoomOut: { withAnimation(zoom) { life = true } },
                 isFront: isHomeInFront,
                 onOpen: reveal,
-                onTrayVisibility: { trayVisible = $0 }
+                onTrayVisibility: { trayVisible = $0 },
+                pendingJump: jumpLanded ? nil : pendingJump,
+                previewJump: previewJump,
+                jumpImpact: jumpImpact,
+                onJumpTarget: { jumpTarget = $0 }
             )
             .navigationDestination(for: Route.self) { route in
                 switch route {
@@ -226,12 +249,24 @@ struct RootView: View {
         }
     }
 
+    private func landJump(_ impact: JumpImpact) {
+        if let pendingJump, pendingJump.slotID == nil { previewJump = pendingJump }
+        jumpLanded = true
+        jumpImpact = impact
+    }
+
+    private func finishJump() {
+        pendingJump = nil
+        landingJump = false
+        jumpLanded = false
+    }
+
     private var isHomeInFront: Bool {
         talk == nil && revealing == nil && onboarding == nil && !states && !goldenTicketDemo && !life && !firstRun && !trayVisible && !paywall && path.isEmpty
     }
 
     private var welcomeAction: WelcomeAction? {
-        guard isHomeInFront, homeMomentID == nil, scenePhase == .active, store.saveError == nil,
+        guard isHomeInFront, pendingJump == nil, homeMomentID == nil, scenePhase == .active, store.saveError == nil,
               let id = store.welcomeRevealID, let slot = store.welcomeSticker(id: id) else { return nil }
         if slot.isOpen { return .showPlans(id) }
         if let until = slot.until, until <= .now { return .reveal(id) }
@@ -306,7 +341,13 @@ struct RootView: View {
         case "talk": talk = .previewTalk
         case "micoff": talk = .micOff
         case "keep": talk = .keep
-        case "feel": talk = .feel
+        case "jump":
+            Task {
+                // Give the simulator launch screen time to clear before the visual fixture plays.
+                do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+                pendingJump = JumpReward(slotID: nil, loadingStarted: .now)
+                landingJump = true
+            }
         case "reveal":
             let slotID = UserDefaults.standard.string(forKey: "reveal-slot").flatMap(Int.init)
             reveal(store.slots.first { $0.id == slotID } ?? store.slots.first ?? GushStore.midDaySlots[0])
@@ -317,9 +358,9 @@ struct RootView: View {
         case "onboarding": break // shown as the first-run welcome
         case "nudge-times": onboarding = .nudges
         case "paywall", "timeline", "trial": paywall = true
-        case "sunday": onboarding = .surface
         case "youre-in": onboarding = .done
-        case "home", "firstday", "stickers", "spread", "export", "waiting", "ready", "queue", "ticking": break
+        case "home": path.removeAll()
+        case "firstday", "stickers", "spread", "export", "waiting", "ready", "queue", "ticking": break
         default:
             if let step = OnboardingFlow.Step.allCases.first(where: { "\($0)" == name }) { onboarding = step }
         }

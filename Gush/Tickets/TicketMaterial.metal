@@ -73,13 +73,11 @@ static float ticketNoise(float2 p) {
     return half4(saturate(rgb) * source.a, source.a);
 }
 
-[[ stitchable ]] half4 ticketShine(
-    float2 position, half4 source, float4 geometry, float2 sweep
-) {
-    float2 p = position / geometry.x - geometry.y;
-    // Negative angular skew in the ticket's downward-pointing y coordinates.
-    float skewedX = p.x + (p.y - geometry.z) * geometry.w;
-    float band = saturate(1.0 - abs(skewedX - sweep.x) * (2.0 / sweep.y));
-    half strength = half(smoothstep(0.0, 1.0, band) * 0.8 * 0.35);
-    return source * strength;
+// A knock on the paper: one ring of ripples running out from `origin` and dying away.
+[[ stitchable ]] float2 ticketRipple(float2 position, float2 origin, float time, float amplitude) {
+    float2 away = position - origin;
+    float distance = length(away);
+    float since = max(0.0, time - distance / 560.0);
+    float wave = amplitude * sin(17.0 * since) * exp(-6.5 * since) * smoothstep(0.0, 26.0, distance);
+    return position + wave * away / max(distance, 1.0);
 }

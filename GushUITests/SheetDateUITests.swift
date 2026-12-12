@@ -12,7 +12,7 @@ final class SheetDateUITests: XCTestCase {
         let today = Date.now
         let day = today.formatted(.dateTime.day())
         let month = today.formatted(.dateTime.month(.wide))
-        XCTAssertEqual(date.label, "Ticket for \(day) \(month), 0 of 5 talks.")
+        XCTAssertEqual(date.label, "Ticket for \(day) \(month), 0 of 5 Jumps.")
     }
 
     func testSampleStickersDoNotCountAsEarnedCollectibles() {

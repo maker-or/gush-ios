@@ -64,7 +64,7 @@ final class StickerMoveUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5))
     }
 
-    func testGridScrollsBehindTalkToTheBottomOfTheSheet() {
+    func testGridScrollsToItsLastStickerAboveTalk() {
         let app = XCUIApplication()
         app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString, "-screen", "stickers"]
         app.launch()
@@ -77,9 +77,12 @@ final class StickerMoveUITests: XCTestCase {
         let talkFrame = talk.frame
         let ticketTop = ticket.frame.minY
         let sheetTop = grid.frame.minY
-        XCTAssertEqual(grid.frame.maxY, app.frame.maxY, accuracy: 2)
+        XCTAssertLessThanOrEqual(grid.frame.maxY, talkFrame.minY + 4, "The sheet stops above the talk button")
 
-        let last = grid.buttons["daySticker-10"]
+        let first = grid.buttons["daySticker-19"], last = grid.buttons["daySticker-10"]
+        let firstTop = first.frame.minY
+        grid.swipeUp(velocity: .slow)
+        XCTAssertTrue(!first.exists || first.frame.minY < firstTop - 20, "A swipe starting on a sticker scrolls the grid")
         let start = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
         let end = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
         for _ in 0..<5 {
@@ -89,7 +92,11 @@ final class StickerMoveUITests: XCTestCase {
         }
 
         XCTAssertTrue(last.exists)
-        XCTAssertGreaterThan(last.frame.maxY, talkFrame.maxY)
+        XCTAssertLessThanOrEqual(last.frame.maxY, grid.frame.maxY + 2, "The last sticker scrolls fully into the sheet")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Grid scrolled to the end"
+        shot.lifetime = .keepAlways
+        add(shot)
         XCTAssertEqual(talk.frame.minY, talkFrame.minY, accuracy: 2)
     }
 }
