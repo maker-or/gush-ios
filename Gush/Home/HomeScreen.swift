@@ -259,6 +259,10 @@ struct HomeScreen: View {
         .onChange(of: store.opening) { _, opening in
             if opening != nil { scroll.scrollTo(edge: .top) }
         }
+        // the tour's sticker leads the grid, so bring the top into view for its spotlight
+        .onChange(of: tourID) { _, id in
+            if id != nil { scroll.scrollTo(edge: .top) }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { tilt.start() } else { tilt.stop() }
         }

@@ -43,7 +43,18 @@ final class WelcomeRevealUITests: XCTestCase {
         XCTAssertTrue(reward.waitForExistence(timeout: 6))
         XCTAssertEqual(reward.label, "your first Gem")
         XCTAssertFalse(plans.exists)
-        XCTAssertTrue(plans.waitForExistence(timeout: 9), "The plans sheet waits for the Gem to land")
+        // once the Gem lands, the coach marks walk the ticket, the sticker and the mic before plans
+        let next = app.buttons["next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 9), "The tour waits for the Gem to land")
+        XCTAssertFalse(plans.exists)
+        next.tap()
+        XCTAssertTrue(next.waitForExistence(timeout: 3))
+        next.tap()
+        let gotIt = app.buttons["got it"]
+        XCTAssertTrue(gotIt.waitForExistence(timeout: 3))
+        XCTAssertFalse(plans.exists)
+        gotIt.tap()
+        XCTAssertTrue(plans.waitForExistence(timeout: 5), "Plans follow the tour")
         app.buttons["Close"].tap()
         XCTAssertTrue(sticker.waitForExistence(timeout: 5))
         let ticket = app.descendants(matching: .any)["sheetDate"]
