@@ -238,9 +238,6 @@ struct HomeScreen: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-        // frames dropped while Home is open, a minute at a time. (Sentry's own `.sentryTrace` resets
-        // Home's state when its measurement ends, which closed the sticker tray.)
-        .monitored("Home", operation: "ui.home", every: .seconds(60), isFront: isFront)
         .sensoryFeedback(.impact(weight: .light), trigger: picked)
         .sensoryFeedback(.impact(weight: .medium), trigger: moving) { _, now in now != nil }
         .sensoryFeedback(.selection, trigger: shuffled)

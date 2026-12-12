@@ -1,4 +1,5 @@
 import Observation
+import OSLog
 import StickerLabCore
 import SwiftUI
 
@@ -197,6 +198,8 @@ final class GushStore {
     }
 
     static let prototypeWait: TimeInterval = 2 * 60
+    /** how long a sticker took from save to artwork, in the device log (never what was said) */
+    private static let timing = Logger(subsystem: "dev.pipper.gush", category: "StickerTiming")
 
     /**
      * `waitingFor`: seconds until a sample sticker is ready, to look at the wait (`-screen waiting`,
@@ -337,12 +340,8 @@ final class GushStore {
         let updated = entries + [slot]
         try library.keep(draft) { try persist(updated, placements: placed) }
         entries = updated
-        if standsIn {
-            // it never reaches the queue, so it's reported here, once it's saved
-            let trace = StickerReport.start(slot, resumed: false)
-            generator.reportUnavailable(trace)
-            StickerReport.finish(trace, slot: slot, resumed: false, result: .saved)
-        }
+        // it never reaches the queue, so the reason is logged here, once it's saved
+        if standsIn { generator.reportUnavailable() }
         if slot.isGenerating { enqueue(slot, library: library, generator: generator, resumed: false) }
         else if let until = slot.until, until > .now { ReadyNotice.schedule(id: id, at: until) }
         return id
@@ -362,22 +361,20 @@ final class GushStore {
             await previous?.value
             guard let self else { return }
             defer { self.submitted.remove(slot.id) }
-            let trace = StickerReport.start(slot, resumed: resumed)
             let styles = self.eligibleStyles()
-            let result = await generator.generate(from: library.audioURL(for: recording), styles: styles, trace: trace)
-            guard let i = self.entries.firstIndex(where: { $0.id == slot.id }) else {
-                StickerReport.finish(trace, slot: slot, resumed: resumed, result: .lost)
-                return
-            }
+            let result = await generator.generate(from: library.audioURL(for: recording), styles: styles)
+            // gone by the time it finished (deleted, or data reset)
+            guard let i = self.entries.firstIndex(where: { $0.id == slot.id }) else { return }
             var updated = self.entries
             self.finish(&updated[i], pick: result.pick, transcript: result.transcript)
             do {
                 try self.persist(updated, placements: self.placed)
                 self.entries = updated
-                StickerReport.finish(trace, slot: updated[i], resumed: resumed, result: .saved, personalized: result.pick != nil)
+                if result.pick != nil, let kept = slot.keptAt {
+                    Self.timing.info("Artwork ready after \(Date.now.timeIntervalSince(kept), privacy: .public)s, resumed: \(resumed, privacy: .public)")
+                }
                 if let until = updated[i].until, until > .now { ReadyNotice.schedule(id: slot.id, at: until) }
             } catch {
-                StickerReport.finish(trace, slot: updated[i], resumed: resumed, result: .notSaved)
                 self.saveError = "Gush couldn’t save your sticker. It will try again the next time you open the app."
             }
         }

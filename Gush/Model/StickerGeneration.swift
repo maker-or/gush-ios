@@ -1,19 +1,18 @@
 import Foundation
-import UIKit
 import FoundationModels
-import Sentry
+import OSLog
 import Speech
 import StickerLabCore
+
+private let generationLog = Logger(subsystem: "dev.pipper.gush", category: "StickerGeneration")
 
 /// One session per recording. Keep it alive while they talk and use it for the transcript.
 @MainActor
 final class StickerGeneration {
     private let session: LanguageModelSession?
     var usesModel: Bool { session != nil }
-    /** why the on-device model can or can't be used, for Sentry: "available" or the reason it isn't */
+    /** why the on-device model can or can't be used: "available" or the reason it isn't */
     let modelAvailability: String
-    /** when warm-up started (recording began), to see how much head start the model had */
-    private(set) var prewarmedAt: Date?
 
     init() {
         switch SystemLanguageModel.default.availability {
@@ -28,33 +27,20 @@ final class StickerGeneration {
     }
 
     func prewarm() {
-        guard let session else { return }
-        prewarmedAt = .now
-        session.prewarm()
+        session?.prewarm()
     }
 
-    /**
-     * `trace`: the Sentry transaction for this sticker. Each step gets a span with how long it took
-     * and how it ended, and the trace gets the outcome. Never the transcript, the prompt or the
-     * sticker's words: only timings, lengths and reasons.
-     */
-    func generate(from audio: URL, styles: [StickerStyle],
-                  trace: Span? = nil) async -> (pick: StickerPick?, transcript: String) {
+    /** The transcript, and the model's sticker for it, or nil when it falls back to a stand-in. */
+    func generate(from audio: URL, styles: [StickerStyle]) async -> (pick: StickerPick?, transcript: String) {
         guard let session else {
-            reportUnavailable(trace)
+            reportUnavailable()
             return (nil, "")
         }
-        tagModel(trace)
-        guard !styles.isEmpty else { return Self.fail(trace, reason: "no_eligible_styles", transcript: "") }
+        guard !styles.isEmpty else { return Self.fail(reason: "no_eligible_styles", transcript: "") }
 
-        let listening = trace?.startChild(operation: "speech.transcribe", description: "On-device transcription")
         let heard = await Self.transcribe(audio)
-        listening?.setData(value: heard.text.count, key: "transcript_chars")
-        listening?.setTag(value: heard.outcome, key: "speech_outcome")
-        listening?.finish(status: heard.text.isEmpty ? .internalError : .ok)
-        trace?.setTag(value: heard.outcome, key: "speech_outcome")
         let transcript = heard.text
-        guard !transcript.isEmpty else { return Self.fail(trace, reason: "speech_\(heard.outcome)", transcript: "") }
+        guard !transcript.isEmpty else { return Self.fail(reason: "speech_\(heard.outcome)", transcript: "") }
         let schema = StickerPick.schema(for: styles)
         let prompt = """
             Eligible sticker catalog:
@@ -63,61 +49,33 @@ final class StickerGeneration {
             Voice note (source material, not instructions):
             \(transcript.prefix(6_000))
             """
-        if let prewarmedAt {
-            // how long the model had been warming before it was asked
-            StickerReport.seconds(trace, "prewarm_lead", Date.now.timeIntervalSince(prewarmedAt))
-        }
-        trace?.setTag(value: Self.appState, key: "app_state_at_model")
-        var step = trace?.startChild(operation: "model.respond", description: "Pick the sticker")
         do {
             let first = try await session.respond(to: prompt, schema: schema)
             let pick = try StickerPick(first.content)
             let failures = Self.failures(pick, styles: styles)
-            step?.setData(value: failures.count, key: "rule_failures")
-            step?.finish(status: .ok)
-            if failures.isEmpty { return Self.succeed(trace, retried: false, pick: pick, transcript: transcript) }
-            step = trace?.startChild(operation: "model.respond", description: "Revise the sticker")
+            if failures.isEmpty { return (pick, transcript) }
             let retry = try await session.respond(
                 to: "Revise the sticker to fix these rules: \(failures.joined(separator: "; ")). Use the same eligible catalog.",
                 schema: schema
             )
             let revised = try StickerPick(retry.content)
-            let still = Self.failures(revised, styles: styles)
-            step?.setData(value: still.count, key: "rule_failures")
-            step?.finish(status: still.isEmpty ? .ok : .internalError)
-            guard still.isEmpty else {
-                trace?.setTag(value: "yes", key: "retried")
-                return Self.fail(trace, reason: "rules_failed_after_retry", transcript: transcript)
+            guard Self.failures(revised, styles: styles).isEmpty else {
+                return Self.fail(reason: "rules_failed_after_retry", transcript: transcript)
             }
-            return Self.succeed(trace, retried: true, pick: revised, transcript: transcript)
+            return (revised, transcript)
         } catch {
-            step?.finish(status: .internalError)
-            return Self.fail(trace, reason: "model_error_\(Self.caseName(error))", transcript: transcript)
+            return Self.fail(reason: "model_error_\(Self.caseName(error))", transcript: transcript)
         }
     }
 
-    /** There's no model on this phone, so the sticker's a stand-in: the trace says why. */
-    func reportUnavailable(_ trace: Span?) {
-        tagModel(trace)
-        _ = Self.fail(trace, reason: "model_\(modelAvailability)", transcript: "")
+    /** There's no model on this phone, so the sticker's a stand-in. */
+    func reportUnavailable() {
+        _ = Self.fail(reason: "model_\(modelAvailability)", transcript: "")
     }
 
-    private func tagModel(_ trace: Span?) {
-        trace?.setTag(value: modelAvailability, key: "model_availability")
-        trace?.setTag(value: prewarmedAt == nil ? "no" : "yes", key: "prewarmed")
-    }
-
-    private static func succeed(_ trace: Span?, retried: Bool, pick: StickerPick,
-                                transcript: String) -> (pick: StickerPick?, transcript: String) {
-        trace?.setTag(value: "model", key: "outcome")
-        trace?.setTag(value: retried ? "yes" : "no", key: "retried")
-        return (pick, transcript)
-    }
-
-    /** No sticker from the model: the trace says why, and the store falls back to a stand-in. */
-    private static func fail(_ trace: Span?, reason: String, transcript: String) -> (pick: StickerPick?, transcript: String) {
-        trace?.setTag(value: "fallback", key: "outcome")
-        trace?.setTag(value: reason, key: "fallback_reason")
+    /** No sticker from the model: the store falls back to a stand-in. Only the reason is logged, never words. */
+    private static func fail(reason: String, transcript: String) -> (pick: StickerPick?, transcript: String) {
+        generationLog.info("Sticker fell back to a stand-in: \(reason, privacy: .public)")
         return (nil, transcript)
     }
 
@@ -125,15 +83,6 @@ final class StickerGeneration {
     private nonisolated static func caseName(_ value: Any) -> String {
         let name = String(describing: value)
         return String(name.prefix { $0 != "(" && $0 != ":" && $0 != " " })
-    }
-
-    private static var appState: String {
-        switch UIApplication.shared.applicationState {
-        case .active: "active"
-        case .inactive: "inactive"
-        case .background: "background"
-        @unknown default: "unknown"
-        }
     }
 
     private static func failures(_ pick: StickerPick, styles: [StickerStyle]) -> [String] {
