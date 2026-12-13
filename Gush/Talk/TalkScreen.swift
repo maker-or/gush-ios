@@ -10,6 +10,7 @@ struct TalkScreen: View {
     @Environment(RecordingLibrary.self) private var recordings
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.conservePower) private var conservePower
     var micOff = false
     /** start straight at keeping it (for the states gallery) */
     var startKeeping = false
@@ -30,9 +31,11 @@ struct TalkScreen: View {
     @State private var loadingStarted = Date.now
     @State private var generator: StickerGeneration?
     /** kept: saved the moment they tapped Done, while the loader carries on */
+    @State private var saving = false
     @State private var saved = false
     @State private var savedSlot: Int?
     @State private var capture = RecordingCapture()
+    @State private var captureRequest = 0
     @State private var draft: RecordingDraft?
     @State private var permissionDenied = false
     @State private var recordingError: String?
@@ -90,23 +93,28 @@ struct TalkScreen: View {
             started = .now
             if startKeeping { phase = .words }
         }
-        .task {
-            if !isPreview && !micOff { await beginCapture() }
+        .task(id: scenePhase == .background ? nil : captureRequest) {
+            guard !isPreview, !micOff, scenePhase != .background, !permissionDenied,
+                  phase == .talking, draft == nil, recordingError == nil else { return }
+            await beginCapture()
         }
         .onChange(of: scenePhase) { _, scene in
-            if scene == .background && capture.startedAt != nil { finishCapture(confirmed: false) }
+            if scene == .background {
+                if capture.startedAt != nil { finishCapture(confirmed: false) }
+                else { capture.discard() }
+            }
             if scene == .active && permissionDenied && AVAudioApplication.shared.recordPermission == .granted {
                 permissionDenied = false
-                Task { await beginCapture() }
+                captureRequest += 1
             }
         }
         .onDisappear {
             capture.discard()
-            if let draft { try? FileManager.default.removeItem(at: draft.url) }
+            if let draft, !saving { try? FileManager.default.removeItem(at: draft.url) }
         }
         .alert("Recording unavailable", isPresented: Binding(get: { recordingError != nil }, set: { if !$0 { recordingError = nil } })) {
             if phase == .talking {
-                Button("Try again") { Task { await beginCapture() } }
+                Button("Try again") { recordingError = nil; captureRequest += 1 }
             }
             // after a failed rollback the library needs Gush reopened, and another save can't work
             if phase == .settling, recordings.loadError == nil {
@@ -164,18 +172,23 @@ struct TalkScreen: View {
     }
 
     private var talking: some View {
-        TimelineView(.animation(paused: isPaused)) { timeline in
-            let t = elapsedTalkTime(at: timeline.date)
-            let rawLevel = isPaused ? 0 : (isPreview ? Self.voice(t) : capture.level())
-            VStack(spacing: 0) {
+        let paused = isPaused || scenePhase != .active || (!isPreview && capture.startedAt == nil)
+        return VStack(spacing: 0) {
+            TimelineView(.animation(minimumInterval: 1, paused: paused)) { timeline in
+                let t = elapsedTalkTime(at: timeline.date)
                 Text(isPaused ? "\(Self.clock(t)) · paused" : Self.clock(t))
                     .font(.system(size: 20, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(talkInk.opacity(0.62))
                     .padding(.top, 18)
+            }
 
-                Spacer(minLength: 16)
+            Spacer(minLength: 16)
 
+            // Sampling and drawing are local to the field. The question, glass buttons
+            // and clock don't need to be rebuilt for every microphone reading.
+            TimelineView(.animation(minimumInterval: conservePower ? 1 / 15 : 1 / 30, paused: paused)) { timeline in
+                let t = elapsedTalkTime(at: timeline.date)
                 VectorField(t: t, ripple: ripple, touchFocal: touchFocal, ink: talkInk)
                     .frame(maxWidth: 340, maxHeight: 340)
                     .padding(.horizontal, 20)
@@ -188,54 +201,55 @@ struct TalkScreen: View {
                             }
                     )
                     .onChange(of: timeline.date) {
-                        ripple.step(raw: rawLevel, at: t)
+                        guard !paused else { return }
+                        ripple.step(raw: isPreview ? Self.voice(t) : capture.level(), at: t)
                     }
-
-                Spacer(minLength: 16)
-
-                Text(store.question)
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
-                    .foregroundStyle(talkInk)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(-2)
-                    .padding(.horizontal, 32)
-                    .accessibilityAddTraits(.isHeader)
-
-                Spacer(minLength: 20)
-
-                HStack {
-                    TalkCircleButton(systemImage: "xmark", label: "Close", size: 58, symbolColor: talkInk) {
-                        dismiss()
-                    }
-                    Spacer()
-                    TalkCircleButton(
-                        systemImage: "checkmark",
-                        label: "Done",
-                        size: 66,
-                        symbolColor: Color(red: 0.04, green: 0.38, blue: 0.16),
-                        glassTint: Color(red: 0.30, green: 0.86, blue: 0.50).opacity(0.45)
-                    ) {
-                        if isPreview {
-                            beginSettling()
-                        } else {
-                            finishCapture()
-                        }
-                    }
-                    .disabled(!isPreview && capture.startedAt == nil)
-                    Spacer()
-                    TalkCircleButton(
-                        systemImage: isPaused ? "play.fill" : "pause.fill",
-                        label: isPaused ? "Resume recording" : "Pause recording",
-                        size: 58,
-                        symbolColor: talkInk
-                    ) {
-                        togglePause()
-                    }
-                    .disabled(!isPreview && capture.startedAt == nil)
-                }
-                .padding(.horizontal, 44)
-                .padding(.bottom, 8)
             }
+
+            Spacer(minLength: 16)
+
+            Text(store.question)
+                .font(.system(size: 32, weight: .bold, design: .rounded))
+                .foregroundStyle(talkInk)
+                .multilineTextAlignment(.center)
+                .lineSpacing(-2)
+                .padding(.horizontal, 32)
+                .accessibilityAddTraits(.isHeader)
+
+            Spacer(minLength: 20)
+
+            HStack {
+                TalkCircleButton(systemImage: "xmark", label: "Close", size: 58, symbolColor: talkInk) {
+                    dismiss()
+                }
+                Spacer()
+                TalkCircleButton(
+                    systemImage: "checkmark",
+                    label: "Done",
+                    size: 66,
+                    symbolColor: Color(red: 0.04, green: 0.38, blue: 0.16),
+                    glassTint: Color(red: 0.30, green: 0.86, blue: 0.50).opacity(0.45)
+                ) {
+                    if isPreview {
+                        beginSettling()
+                    } else {
+                        finishCapture()
+                    }
+                }
+                .disabled(!isPreview && capture.startedAt == nil)
+                Spacer()
+                TalkCircleButton(
+                    systemImage: isPaused ? "play.fill" : "pause.fill",
+                    label: isPaused ? "Resume recording" : "Pause recording",
+                    size: 58,
+                    symbolColor: talkInk
+                ) {
+                    togglePause()
+                }
+                .disabled(!isPreview && capture.startedAt == nil)
+            }
+            .padding(.horizontal, 44)
+            .padding(.bottom, 8)
         }
         .transition(.opacity)
     }
@@ -256,10 +270,12 @@ struct TalkScreen: View {
         }
         guard !Task.isCancelled, capture.startedAt == nil else { return }
         do {
-            try capture.start()
+            try await Performance.measure(.microphoneStart) { try await capture.start() }
             let generation = StickerGeneration()
             generation.prewarm()
             generator = generation
+        } catch is CancellationError {
+            // The recorder closed before audio setup finished.
         } catch {
             logCaptureError(error)
             recordingError = VoiceAudioError.capture(underlying: error).localizedDescription
@@ -285,7 +301,15 @@ struct TalkScreen: View {
     }
 
     private func saveRecording() {
-        guard !saved else { return }
+        guard !saved, !saving else { return }
+        saving = true
+        Task {
+            defer { saving = false }
+            await commitRecording()
+        }
+    }
+
+    private func commitRecording() async {
         let savedSlot: Int?
         if isPreview {
             store.keepPreview(Self.sticker, said: Self.script.joined(separator: " "), followUp: Self.followUp)
@@ -296,12 +320,21 @@ struct TalkScreen: View {
                 return
             }
             do {
-                let stickerID = try store.keep(draft, using: recordings, generator: generator,
-                                              isWelcomeRecording: onWelcomeRecording != nil)
+                let stickerID = try await Performance.measure(.recordingSave) {
+                    try await store.keep(draft, using: recordings, generator: generator,
+                                         isWelcomeRecording: onWelcomeRecording != nil)
+                }
                 self.draft = nil
                 onWelcomeRecording?(stickerID)
                 savedSlot = stickerID
             } catch let error as VoiceAudioError {
+                if case .capture = error {
+                    logCaptureError(error)
+                    try? FileManager.default.removeItem(at: draft.url)
+                    self.draft = nil
+                    self.generator = nil
+                    phase = .talking
+                }
                 recordingError = error.localizedDescription
                 return
             } catch {
@@ -340,7 +373,6 @@ struct TalkScreen: View {
 }
 
 /** Smoothed voice envelope and short radial wave history for driving the dash field. */
-@Observable
 private final class VoiceRipple {
     private(set) var level: Double = 0
     private var history: [(t: Double, amp: Double)] = []
@@ -348,19 +380,18 @@ private final class VoiceRipple {
 
     func step(raw: Double, at t: Double) {
         let clamped = min(1, max(0, raw))
-        let rate = clamped > level ? 0.42 : 0.14
-        level += (clamped - level) * rate
         if t < lastSampleT {
             history.removeAll()
             lastSampleT = -1
         }
-        if lastSampleT < 0 || t - lastSampleT >= 1.0 / 30.0 {
-            history.append((t, level))
-            lastSampleT = t
-            let cutoff = t - 1.2
-            if let keepFrom = history.firstIndex(where: { $0.t >= cutoff }), keepFrom > 0 {
-                history.removeFirst(keepFrom)
-            }
+        let ticks = lastSampleT < 0 ? 1 : (t - lastSampleT) * 60
+        let rate = 1 - pow(clamped > level ? 0.58 : 0.86, ticks)
+        level += (clamped - level) * rate
+        history.append((t, level))
+        lastSampleT = t
+        let cutoff = t - 1.2
+        if let keepFrom = history.firstIndex(where: { $0.t >= cutoff }), keepFrom > 0 {
+            history.removeFirst(keepFrom)
         }
     }
 

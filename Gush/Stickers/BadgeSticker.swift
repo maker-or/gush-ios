@@ -1,6 +1,5 @@
 import CoreText
 import SwiftUI
-import Synchronization
 
 /**
  * The globe badge sticker: a round globe, its grid of meridians and parallels in bright lines on a
@@ -22,17 +21,10 @@ nonisolated enum BadgeArt {
     static let banner = CGRect(x: 3, y: 31, width: 114, height: 28)
     static let slant: CGFloat = -5 * .pi / 180
 
-    private static let cache = Mutex<[String: Layout]>([:])
+    static let cache = StickerCache<String, Layout>()
 
     static func layout(_ words: String) -> Layout {
-        if let hit = cache.withLock({ $0[words] }) { return hit }
-        // built outside the lock; a concurrent caller may build too, and the first stored wins
-        let made = build(words)
-        return cache.withLock { dict in
-            if let hit = dict[words] { return hit }
-            dict[words] = made
-            return made
-        }
+        cache.value(for: words, build: build)
     }
 
     private static func build(_ words: String) -> Layout {

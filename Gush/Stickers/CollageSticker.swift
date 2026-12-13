@@ -1,6 +1,5 @@
 import CoreText
 import SwiftUI
-import Synchronization
 
 /**
  * The cut-out collage sticker ("FOREVER YOUNG"): every letter snipped from a different magazine,
@@ -35,17 +34,10 @@ nonisolated enum CollageArt {
     private static let pad: CGFloat = 13
     private static let lineHeight: CGFloat = 150
 
-    private static let cache = Mutex<[String: Layout]>([:])
+    static let cache = StickerCache<String, Layout>()
 
     static func layout(_ words: String) -> Layout {
-        if let hit = cache.withLock({ $0[words] }) { return hit }
-        // built outside the lock; a concurrent caller may build too, and the first stored wins
-        let made = build(words)
-        return cache.withLock { dict in
-            if let hit = dict[words] { return hit }
-            dict[words] = made
-            return made
-        }
+        cache.value(for: words, build: build)
     }
 
     private static func build(_ words: String) -> Layout {

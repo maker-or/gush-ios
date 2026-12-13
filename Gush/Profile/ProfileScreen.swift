@@ -35,6 +35,12 @@ struct ProfileScreen: View {
                     }
                 }
                 .accessibilityIdentifier("appIconRow")
+                NavigationLink(value: RootView.Route.performance) {
+                    LabeledContent("performance report") {
+                        Image(systemName: "waveform.path.ecg").foregroundStyle(Gush.accent)
+                    }
+                }
+                .accessibilityIdentifier("performanceReportRow")
             }
 
             Section {

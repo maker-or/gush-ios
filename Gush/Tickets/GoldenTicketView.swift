@@ -30,7 +30,7 @@ struct GoldenTicketView: View {
     @Environment(\.ticketPreviewReduceMotion) private var previewReduceMotion
     @State private var isPresented = false
     @State private var isInViewport = true
-    @State private var idleClock = TicketClock()
+    @Environment(\.conservePower) private var conservePower
     @State private var tilt: Tilt?
 
     private var progress: TicketProgress {
@@ -41,7 +41,7 @@ struct GoldenTicketView: View {
 
     private var isActive: Bool { isPresented && isInViewport && hostIsVisible && scenePhase == .active }
     private var isGolden: Bool { progress.state == .golden && sockets?.foiled != false }
-    private var hasMotion: Bool { isActive && !reduceMotion && style == .hero && isGolden }
+    private var hasMotion: Bool { isActive && !reduceMotion && !conservePower && style == .hero && isGolden }
 
     var body: some View {
         let dateText = dateText
@@ -51,13 +51,7 @@ struct GoldenTicketView: View {
                 GeometryReader { proxy in
                     let scale = proxy.size.width / TicketTokens.width
                     if scale > 0 {
-                        if hasMotion {
-                            TimelineView(.animation) { timeline in
-                                ticket(scale: scale, now: timeline.date, dateText: dateText)
-                            }
-                        } else {
-                            ticket(scale: scale, now: .now, dateText: dateText)
-                        }
+                        ticket(scale: scale, dateText: dateText)
                     }
                 }
                 .accessibilityHidden(true)
@@ -70,17 +64,14 @@ struct GoldenTicketView: View {
             .onAppear { isPresented = true }
             .onDisappear {
                 isPresented = false
-                idleClock.pause(at: .now)
                 tilt?.stop()
             }
             .onChange(of: hasMotion, initial: true) { _, listen in
                 if listen {
-                    idleClock.resume(at: .now)
                     let sensor = tilt ?? Tilt()
-                    sensor.start(interval: 1 / 30, maximumAngle: TicketTokens.maximumTilt * .pi / 180)
+                    sensor.start(maximumAngle: TicketTokens.maximumTilt * .pi / 180)
                     tilt = sensor
                 } else {
-                    idleClock.pause(at: .now)
                     tilt?.stop()
                 }
             }
@@ -95,9 +86,8 @@ struct GoldenTicketView: View {
             }
     }
 
-    private func ticket(scale: CGFloat, now: Date, dateText: String) -> some View {
+    private func ticket(scale: CGFloat, dateText: String) -> some View {
         let golden = isGolden
-        let elapsed = idleClock.elapsed(at: now)
         let lightTilt = (tilt?.lean ?? .zero) * Float(TicketTokens.maximumTilt * .pi / 180)
 
         return Color.clear
@@ -107,8 +97,7 @@ struct GoldenTicketView: View {
             }
             .background {
                 if style == .hero, golden {
-                    TicketRadiance(scale: scale,
-                                   glow: !reduceMotion ? 0.75 + 0.25 * TicketPhase.wave(elapsed, period: TicketTokens.glowPeriod) : 0.75)
+                    TicketRadiance(scale: scale, animated: hasMotion)
                 }
             }
     }
@@ -184,32 +173,6 @@ private struct TicketProgress: Equatable {
     }
 
     var state: TicketState { completed == 0 ? .empty : completed == goal ? .golden : .filling }
-}
-
-private struct TicketClock: Equatable {
-    private(set) var startedAt: Date?
-    private var accumulated: TimeInterval = 0
-
-    init(startedAt: Date? = nil) { self.startedAt = startedAt }
-
-    func elapsed(at date: Date) -> TimeInterval {
-        accumulated + (startedAt.map { max(0, date.timeIntervalSince($0)) } ?? 0)
-    }
-
-    mutating func pause(at date: Date) {
-        accumulated = elapsed(at: date)
-        startedAt = nil
-    }
-
-    mutating func resume(at date: Date) {
-        if startedAt == nil { startedAt = date }
-    }
-}
-
-private enum TicketPhase {
-    static func wave(_ elapsed: Double, period: Double) -> Double {
-        (1 - cos(2 * .pi * elapsed / period)) / 2
-    }
 }
 
 private struct TicketFace: View {
@@ -417,14 +380,18 @@ private struct TicketBaseline: Layout {
 
 private struct TicketRadiance: View {
     let scale: CGFloat
-    let glow: Double
+    let animated: Bool
 
     var body: some View {
         ZStack {
-            Ellipse()
-                .fill(EllipticalGradient(colors: [TicketTokens.glow, .clear]))
-                .frame(width: TicketTokens.glowSize.width * scale, height: TicketTokens.glowSize.height * scale)
-                .opacity(glow)
+            Group {
+                if animated {
+                    TicketGlow()
+                } else {
+                    Ellipse().fill(TicketGlow.gradient).opacity(0.75)
+                }
+            }
+            .frame(width: TicketTokens.glowSize.width * scale, height: TicketTokens.glowSize.height * scale)
             Ellipse()
                 .fill(TicketTokens.underglow)
                 .frame(width: TicketTokens.underglowSize.width * scale, height: TicketTokens.underglowSize.height * scale)
@@ -433,4 +400,40 @@ private struct TicketRadiance: View {
         }
         .allowsHitTesting(false)
     }
+}
+
+/// The ticket and the grid both sit under masks. Animating a SwiftUI opacity inside
+/// that stack redraws the mask every frame. Let the compositor pulse one static image.
+private struct TicketGlow: UIViewRepresentable {
+    static let gradient = EllipticalGradient(colors: [TicketTokens.glow, .clear])
+
+    private struct Artwork: View {
+        var body: some View {
+            Ellipse().fill(TicketGlow.gradient)
+                .frame(width: TicketTokens.glowSize.width, height: TicketTokens.glowSize.height)
+        }
+    }
+
+    private static let image: UIImage? = {
+        let renderer = ImageRenderer(content: Artwork())
+        // A softly fading ellipse only needs a small texture, even on a Retina display.
+        renderer.scale = 0.25
+        return renderer.uiImage
+    }()
+
+    func makeUIView(context: Context) -> UIImageView {
+        let view = UIImageView(image: Self.image)
+        view.layer.opacity = 0.75
+        let pulse = CABasicAnimation(keyPath: "opacity")
+        pulse.fromValue = 0.75
+        pulse.toValue = 1
+        pulse.duration = TicketTokens.glowPeriod / 2
+        pulse.autoreverses = true
+        pulse.repeatCount = .infinity
+        pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        view.layer.add(pulse, forKey: "glow")
+        return view
+    }
+
+    func updateUIView(_ view: UIImageView, context: Context) {}
 }

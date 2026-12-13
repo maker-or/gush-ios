@@ -1,10 +1,11 @@
 import AVFoundation
 import Observation
 import OSLog
+import Synchronization
 
-private let audioLog = Logger(subsystem: "dev.pipper.gush", category: "Recordings")
+private nonisolated let audioLog = Logger(subsystem: "dev.pipper.gush", category: "Recordings")
 
-struct VoiceRecording: Codable, Identifiable, Equatable {
+nonisolated struct VoiceRecording: Codable, Identifiable, Equatable, Sendable {
     let id: UUID
     let recordedAt: Date
     let duration: TimeInterval
@@ -17,9 +18,23 @@ struct VoiceRecording: Codable, Identifiable, Equatable {
     }
 }
 
-struct RecordingDraft {
-    let recording: VoiceRecording
+nonisolated struct RecordingDraft: Sendable {
+    let id: UUID
+    let recordedAt: Date
     let url: URL
+
+    /// Validate the finalized file while the loader is up. Reading its frame count
+    /// doesn't require creating a player or re-entering the live audio session.
+    @concurrent func recording() async throws -> VoiceRecording {
+        do {
+            let file = try AVAudioFile(forReading: url)
+            let duration = Double(file.length) / file.processingFormat.sampleRate
+            guard duration.isFinite, duration > 0 else { throw VoiceAudioError.capture(underlying: nil) }
+            return VoiceRecording(id: id, recordedAt: recordedAt, duration: duration)
+        } catch {
+            throw error as? VoiceAudioError ?? VoiceAudioError.capture(underlying: error)
+        }
+    }
 }
 
 @Observable
@@ -45,7 +60,7 @@ final class RecordingLibrary {
         }
     }
 
-    static func prepareLocalDirectory(_ directory: URL) throws {
+    nonisolated static func prepareLocalDirectory(_ directory: URL) throws {
         var url = directory
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         var flags = URLResourceValues()
@@ -55,15 +70,28 @@ final class RecordingLibrary {
 
     func audioURL(for recording: VoiceRecording) -> URL { directory.appending(path: recording.filename) }
 
-    func keep(_ draft: RecordingDraft, commitMoment: () throws -> Void) throws {
+    func keep(_ recording: VoiceRecording, from source: URL, commitMoment: @Sendable () async throws -> Void) async throws {
         guard loadError == nil else { throw VoiceAudioError.libraryUnavailable }
-        try Self.prepareLocalDirectory(directory)
-        let recording = draft.recording
-        let destination = audioURL(for: recording)
         let updated = ([recording] + recordings).sorted { $0.recordedAt > $1.recordedAt }
-        let previousIndex = try JSONEncoder().encode(recordings)
+        do {
+            try await Self.save(source, to: audioURL(for: recording), index: index, previous: recordings, updated: updated,
+                                commitMoment: commitMoment)
+            recordings = updated
+        } catch VoiceAudioError.rollbackFailed {
+            // The index may still point to the copied audio. Preserve it for recovery.
+            recordings = updated
+            let failure = VoiceAudioError.rollbackFailed
+            loadError = failure.localizedDescription
+            throw failure
+        }
+    }
+
+    @concurrent private static func save(_ source: URL, to destination: URL, index: URL,
+                                         previous: [VoiceRecording], updated: [VoiceRecording],
+                                         commitMoment: @Sendable () async throws -> Void) async throws {
+        try prepareLocalDirectory(destination.deletingLastPathComponent())
         let indexData = try JSONEncoder().encode(updated)
-        try FileManager.default.copyItem(at: draft.url, to: destination)
+        try FileManager.default.copyItem(at: source, to: destination)
         do {
             try indexData.write(to: index, options: .atomic)
         } catch {
@@ -71,33 +99,58 @@ final class RecordingLibrary {
             throw error
         }
         do {
-            try commitMoment()
+            try await commitMoment()
         } catch let journalError {
             do {
-                try previousIndex.write(to: index, options: .atomic)
+                try JSONEncoder().encode(previous).write(to: index, options: .atomic)
             } catch {
-                // The index may still point to the copied audio. Preserve it for recovery.
-                recordings = updated
-                let failure = VoiceAudioError.rollbackFailed
-                loadError = failure.localizedDescription
-                throw failure
+                throw VoiceAudioError.rollbackFailed
             }
             try? FileManager.default.removeItem(at: destination)
             throw journalError
         }
-        try? FileManager.default.removeItem(at: draft.url)
-        recordings = updated
+        try? FileManager.default.removeItem(at: source)
     }
 }
 
-/** Hand the audio back after recording or playback, so music or a podcast that was paused picks up again. */
-enum AudioSession {
-    static func restore() {
-        let session = AVAudioSession.sharedInstance()
-        do { try session.setActive(false, options: .notifyOthersOnDeactivation) }
-        catch { audioLog.error("Audio session deactivate failed: \(error.localizedDescription, privacy: .public)") }
-        do { try session.setCategory(.ambient, options: .mixWithOthers) }
-        catch { audioLog.error("Audio session category restore failed: \(error.localizedDescription, privacy: .public)") }
+/// Audio session calls can wait on the system audio service. Serialize them away
+/// from the UI, including restoration, so rapid dismiss/reopen always runs in order.
+private enum AudioSession {
+    private static let queue = DispatchQueue(label: "dev.pipper.gush.audio", qos: .userInitiated)
+    // Main-actor requests can invalidate a queued preparation without waiting on audio I/O.
+    private nonisolated static let owner = Mutex<UUID?>(nil)
+
+    /// The queue creates a fresh recorder or player and transfers it to the main actor
+    /// exactly once. Only the caller controls it after preparation.
+    static func prepare<T>(for id: UUID, _ make: @escaping @Sendable (AVAudioSession) throws -> sending T) async throws -> T {
+        owner.withLock { $0 = id }
+        return try await withCheckedThrowingContinuation { continuation in
+            queue.async {
+                guard owner.withLock({ $0 == id }) else {
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
+                do { continuation.resume(returning: try make(AVAudioSession.sharedInstance())) }
+                catch { continuation.resume(throwing: error) }
+            }
+        }
+    }
+
+    static func restore(for id: UUID) {
+        // A previous screen's cleanup must not deactivate a newer capture or playback.
+        let shouldRestore = owner.withLock { current in
+            guard current == id else { return false }
+            current = nil
+            return true
+        }
+        guard shouldRestore else { return }
+        queue.async {
+            let session = AVAudioSession.sharedInstance()
+            do { try session.setActive(false, options: .notifyOthersOnDeactivation) }
+            catch { audioLog.error("Audio session deactivate failed: \(error.localizedDescription, privacy: .public)") }
+            do { try session.setCategory(.ambient, options: .mixWithOthers) }
+            catch { audioLog.error("Audio session category restore failed: \(error.localizedDescription, privacy: .public)") }
+        }
     }
 }
 
@@ -136,36 +189,43 @@ final class RecordingCapture {
         accumulated + (resumedAt.map { max(0, date.timeIntervalSince($0)) } ?? 0)
     }
 
-    func start() throws {
+    func start() async throws {
+        guard self.id == nil else { throw CancellationError() }
         let id = UUID()
+        self.id = id
         let url = FileManager.default.temporaryDirectory.appending(path: "\(id.uuidString).m4a")
-        let session = AVAudioSession.sharedInstance()
         do {
-            try session.setCategory(.playAndRecord, mode: .default, options: .defaultToSpeaker)
-            try session.setActive(true)
-            let recorder = try AVAudioRecorder(url: url, settings: [
-                AVFormatIDKey: kAudioFormatMPEG4AAC,
-                AVSampleRateKey: 44_100,
-                AVNumberOfChannelsKey: 1,
-                AVEncoderBitRateKey: 64_000,
-            ])
-            recorder.isMeteringEnabled = true
+            let recorder = try await AudioSession.prepare(for: id) { session in
+                try session.setCategory(.playAndRecord, mode: .default, options: .defaultToSpeaker)
+                try session.setActive(true)
+                let recorder = try AVAudioRecorder(url: url, settings: [
+                    AVFormatIDKey: kAudioFormatMPEG4AAC,
+                    AVSampleRateKey: 44_100,
+                    AVNumberOfChannelsKey: 1,
+                    AVEncoderBitRateKey: 64_000,
+                ])
+                recorder.isMeteringEnabled = true
+                guard recorder.prepareToRecord() else { throw VoiceAudioError.capture(underlying: nil) }
+                return recorder
+            }
+            guard self.id == id, !Task.isCancelled else {
+                recorder.stop()
+                throw CancellationError()
+            }
             guard recorder.record() else { throw VoiceAudioError.capture(underlying: nil) }
             let now = Date.now
             self.recorder = recorder
-            self.id = id
             startedAt = now
             accumulated = 0
             resumedAt = now
             isPaused = false
-        } catch let error as VoiceAudioError {
-            try? FileManager.default.removeItem(at: url)
-            AudioSession.restore()
-            throw error
         } catch {
             try? FileManager.default.removeItem(at: url)
-            AudioSession.restore()
-            throw VoiceAudioError.capture(underlying: error)
+            AudioSession.restore(for: id)
+            guard self.id == id else { throw CancellationError() }
+            self.id = nil
+            if error is CancellationError || Task.isCancelled { throw CancellationError() }
+            throw error as? VoiceAudioError ?? VoiceAudioError.capture(underlying: error)
         }
     }
 
@@ -209,31 +269,23 @@ final class RecordingCapture {
         isPaused = false
         accumulated = 0
         resumedAt = nil
-        AudioSession.restore()
-        do {
-            let duration = try AVAudioPlayer(contentsOf: recorder.url).duration
-            guard duration.isFinite && duration > 0 else { throw VoiceAudioError.capture(underlying: nil) }
-            return RecordingDraft(recording: VoiceRecording(id: id, recordedAt: startedAt, duration: duration), url: recorder.url)
-        } catch let error as VoiceAudioError {
-            try? FileManager.default.removeItem(at: recorder.url)
-            throw error
-        } catch {
-            try? FileManager.default.removeItem(at: recorder.url)
-            throw VoiceAudioError.capture(underlying: error)
-        }
+        AudioSession.restore(for: id)
+        return RecordingDraft(id: id, recordedAt: startedAt, url: recorder.url)
     }
 
     func discard() {
+        guard let id else { return }
+        self.id = nil
+        defer { AudioSession.restore(for: id) }
+        // If preparation is still in flight, start() cleans up the file on return.
         guard let recorder else { return }
         recorder.stop()
         try? FileManager.default.removeItem(at: recorder.url)
         self.recorder = nil
-        id = nil
         startedAt = nil
         isPaused = false
         accumulated = 0
         resumedAt = nil
-        AudioSession.restore()
     }
 }
 
@@ -245,69 +297,77 @@ final class RecordingPlayer {
     private(set) var elapsed: TimeInterval = 0
     var error: String?
 
+    private var requestID: UUID?
+    private var duration: TimeInterval = 0
+
     func toggle(_ recording: VoiceRecording, url: URL) {
-        if activeID == recording.id && isPlaying {
+        if activeID == recording.id, requestID != nil {
             pause()
             return
         }
-
-        do {
-            try prepare(recording, url: url)
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .spokenAudio)
-            try session.setActive(true)
-            guard audio?.play() == true else { throw VoiceAudioError.playback(underlying: nil) }
-            isPlaying = true
-        } catch let error as VoiceAudioError {
-            audioLog.error("Playback failed: \(error.localizedDescription, privacy: .public)")
-            stop()
-            self.error = error.localizedDescription
-        } catch {
-            audioLog.error("Playback failed: \(error.localizedDescription, privacy: .public)")
-            stop()
-            self.error = VoiceAudioError.playback(underlying: error).localizedDescription
+        select(recording)
+        let request = UUID()
+        requestID = request
+        let start = ContinuousClock.now
+        Task {
+            guard requestID == request else { return }
+            do {
+                let player = try await AudioSession.prepare(for: request) { session in
+                    let player = try AVAudioPlayer(contentsOf: url)
+                    try session.setCategory(.playback, mode: .spokenAudio)
+                    try session.setActive(true)
+                    guard player.prepareToPlay() else { throw VoiceAudioError.playback(underlying: nil) }
+                    return player
+                }
+                // The sheet may have closed, paused or switched recordings while loading.
+                guard requestID == request else { return }
+                if elapsed > 0 { player.currentTime = elapsed }
+                guard player.play() else { throw VoiceAudioError.playback(underlying: nil) }
+                audio = player
+                isPlaying = true
+                Performance.finish(.playbackStart, since: start)
+            } catch {
+                guard requestID == request else { return }
+                Performance.finish(.playbackStart, since: start, failed: true)
+                audioLog.error("Playback failed: \(error.localizedDescription, privacy: .public)")
+                stop()
+                self.error = VoiceAudioError.playback(underlying: error).localizedDescription
+            }
         }
     }
 
     func pause() {
-        guard let audio, isPlaying else { return }
-        audio.pause()
-        elapsed = audio.currentTime
+        guard let requestID else { return }
+        self.requestID = nil
+        if let audio {
+            audio.pause()
+            elapsed = audio.currentTime
+            self.audio = nil
+        }
         isPlaying = false
-        AudioSession.restore()
+        AudioSession.restore(for: requestID)
     }
 
-    private func prepare(_ recording: VoiceRecording, url: URL) throws {
+    private func select(_ recording: VoiceRecording) {
         guard activeID != recording.id else { return }
         stop()
-        audio = try AVAudioPlayer(contentsOf: url)
         activeID = recording.id
+        duration = recording.duration
     }
 
-    func seek(_ recording: VoiceRecording, url: URL, to seconds: TimeInterval) {
-        do {
-            try prepare(recording, url: url)
-            seek(to: seconds)
-        } catch {
-            audioLog.error("Playback seek failed: \(error.localizedDescription, privacy: .public)")
-            self.error = VoiceAudioError.playback(underlying: error).localizedDescription
-        }
+    func seek(_ recording: VoiceRecording, to seconds: TimeInterval) {
+        select(recording)
+        seek(to: seconds)
     }
 
     func seek(to seconds: TimeInterval) {
-        guard let audio else { return }
-        audio.currentTime = min(seconds, max(0, audio.duration - 0.01))
-        elapsed = audio.currentTime
+        elapsed = min(seconds, max(0, duration - 0.01))
+        audio?.currentTime = elapsed
     }
 
     func stop() {
-        if let audio {
-            audio.stop()
-            AudioSession.restore()
-        }
-        audio = nil
+        pause()
         activeID = nil
-        isPlaying = false
         elapsed = 0
     }
 

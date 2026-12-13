@@ -35,7 +35,7 @@ struct HomeDailyTicket: View {
         }
         .aspectRatio(TicketTokens.width / TicketTokens.height, contentMode: .fit)
         .frame(maxWidth: 324)
-        .environment(\.ticketIsVisible, isVisible)
+        .environment(\.ticketIsVisible, isVisible && playing == nil)
         .task {
             // compiled ahead, so the first landing doesn't wait for it
             try? await ShaderLibrary.ticketRipple(.float2(0, 0), .float(0), .float(0)).compile(as: .distortionEffect)
@@ -55,14 +55,19 @@ struct HomeDailyTicket: View {
                               y: gems.layout.centerY(for: gems.landed) * scale)
             let lean = (hit.x / max(1, geometry.size.width) - 0.5) * recoil.dip
             ZStack(alignment: .topLeading) {
-                paper(gems, recoil: recoil, hit: hit, scale: scale)
-                    .padding(Self.rippleMargin)
-                    .distortionEffect(
-                        ShaderLibrary.ticketRipple(
-                            .float2(Float(hit.x + Self.rippleMargin), Float(hit.y + Self.rippleMargin)),
-                            .float(Float(recoil.ripple ?? 0)), .float(recoil.completesGoal ? 9 : 6)),
-                        maxSampleOffset: CGSize(width: 10, height: 10), isEnabled: recoil.ripple != nil)
-                    .padding(-Self.rippleMargin)
+                let face = paper(gems, recoil: recoil, hit: hit, scale: scale)
+                if let ripple = recoil.ripple {
+                    face
+                        .padding(Self.rippleMargin)
+                        .distortionEffect(
+                            ShaderLibrary.ticketRipple(
+                                .float2(Float(hit.x + Self.rippleMargin), Float(hit.y + Self.rippleMargin)),
+                                .float(Float(ripple)), .float(recoil.completesGoal ? 9 : 6)),
+                            maxSampleOffset: CGSize(width: 10, height: 10))
+                        .padding(-Self.rippleMargin)
+                } else {
+                    face
+                }
                 gemRow(gems, recoil: recoil, size: geometry.size, scale: scale)
             }
             .scaleEffect(recoil.swell)

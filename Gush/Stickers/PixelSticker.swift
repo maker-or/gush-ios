@@ -1,7 +1,6 @@
 import CoreGraphics
 import CoreText
 import SwiftUI
-import Synchronization
 
 /**
  * The pixel comic sticker ("OOPS!"): fat rounded capitals tipped up to the right, filled bright,
@@ -29,18 +28,10 @@ nonisolated enum PixelArt {
     private static let edgeWidth: CGFloat = 5
     private static let tilt: CGFloat = -10 * .pi / 180
 
-    private static let layouts = Mutex<[String: Layout]>([:])
-    private static let images = Mutex<[String: CGImage]>([:])
+    static let cache = StickerCache<String, Layout>()
 
     static func layout(_ words: String) -> Layout {
-        if let hit = layouts.withLock({ $0[words] }) { return hit }
-        // built outside the lock; a concurrent caller may build too, and the first stored wins
-        let made = build(words)
-        return layouts.withLock { dict in
-            if let hit = dict[words] { return hit }
-            dict[words] = made
-            return made
-        }
+        cache.value(for: words, build: build)
     }
 
     private static func build(_ words: String) -> Layout {
@@ -82,10 +73,23 @@ nonisolated enum PixelArt {
                       border: moved(border), edge: moved(edge), size: box.size)
     }
 
+    private struct ImageKey: Hashable {
+        let words: String
+        let fill, ink, border: SIMD3<Float>
+    }
+
+    private static let images = StickerCache<ImageKey, CGImage>()
+
     /** The sticker as a small pixel image, drawn once per wording and colours. */
     static func image(_ words: String, fill: SIMD3<Float>, ink: SIMD3<Float>, border: SIMD3<Float>) -> CGImage? {
-        let key = "\(words)|\(fill)|\(ink)|\(border)"
-        if let hit = images.withLock({ $0[key] }) { return hit }
+        let key = ImageKey(words: words, fill: fill, ink: ink, border: border)
+        if let image = images[key] { return image }
+        guard let image = draw(key) else { return nil }
+        return images.insert(image, for: key)
+    }
+
+    private static func draw(_ key: ImageKey) -> CGImage? {
+        let (words, fill, ink, border) = (key.words, key.fill, key.ink, key.border)
         let l = layout(words)
         let scale = pixelsAcross / l.size.width
         let w = Int(pixelsAcross.rounded(.up)), h = Int((l.size.height * scale).rounded(.up))
@@ -110,12 +114,7 @@ nonisolated enum PixelArt {
         ctx.addPath(l.letters)
         ctx.setFillColor(red: CGFloat(fill.x), green: CGFloat(fill.y), blue: CGFloat(fill.z), alpha: 1)
         ctx.fillPath(using: .evenOdd)
-        guard let made = ctx.makeImage() else { return nil }
-        return images.withLock { dict in
-            if let hit = dict[key] { return hit }
-            dict[key] = made
-            return made
-        }
+        return ctx.makeImage()
     }
 }
 

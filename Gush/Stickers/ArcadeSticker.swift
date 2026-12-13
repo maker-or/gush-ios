@@ -1,5 +1,4 @@
 import SwiftUI
-import Synchronization
 
 /**
  * The arcade sticker ("GAME | OVER"): words set in a fat 5 × 5 pixel font, each letter yellow on top
@@ -52,17 +51,10 @@ nonisolated enum ArcadeArt {
         "'": ["..#..", "..#..", ".....", ".....", "....."], "-": [".....", ".....", ".###.", ".....", "....."],
     ]
 
-    private static let cache = Mutex<[String: Layout]>([:])
+    static let cache = StickerCache<String, Layout>()
 
     static func layout(_ words: String) -> Layout {
-        if let hit = cache.withLock({ $0[words] }) { return hit }
-        // built outside the lock; a concurrent caller may build too, and the first stored wins
-        let made = build(words)
-        return cache.withLock { dict in
-            if let hit = dict[words] { return hit }
-            dict[words] = made
-            return made
-        }
+        cache.value(for: words, build: build)
     }
 
     private static func build(_ words: String) -> Layout {
@@ -101,7 +93,13 @@ nonisolated enum ArcadeArt {
             }
         }
         for k in solid where letter[k] == nil { cells.append((k % 4096 - 64, k / 4096 - 64, .outline)) }
-        for (k, p) in letter { cells.append((k % 4096 - 64, k / 4096 - 64, p)) }
+        // Keep each colour in one run. Dictionary order made overlapping edges
+        // change from launch to launch and split the letters into hundreds of fills.
+        for paint in [Paint.top, .bottom] {
+            for (k, p) in letter where p == paint {
+                cells.append((k % 4096 - 64, k / 4096 - 64, paint))
+            }
+        }
         let columns = widest + 2
         let rows = lines.count * glyphHeight + (lines.count - 1) * lineGap + 2 + depth
         return Layout(cells: cells, columns: columns, rows: rows)
@@ -122,16 +120,17 @@ struct ArcadeSticker: View {
         Canvas { gc, size in
             let u = size.width / CGFloat(layout.columns)
             // one path per paint, laid down in the cells' order: the block, then the outline, then the letters
-            var paths: [ArcadeArt.Paint: Path] = [:]
+            var path = Path()
             var last: ArcadeArt.Paint?
             for (x, y, paint) in layout.cells {
                 if paint != last {
-                    if let last, let p = paths[last] { gc.fill(p, with: .color(colours[last]!)); paths[last] = nil }
+                    if let last { gc.fill(path, with: .color(colours[last]!)) }
+                    path = Path()
                     last = paint
                 }
-                paths[paint, default: Path()].addRect(CGRect(x: CGFloat(x) * u, y: CGFloat(y) * u, width: u + 0.5, height: u + 0.5))
+                path.addRect(CGRect(x: CGFloat(x) * u, y: CGFloat(y) * u, width: u + 0.5, height: u + 0.5))
             }
-            if let last, let p = paths[last] { gc.fill(p, with: .color(colours[last]!)) }
+            if let last { gc.fill(path, with: .color(colours[last]!)) }
         }
         .frame(width: width, height: width * CGFloat(layout.rows) / CGFloat(layout.columns))
         .accessibilityLabel(words.replacingOccurrences(of: "|", with: " ").lowercased())

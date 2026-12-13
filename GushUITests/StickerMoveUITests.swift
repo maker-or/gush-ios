@@ -64,7 +64,7 @@ final class StickerMoveUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5))
     }
 
-    func testGridScrollsToItsLastStickerAboveTalk() {
+    func testGridScrollsToLastStickerAndKeepsUpwardDropInView() {
         let app = XCUIApplication()
         app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString, "-screen", "stickers"]
         app.launch()
@@ -99,5 +99,18 @@ final class StickerMoveUITests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
         XCTAssertEqual(talk.frame.minY, talkFrame.minY, accuracy: 2)
+
+        // Drag past the ticket. It should land in the left column below the full 96-point fade.
+        let leftColumn = grid.frame.width - last.frame.midX + 2 * grid.frame.minX
+        let dragStart = last.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let above = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: -100))
+        dragStart.press(forDuration: 0.6, thenDragTo: above, withVelocity: .slow, thenHoldForDuration: 0.3)
+
+        let visible = NSPredicate { _, _ in
+            last.exists && last.frame.minY >= sheetTop + 96 - 1 && abs(last.frame.midX - leftColumn) < 5
+        }
+        let moved = XCTNSPredicateExpectation(predicate: visible, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 5), .completed)
     }
 }

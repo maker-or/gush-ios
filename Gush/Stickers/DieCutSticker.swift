@@ -1,6 +1,5 @@
 import CoreText
 import SwiftUI
-import Synchronization
 
 /**
  * The die-cut sticker: bold slab-serif words and a heart ("I ♥ ME"), printed flat and cut out
@@ -21,17 +20,10 @@ nonisolated enum DieCutArt {
     static let margin: CGFloat = 16
     private static let gap: CGFloat = 10
 
-    private static let cache = Mutex<[String: Layout]>([:])
+    static let cache = StickerCache<String, Layout>()
 
     static func layout(_ words: String) -> Layout {
-        if let hit = cache.withLock({ $0[words] }) { return hit }
-        // built outside the lock; a concurrent caller may build too, and the first stored wins
-        let made = build(words)
-        return cache.withLock { dict in
-            if let hit = dict[words] { return hit }
-            dict[words] = made
-            return made
-        }
+        cache.value(for: words, build: build)
     }
 
     private static func build(_ words: String) -> Layout {

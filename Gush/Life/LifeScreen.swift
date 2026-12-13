@@ -24,7 +24,7 @@ struct LifeScreen: View {
             lifePaper.ignoresSafeArea()
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     Text("your life")
                         .font(.system(size: 44, weight: .bold))
                         .tracking(-1.6)
@@ -40,6 +40,7 @@ struct LifeScreen: View {
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
+            .measureScroll(.archiveScroll)
             .scaleEffect(open == nil ? 1 : 1.5)
             .opacity(open == nil ? 1 : 0)
             .allowsHitTesting(open == nil)
@@ -92,7 +93,8 @@ struct LifeScreen: View {
         let today = cal.startOfDay(for: .now)
         guard let thisMonth = cal.dateInterval(of: .month, for: today)?.start,
               let lastMonth = cal.date(byAdding: .month, value: -1, to: thisMonth) else { return [] }
-        var starts = Set(store.journalDates.compactMap { cal.dateInterval(of: .month, for: $0)?.start })
+        let archive = store.archive(calendar: cal, today: today)
+        var starts = Set(archive.keys.compactMap { cal.dateInterval(of: .month, for: $0)?.start })
         starts.insert(thisMonth)
         if store.showsSampleHistory { starts.insert(lastMonth) }
 
@@ -101,7 +103,7 @@ struct LifeScreen: View {
             var date = start
             while date <= end {
                 let isToday = cal.isDate(date, inSameDayAs: today)
-                let real = store.opened(on: date).map(\.lifeMoment)
+                let real = archive[date] ?? []
                 let samples = !isToday && store.showsSampleHistory && start >= lastMonth
                     ? LifeSample.moments(for: date) : []
                 out.append(LifeDay(date: date, moments: real + samples, isToday: isToday))
@@ -214,9 +216,11 @@ private struct DayPileCell: View {
             GeometryReader { geo in
                 let side = geo.size.width
                 ZStack {
-                    ForEach(Array(day.moments.enumerated()), id: \.offset) { i, moment in
+                    // Pile positions repeat. Only draw the top sticker in each position.
+                    // Opening the day still shows every moment.
+                    ForEach(day.moments.indices.suffix(pileSpots.count), id: \.self) { i in
                         let spot = pileSpots[i % pileSpots.count]
-                        StickerView(kind: moment.kind, width: side * 0.6 * spot.scale)
+                        StickerThumbnail(kind: day.moments[i].kind, width: side * 0.6 * spot.scale)
                             .rotationEffect(.degrees(spot.rotation))
                             .offset(x: spot.dx * side, y: spot.dy * side)
                     }
@@ -327,7 +331,7 @@ private struct DayCanvas: View {
                     let from = CGPoint(x: size.width / 2 + spot.dx * width * 1.6, y: size.height * 0.55 + spot.dy * width * 1.6)
                     let lifted = picked == i
                     StickerView(kind: moment.kind, width: lifted ? liftedWidth(size) : width * spot.scale,
-                                tilt: tilt.lean, lift: lifted ? 0.6 : 0)
+                                lift: lifted ? 0.6 : 0, lighting: tilt)
                         .rotationEffect(.degrees(lifted ? -3 : spread ? spot.rotation * 0.7 : spot.rotation))
                         .position(lifted ? CGPoint(x: size.width / 2, y: sheetTop) : spread ? to : from)
                         .opacity(picked == nil || lifted ? 1 : 0.35)
@@ -354,7 +358,7 @@ private struct DayCanvas: View {
         .accessibilityAction(.escape) { picked == nil ? close() : put() }
         .sensoryFeedback(.impact(weight: .medium), trigger: closing)
         .sensoryFeedback(.impact(weight: .light), trigger: picked)
-        .onAppear { tilt.start() }
+        .stickerLighting(tilt, active: !closing && day.moments.contains { $0.kind.usesMetal })
         .task {
             do { try await Task.sleep(for: .seconds(0.12)) } catch { return }
             guard !Task.isCancelled else { return }
@@ -365,7 +369,6 @@ private struct DayCanvas: View {
                 pick(startPicked)
             }
         }
-        .onDisappear { tilt.stop() }
     }
 
     private func pick(_ i: Int) {

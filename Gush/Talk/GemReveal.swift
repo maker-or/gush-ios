@@ -23,15 +23,20 @@ struct GemImpact: Equatable {
 struct GemLoadingScreen: View {
     let startedAt: Date
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.conservePower) private var conservePower
 
     var body: some View {
-        TimelineView(.animation) { timeline in
-            GemSurface(elapsed: max(0, timeline.date.timeIntervalSince(startedAt)), time: 0, still: reduceMotion)
+        TimelineView(.animation(minimumInterval: conservePower ? 1 / 30 : nil,
+                                paused: reduceMotion || phase != .active)) { timeline in
+            GemSurface(elapsed: reduceMotion ? 1 : max(0, timeline.date.timeIntervalSince(startedAt)),
+                       time: 0, still: reduceMotion)
         }
         .ignoresSafeArea()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("taking that in")
         .task {
+            guard !reduceMotion else { return }
             // compiled ahead, so the gulp doesn't wait for it
             try? await ShaderLibrary.gemSurface(.float2(0, 0), .float(0), .float(1), .float(0), .float2(0, 0))
                 .compile(as: .layerEffect)
@@ -68,8 +73,8 @@ private struct GemSurface: View {
                 ShaderLibrary.gemSurface(.float2(center), .float(press.depth), .float(press.radius), .float(press.twist),
                                           .float2(press.ripple.time, press.ripple.amplitude)),
                 maxSampleOffset: CGSize(width: 130, height: 130),
-                // on from the start, so there's nothing to set up just as the gulp begins
-                isEnabled: !still)
+                // While loading only the ring moves. The full-screen shader is prewarmed above.
+                isEnabled: !still && time > 0)
         }
     }
 
@@ -150,6 +155,8 @@ struct GemSequence: View {
     let onFinished: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.conservePower) private var conservePower
     @State private var revealStarted: Date?
     @State private var landed: GemLanding?
     /** where Home says it's headed now; the running task reads this, not the value it started with */
@@ -167,7 +174,8 @@ struct GemSequence: View {
                 rect: CGRect(x: geometry.size.width / 2 - 26, y: geometry.size.height * 0.24, width: 52, height: 52),
                 cut: .brilliant, color: TicketTokens.gem(at: 0, golden: 0), completesGoal: false, day: .now)
             let motion = GemMotion(canvas: geometry.size, target: landing.rect)
-            TimelineView(.animation) { timeline in
+            TimelineView(.animation(minimumInterval: conservePower ? 1 / 30 : nil,
+                                    paused: phase != .active)) { timeline in
                 let elapsed = timeline.date.timeIntervalSince(reward.loadingStarted)
                 let time = revealStarted.map { max(0, timeline.date.timeIntervalSince($0)) }
                 if reward.isWelcome {
@@ -189,6 +197,7 @@ struct GemSequence: View {
         .sensoryFeedback(.impact(weight: .medium), trigger: contact)
         .sensoryFeedback(.success, trigger: cheered)
         .onChange(of: landing, initial: true) { _, value in latest = value }
+        .measureAnimation(.gem)
         .task { await play() }
     }
 

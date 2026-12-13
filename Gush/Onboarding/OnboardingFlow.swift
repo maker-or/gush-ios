@@ -419,6 +419,9 @@ private struct Hello: View {
     @State private var rolling = 0
     @State private var pressedFlat = 0
     @State private var tilt = Tilt()
+    @State private var finished = false
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.conservePower) private var conservePower
 
     // the beats, in seconds
     private static let layOn = (from: 0.2, over: 0.7)
@@ -439,15 +442,15 @@ private struct Hello: View {
 
     var body: some View {
         GeometryReader { geometry in
-            TimelineView(.animation(paused: reduceMotion || start == nil)) { context in
-                let t = reduceMotion ? 12 : start.map { context.date.timeIntervalSince($0) } ?? 0
+            TimelineView(.animation(minimumInterval: conservePower ? 1 / 30 : nil,
+                                    paused: reduceMotion || finished || start == nil || scenePhase != .active)) { context in
+                let t = reduceMotion || finished ? 12 : start.map { context.date.timeIntervalSince($0) } ?? 0
                 scene(t: t, size: geometry.size)
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: rolling)
         .sensoryFeedback(.impact(weight: .heavy), trigger: pressedFlat)
-        .onAppear { tilt.start() }
-        .onDisappear { tilt.stop() }
+        .stickerLighting(tilt, active: pressedFlat == 2)
         .task { await play() }
     }
 
@@ -458,13 +461,13 @@ private struct Hello: View {
     }
 
     private func play() async {
+        guard !reduceMotion else { finished = true; return }
         // the curl's shader is compiled before anything moves (its first use would cost a frame)
         do { try await Self.peel(line: 0, radius: 1, dir: 1, flap: 0).compile(as: .layerEffect) }
         catch { onboardingLog.error("peel shader failed to compile: \(error.localizedDescription, privacy: .public)") }
         guard !Task.isCancelled else { return }
         let began = Date.now
         start = began
-        if reduceMotion { return }
         func wait(until second: Double) async {
             let left = second - Date.now.timeIntervalSince(began)
             if left > 0 { do { try await Task.sleep(for: .seconds(left)) } catch { return } }
@@ -480,8 +483,9 @@ private struct Hello: View {
             guard !Task.isCancelled else { return }
             pressedFlat += 1
         }
-        // the confetti and the button are drawn from the scene's own clock: no state changes once
-        // things are falling (each one re-laid the screen and made the confetti skip)
+        // Once the confetti and the damp roller trail have faded only tilt can change.
+        await wait(until: 11)
+        if !Task.isCancelled { finished = true }
     }
 
     private func scene(t: Double, size: CGSize) -> some View {
@@ -516,7 +520,7 @@ private struct Hello: View {
         let sweep = Motion.progress(t, from: Self.shine.from, over: Self.shine.over)
         let settle = Float(Motion.easeInOut(Motion.progress(t, from: Self.shine.from + Self.shine.over, over: 0.8)))
         let pass = SIMD2<Float>(-0.3, Float(-1.4 + 2.8 * Motion.easeInOut(sweep))) * Float(sin(.pi * sweep))
-        let light: SIMD2<Float> = sweep < 1 ? pass : tilt.lean * settle
+        let light: SIMD2<Float> = sweep < 1 ? pass : settle < 1 ? tilt.lean * settle : .zero
 
         // the roller: up from below, up the sticker, back down it, and away below
         let rw = sw * 1.12 / PasteRoller.rollerLength
@@ -576,7 +580,7 @@ private struct Hello: View {
             // one view from first frame to last (swapping views as it lands made it flicker): it comes
             // down lifted and its lift eases off as it lands, and the curl is there all along, flat
             // until a half comes loose
-            StickerView(kind: kind, width: sw, tilt: light, lift: 0.9 * (1 - lay))
+            StickerView(kind: kind, width: sw, tilt: light, lift: 0.9 * (1 - lay), lighting: settle == 1 ? tilt : nil)
                 .padding(pad)
                 .layerEffect(Self.peel(line: topHinge + pad, radius: curlRadius(topCurl), dir: 1, flap: topHinge),
                              maxSampleOffset: sampleOffset, isEnabled: topFlap)

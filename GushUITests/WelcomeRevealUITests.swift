@@ -16,6 +16,9 @@ final class WelcomeRevealUITests: XCTestCase {
         let recording = NSPredicate(format: "enabled == true")
         let started = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: recording, object: done)], timeout: 5)
         guard started == .completed else { return XCTFail("The simulator microphone did not start") }
+        // Leave time to check playback even when a first-launch prompt delayed capture.
+        let sample = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "0:(0[3-9]|[1-5][0-9])")).firstMatch
+        XCTAssertTrue(sample.waitForExistence(timeout: 6))
         done.tap()
 
         let plans = app.buttons["start my free week"]
@@ -59,5 +62,14 @@ final class WelcomeRevealUITests: XCTestCase {
         XCTAssertTrue(ticket.label.hasSuffix("1 of 2 Gems."), ticket.label)
         XCTAssertEqual(ticket.value as? String, "1 Gem")
         XCTAssertFalse(plans.exists)
+
+        sticker.tap()
+        let play = app.buttons["Play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        play.tap()
+        let pause = app.buttons["Pause"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 3), "The saved audio opens and starts playing")
+        pause.tap()
+        XCTAssertTrue(play.waitForExistence(timeout: 3))
     }
 }

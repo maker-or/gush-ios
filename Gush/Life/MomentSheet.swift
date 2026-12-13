@@ -37,12 +37,14 @@ struct MomentSheet: View {
             }
 
             ScrollView {
-                Text(transcript)
+                let words = moment.said.split(separator: " ")
+                let spoken = playhead == 0 && !isPlaying ? words.count : Int((progress * Double(words.count)).rounded(.up))
+                Text(transcript(words, spoken: spoken))
                     .font(.system(size: 26, weight: .medium))
                     .tracking(-0.6)
                     .lineSpacing(4)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .animation(.easeOut(duration: 0.2), value: spokenWords)
+                    .animation(.easeOut(duration: 0.2), value: spoken)
                     .accessibilityLabel(moment.said)
             }
             .scrollIndicators(.hidden)
@@ -105,21 +107,17 @@ struct MomentSheet: View {
 
     // MARK: - what was said
 
-    private var words: [Substring] { moment.said.split(separator: " ") }
-
-    /** how many words have been said so far; before playing, every word shows in full */
-    private var spokenWords: Int {
-        playhead == 0 && !isPlaying ? words.count : Int((progress * Double(words.count)).rounded(.up))
-    }
-
-    private var transcript: AttributedString {
-        var out = AttributedString()
-        for (i, word) in words.enumerated() {
-            var piece = AttributedString(i == 0 ? String(word) : " " + word)
-            piece.foregroundColor = i < spokenWords ? Gush.ink : Gush.ink.opacity(0.22)
-            out += piece
+    /// Two colour runs, even for a long recording. Never split the whole
+    /// transcript again for each word on every playback tick.
+    private func transcript(_ words: [Substring], spoken: Int) -> AttributedString {
+        var said = AttributedString(words.prefix(spoken).joined(separator: " "))
+        said.foregroundColor = Gush.ink
+        if spoken < words.count {
+            var remaining = AttributedString((spoken == 0 ? "" : " ") + words.dropFirst(spoken).joined(separator: " "))
+            remaining.foregroundColor = Gush.ink.opacity(0.22)
+            said += remaining
         }
-        return out
+        return said
     }
 
     // MARK: - play
@@ -158,7 +156,7 @@ struct MomentSheet: View {
                             let fraction = min(max(0, value.location.x / geo.size.width), 1)
                             let seconds = Double(fraction) * moment.duration
                             if let recording = moment.recording {
-                                recordingPlayer.seek(recording, url: recordings.audioURL(for: recording), to: seconds)
+                                recordingPlayer.seek(recording, to: seconds)
                             } else {
                                 elapsed = seconds
                             }
