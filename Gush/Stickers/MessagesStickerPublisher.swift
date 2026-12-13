@@ -5,34 +5,90 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// The export needs the artwork and a stable file ID, never the journal entry or its audio.
-struct MessagesStickerSource: Identifiable {
+nonisolated struct MessagesStickerSource: Identifiable, Sendable {
     let id: UUID
     let kind: StickerKind
 }
 
 @MainActor
 enum MessagesStickerPublisher {
-    private static let log = Logger(subsystem: "dev.pipper.gush", category: "MessagesStickers")
+    private nonisolated static let log = Logger(subsystem: "dev.pipper.gush", category: "MessagesStickers")
+
+    private static let exports = SerialWork()
 
     static func publish(_ stickers: [MessagesStickerSource], to directory: URL?) async {
-        guard let directory else { return }
-        do { try RecordingLibrary.prepareLocalDirectory(directory) }
-        catch {
-            log.error("Could not exclude Messages artwork from backup")
+        // A cancelled refresh must finish its checkpoint before the next one reads it.
+        await exports.run { await write(stickers, to: directory) }
+    }
+
+    /// Listing, checking and writing the App Group files can involve years of stickers.
+    /// Only the small SwiftUI image render needs to hop back to the main actor.
+    @concurrent private static func write(_ stickers: [MessagesStickerSource], to directory: URL?) async {
+        guard let directory, !stickers.isEmpty, !Task.isCancelled else { return }
+        let marker = directory.appending(path: ".lavender-haze")
+        let existing: Set<UUID>
+        var refresh: Set<UUID>
+        do {
+            try RecordingLibrary.prepareLocalDirectory(directory)
+            let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil,
+                                                                     options: .skipsHiddenFiles)
+            existing = Set(files.compactMap { file in
+                file.pathExtension == "png" ? UUID(uuidString: file.deletingPathExtension().lastPathComponent) : nil
+            })
+            // An empty marker means the colour update has finished. During a large refresh
+            // checkpoint the remaining IDs so interruptions don't restart the whole library.
+            if let data = try? Data(contentsOf: marker),
+               let remaining = data.isEmpty ? [] : try? JSONDecoder().decode(Set<UUID>.self, from: data) {
+                refresh = remaining
+            } else {
+                refresh = existing.intersection(stickers.map(\.id))
+                try checkpoint(refresh, at: marker)
+            }
+        } catch {
+            log.error("Could not prepare Messages artwork: \(error.localizedDescription, privacy: .public)")
             return
         }
-        for sticker in stickers {
+
+        var unsaved = 0
+        defer {
+            if unsaved > 0 {
+                do { try checkpoint(refresh, at: marker) }
+                catch { log.error("Could not save Messages export progress") }
+            }
+        }
+        for sticker in stickers where !existing.contains(sticker.id) || refresh.contains(sticker.id) {
             guard !Task.isCancelled else { return }
             let file = MessagesStickerLibrary.imageURL(for: sticker.id, in: directory)
-            if FileManager.default.fileExists(atPath: file.path) { continue }
-            guard let png = await render(sticker.kind) else {
+            let created = refresh.contains(sticker.id) ? try? file.resourceValues(forKeys: [.creationDateKey]).creationDate : nil
+            let start = ContinuousClock.now
+            let png = await render(sticker.kind)
+            guard !Task.isCancelled else { return }
+            Performance.finish(.messagesRender, since: start, failed: png == nil)
+            guard let png else {
                 log.error("Could not export sticker artwork for Messages")
                 continue
             }
-            guard !Task.isCancelled else { return }
-            do { try MessagesStickerLibrary.write(png, id: sticker.id, in: directory) }
-            catch { log.error("Could not save sticker artwork in the Messages App Group: \(error.localizedDescription, privacy: .public)") }
+            do {
+                try MessagesStickerLibrary.write(png, id: sticker.id, in: directory)
+                if let created {
+                    try FileManager.default.setAttributes([.creationDate: created], ofItemAtPath: file.path)
+                }
+                if refresh.remove(sticker.id) != nil {
+                    unsaved += 1
+                    if unsaved >= 12 {
+                        try checkpoint(refresh, at: marker)
+                        unsaved = 0
+                    }
+                }
+            } catch {
+                log.error("Could not save Messages artwork: \(error.localizedDescription, privacy: .public)")
+            }
         }
+    }
+
+    private nonisolated static func checkpoint(_ remaining: Set<UUID>, at marker: URL) throws {
+        let data = remaining.isEmpty ? Data() : try JSONEncoder().encode(remaining)
+        try data.write(to: marker, options: .atomic)
     }
 
     private static func render(_ kind: StickerKind) async -> Data? {
@@ -43,8 +99,11 @@ enum MessagesStickerPublisher {
             let tilt = kind.restingTilt
             let first = chrome ? theme.foil : theme.candy.deep
             let second = chrome ? theme.ink : theme.candy.bright
-            return await Self.encodeMetal(kind, chrome: chrome, tilt: tilt, first: first, second: second)
+            guard let map = await StickerArt.shared.load(kind), !Task.isCancelled else { return nil }
+            return await Self.encodeMetal(map, chrome: chrome, tilt: tilt, first: first, second: second)
         default:
+            await StickerArt.shared.prepare(kind)
+            guard !Task.isCancelled else { return nil }
             let frame = kind.frame
             let width = MessagesPNG.artSize * min(1, frame.width / max(1, frame.height))
             let side = CGFloat(MessagesPNG.side)
@@ -57,9 +116,9 @@ enum MessagesStickerPublisher {
         }
     }
 
-    @concurrent private static func encodeMetal(_ kind: StickerKind, chrome: Bool, tilt: SIMD2<Float>,
+    @concurrent private static func encodeMetal(_ map: CGImage, chrome: Bool, tilt: SIMD2<Float>,
                                                 first: SIMD3<Float>, second: SIMD3<Float>) async -> Data? {
-        MetalMessagesSticker.render(kind.build(), chrome: chrome, tilt: tilt, first: first, second: second)
+        MetalMessagesSticker.render(map, chrome: chrome, tilt: tilt, first: first, second: second)
             .flatMap(MessagesPNG.encode)
     }
 
@@ -114,10 +173,10 @@ nonisolated private enum MetalMessagesSticker {
         }
     }()
 
-    static func render(_ map: StickerMap, chrome: Bool, tilt: SIMD2<Float>, first: SIMD3<Float>, second: SIMD3<Float>) -> CGImage? {
-        guard let pipeline, map.w > 0, map.h > 0 else { return nil }
+    static func render(_ map: CGImage, chrome: Bool, tilt: SIMD2<Float>, first: SIMD3<Float>, second: SIMD3<Float>) -> CGImage? {
+        guard let pipeline, map.width > 0, map.height > 0 else { return nil }
         let side = MessagesPNG.side
-        let input = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: map.w, height: map.h, mipmapped: false)
+        let input = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: map.width, height: map.height, mipmapped: false)
         input.storageMode = .shared
         input.usage = .shaderRead
         let output = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: side, height: side, mipmapped: false)
@@ -129,14 +188,14 @@ nonisolated private enum MetalMessagesSticker {
             log.error("Messages sticker texture or command allocation failed")
             return nil
         }
-        map.pixels.withUnsafeBytes { bytes in
-            if let address = bytes.baseAddress {
-                texture.replace(region: MTLRegionMake2D(0, 0, map.w, map.h), mipmapLevel: 0, withBytes: address, bytesPerRow: map.w * 4)
-            }
+        guard let data = map.dataProvider?.data, let pixels = CFDataGetBytePtr(data) else { return nil }
+        withExtendedLifetime(data) {
+            texture.replace(region: MTLRegionMake2D(0, 0, map.width, map.height), mipmapLevel: 0,
+                            withBytes: pixels, bytesPerRow: map.bytesPerRow)
         }
 
-        let fit = Float(MessagesPNG.artSize) / Float(max(map.w, map.h))
-        let w = Float(map.w) * fit, h = Float(map.h) * fit
+        let fit = Float(MessagesPNG.artSize) / Float(max(map.width, map.height))
+        let w = Float(map.width) * fit, h = Float(map.height) * fit
         let parameters: [SIMD4<Float>] = [
             [(Float(side) - w) / 2, (Float(side) - h) / 2, w, h],
             [tilt.x, tilt.y, chrome ? 1 : 0, 0],

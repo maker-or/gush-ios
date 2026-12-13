@@ -1,7 +1,7 @@
 import OSLog
 import SwiftUI
 
-private let laydownLog = Logger(subsystem: "dev.pipper.gush", category: "StickerLaydown")
+private nonisolated let laydownLog = Logger(subsystem: "dev.pipper.gush", category: "StickerLaydown")
 
 /// The same far-corner-first drop for peeled stickers and stickers moved on Home.
 enum StickerLaydown {
@@ -81,7 +81,9 @@ enum StickerLaydown {
         return CGSize(width: x * ratio, height: y * ratio)
     }
 
-    static func prewarm() async {
+    static func prewarm() async { await compilation.value }
+
+    private static let compilation = Task {
         do {
             try await ShaderLibrary.laySticker(.float2(100, 100), .float(0), .float(1), .float(10))
                 .compile(as: .layerEffect)
@@ -107,14 +109,20 @@ struct StickerLaydownEffect: ViewModifier {
         }
         // The projection shifts pixels toward the top left. Allow the
         // printed edge to travel beyond its original rectangular bounds.
-        let margin = span * (pose.angle > 0.9 ? 0.72 : 0.15)
+        // Maximum texture displacement occurs at the free end of the arc.
+        // A nearly flat held sticker needs only a couple of points of extra texture.
+        let flap = max(0, span - pose.contact)
+        let arc = min(pose.angle, flap / pose.radius)
+        let projected = pose.radius * sin(arc) + (flap - pose.radius * arc) * cos(arc)
+        let read = max(0, ((flap - projected) / sqrt(2)).rounded(.up))
+        let margin = min(read, span * (pose.angle > 0.9 ? 0.72 : 0.15))
         content
             .padding([.top, .leading], margin)
             .layerEffect(
                 ShaderLibrary.laySticker(.float2(size.width + margin, size.height + margin),
                                          .float(Float(pose.contact + margin * sqrt(2))),
                                          .float(Float(pose.angle)), .float(Float(pose.radius))),
-                maxSampleOffset: CGSize(width: margin * 2, height: margin * 2),
+                maxSampleOffset: CGSize(width: read, height: read),
                 isEnabled: pose.contact < span && pose.angle > 0.001
             )
             .padding([.top, .leading], -margin)

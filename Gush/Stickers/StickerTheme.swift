@@ -1,17 +1,6 @@
 import SwiftUI
 
-/**
- * The colours every sticker material is lit in, set by the app's theme. We make the stickers and
- * we make the themes, so they're designed together: each theme fixes, ahead of time, the colours
- * of hard candy, chrome foil, the printed label and the die-cut, so a sticker always belongs on
- * the background it's stuck to. Nothing is worked out on the fly from the background; a theme is
- * a hand-picked palette.
- *
- * A theme starts from one base colour, the background's, and derives three tones from it, fixed
- * when the theme is defined: light (where a material faces the light), mid (its body in shade) and
- * dark (real depth: the turned-away side, ink, the ring round a label's letters, the shadow). Every
- * material is coloured from those four. One theme for now, Dusk, on the bluish-white page.
- */
+/// Shared by the live artwork, Messages exports, shadows and confetti.
 struct StickerTheme {
     /** a material's two ends: deep where it turns from the light, bright where it faces it */
     struct Pair {
@@ -63,40 +52,40 @@ struct StickerTheme {
     /** each material's own shadow, nil for the theme's one shadow (the gummy has none either way) */
     var shadows: [String: (SIMD3<Float>, Double)] = [:]
 
-    static let current = original
+    static let current = lavenderHaze
 
-    /**
-     * Original: each material in its own colours, the way the stickers were first made: grape
-     * candy, silver chrome with black ink, a yellow and tangerine label, and a black and red die-cut
-     * on white.
-     */
-    static let original = StickerTheme(
-        tones: duskTones,
-        candy: Pair(deep: [0.32, 0.04, 0.52], bright: [0.8, 0.48, 1]),
-        foil: [0.94, 0.95, 0.98],
-        ink: [0.035, 0.035, 0.035],
-        shadow: [0.04, 0.08, 0.16],
-        label: (backing: [1.0, 0.86, 0.12], outline: [1.0, 0.42, 0.08], letters: [1.0, 1.0, 1.0]),
-        pixel: (fill: [0.86, 0.89, 0.0], ink: [0.02, 0.02, 0.02], border: [0.05, 0.63, 0.57]),
-        arcade: (top: [1.0, 0.84, 0.3], bottom: [0.96, 0.47, 0.16], outline: [0.13, 0.14, 0.27], stripeA: [0.88, 0.38, 0.14]),
-        texts: (theirs: [0.9, 0.9, 0.92], theirsText: [0.0, 0.0, 0.0], mine: [0.04, 0.5, 1.0], mineText: [1.0, 1.0, 1.0], border: [1.0, 1.0, 1.0]),
-        collage: (
-            scraps: [[0.93, 0.16, 0.48], [0.13, 0.45, 0.78], [0.98, 0.78, 0.13], [0.24, 0.72, 0.29],
-                     [0.48, 0.33, 0.62], [0.89, 0.15, 0.13], [0.68, 0.18, 0.55], [0.04, 0.74, 0.86],
-                     [0.98, 0.45, 0.1], [0.83, 0.9, 0.12]],
-            letters: [[0.99, 0.86, 0.12], [0.36, 0.83, 0.92], [0.06, 0.06, 0.07], [1.0, 1.0, 1.0],
-                      [0.98, 0.58, 0.13], [0.62, 0.9, 0.24], [0.93, 0.2, 0.47]],
-            paper: [0.98, 0.95, 0.86],
-            edge: [0.07, 0.07, 0.08]
-        ),
-        badge: (ground: [0.89, 0.25, 0.27], grid: [0.99, 0.86, 0.1], ink: [0.2, 0.2, 0.21], letters: [1.0, 1.0, 1.0]),
-        disc: (paper: [0.97, 0.87, 0.15], ink: [0.17, 0.14, 0.07]),
-        diecut: (border: [1.0, 1.0, 1.0], letters: [0.07, 0.07, 0.08], heart: [0.9, 0.08, 0.13]),
-        shadows: [
-            "candy": ([60 / 255, 10 / 255, 90 / 255], 0.34),
-            "chrome": ([10 / 255, 20 / 255, 40 / 255], 0.4),
-        ]
-    )
+    /** Home's lavender paper, with warm highlights and plum ink across the collection. */
+    static let lavenderHaze: StickerTheme = {
+        let plum: SIMD3<Float> = [0.20, 0.13, 0.32]
+        let cream: SIMD3<Float> = [1, 0.98, 0.92]
+        let butter: SIMD3<Float> = [1, 0.88, 0.55]
+        let mint: SIMD3<Float> = [0.59, 0.94, 0.82]
+        let iris: SIMD3<Float> = [0.37, 0.29, 0.73]
+        return StickerTheme(
+            tones: Tones.from([0.94, 0.93, 0.97], hue: iris, night: plum),
+            candy: Pair(deep: [0.29, 0.12, 0.61], bright: [0.91, 0.67, 1]),
+            foil: [0.91, 0.88, 1], ink: [0.13, 0.08, 0.23],
+            shadow: [0.20, 0.14, 0.37],
+            label: (backing: [1, 0.72, 0.55], outline: [0.64, 0.19, 0.34], letters: cream),
+            pixel: (fill: mint, ink: plum, border: [0.55, 0.47, 0.90]),
+            arcade: (top: butter, bottom: [1, 0.54, 0.60], outline: plum, stripeA: [0.57, 0.36, 0.75]),
+            texts: (theirs: [0.88, 0.85, 0.98], theirsText: plum, mine: iris, mineText: [1, 1, 1], border: [1, 0.99, 1]),
+            // The letter index advances by three, so even scraps get light ink and odd scraps get dark.
+            collage: (
+                scraps: [[0.65, 0.18, 0.39], mint, iris, butter, [0.16, 0.39, 0.43],
+                         [1, 0.75, 0.80], plum, [0.81, 0.75, 1], [0.29, 0.32, 0.66], [1, 0.76, 0.58]],
+                letters: [plum, cream, [0.29, 0.14, 0.37], [1, 0.94, 0.73]],
+                paper: cream, edge: plum
+            ),
+            badge: (ground: [0.28, 0.60, 0.65], grid: [0.79, 1, 0.90], ink: [0.16, 0.17, 0.37], letters: cream),
+            disc: (paper: butter, ink: [0.33, 0.16, 0.32]),
+            diecut: (border: cream, letters: plum, heart: [0.91, 0.21, 0.39]),
+            shadows: [
+                "candy": ([0.30, 0.12, 0.53], 0.34),
+                "chrome": ([0.16, 0.13, 0.31], 0.4),
+            ]
+        )
+    }()
 
     /** Dusk: the page's bluish white (#EAF2FA), its blue, and a night navy for depth. */
     static let duskTones = Tones.from([0.918, 0.949, 0.98], hue: [0.36, 0.5, 0.68], night: [0.05, 0.13, 0.25])

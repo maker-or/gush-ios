@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 
@@ -14,6 +15,8 @@ import UIKit
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.calendar) private var calendar
+    @State private var power = AppPower.current
+
     @State private var store: GushStore
     @State private var recordings: RecordingLibrary
     @State private var path: [Route] = []
@@ -42,7 +45,7 @@ struct RootView: View {
     /** the very first welcome: drawn over home from the first frame, not slid up as a sheet */
     @State private var firstRun: Bool
 
-    enum Route: Hashable { case profile, appIcon }
+    enum Route: Hashable { case profile, appIcon, performance }
 
     private enum WelcomeAction: Equatable {
         case reveal(Int)
@@ -97,6 +100,10 @@ struct RootView: View {
                               waitingFor: waitingFor, directory: directory, profileDefaults: Self.profileDefaults)
         #if DEBUG
         if let id = Self.messagesPublishFixtureID { store.seedReadyFixture(id: id) }
+        if directory != RecordingLibrary.defaultDirectory,
+           ProcessInfo.processInfo.arguments.contains("-test-sticker-load") {
+            store.seedStickerLoad(ready: ProcessInfo.processInfo.arguments.contains("-test-ready-sticker"))
+        }
         // Preview the entire peel → Gem → plans handoff only in an isolated journal and profile.
         if Self.screen == "welcome-peel", directory != RecordingLibrary.defaultDirectory,
            Self.profileDefaults !== UserDefaults.standard {
@@ -140,10 +147,7 @@ struct RootView: View {
         .overlay {
             if let slot = revealing {
                 RevealScreen(slot: slot, allowsReplay: Self.screen == "reveal") { center, width in
-                    // home takes it exactly where it's lying, so nothing moves
-                    var still = Transaction()
-                    still.disablesAnimations = true
-                    withTransaction(still) { store.stick(slot.id, at: center, width: width) }
+                    await store.stick(slot.id, at: center, width: width)
                 } onDone: {
                     withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.25)) { revealing = nil }
                 }
@@ -231,8 +235,26 @@ struct RootView: View {
                 onClose: { states = false }
             )
         }
-        .task { store.resumeGeneration(using: recordings) }
-        .task(id: store.messagesStickers.map(\.id)) { await publishMessagesStickers() }
+        .environment(\.conservePower, power.lowPower || power.hot)
+        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
+            power = .current
+            if scenePhase == .active { Performance.foreground(power) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+            power = .current
+            if scenePhase == .active { Performance.foreground(power) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            Performance.record(.memoryWarning)
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { power = .current }
+            Performance.foreground(phase == .active ? power : nil)
+            store.sceneChanged(to: phase, using: recordings)
+        }
+        .task(id: canExport ? store.messagesStickers.map(\.id) : nil, priority: .utility) {
+            if canExport { await publishMessagesStickers() }
+        }
         .task(id: welcomeAction) { await presentNextWelcomeAction() }
         .alert("Saved moments", isPresented: Binding(
             get: { store.saveError != nil }, set: { if !$0 { store.saveError = nil } }
@@ -274,6 +296,8 @@ struct RootView: View {
                     ProfileScreen(onReplayOnboarding: { onboarding = .name }, onStates: { states = true })
                 case .appIcon:
                     AppIconScreen()
+                case .performance:
+                    PerformanceScreen()
                 }
             }
         }
@@ -350,6 +374,13 @@ struct RootView: View {
         case nil:
             break
         }
+    }
+
+    /// Leave the GPU and the main actor available for capture and the peel.
+    /// Resume unfinished exports after the interaction or when the phone cools.
+    private var canExport: Bool {
+        !power.hot && scenePhase == .active && !firstRun && onboarding == nil
+            && talk == nil && revealing == nil && pendingGem == nil
     }
 
     private func publishMessagesStickers() async {

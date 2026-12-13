@@ -1,16 +1,8 @@
 import Observation
 import SwiftUI
 
-/**
- * One sticker, drawn live with Metal: the words become a height map (built once, off the main
- * thread, then kept) and a shader (StickerShaders.metal) lights it as hard candy, glass and chrome,
- * puffy vinyl, chrome foil or sour gummy, with a soft shadow under it. `width` sets its size; its
- * height follows from the map's shape. The light leans with `tilt` on top of each material's
- * resting lean (the website's).
- */
-
 /** What a sticker is: its material and words. */
-enum StickerKind: Hashable, Codable {
+nonisolated enum StickerKind: Hashable, Codable, Sendable {
     case candy(String)
     case chrome(block: String, script: String)
     /** the printed label: block capitals, lines broken at "|" (LabelSticker) */
@@ -48,17 +40,34 @@ enum StickerKind: Hashable, Codable {
     /** The map's frame before it's built (cropping makes the real one a little tighter). */
     var frame: CGSize {
         switch self {
-        case .candy: StickerMaps.candy
-        case .chrome: StickerMaps.chrome
-        case let .label(words): LabelArt.layout(words).size
-        case let .diecut(words): DieCutArt.layout(words).size
-        case let .pixel(words): PixelArt.layout(words).size
-        case .disc: CGSize(width: 1, height: 1)
-        case .badge: BadgeArt.size
-        case let .collage(words): CollageArt.layout(words).size
-        case let .texts(words): TextsArt.layout(words).size
+        case .candy: return StickerMaps.candy
+        case .chrome: return StickerMaps.chrome
+        case let .label(words): return LabelArt.layout(words).size
+        case let .diecut(words): return DieCutArt.layout(words).size
+        case let .pixel(words): return PixelArt.layout(words).size
+        case .disc: return CGSize(width: 1, height: 1)
+        case .badge: return BadgeArt.size
+        case let .collage(words): return CollageArt.layout(words).size
+        case let .texts(words): return TextsArt.layout(words).size
         case let .arcade(words):
-            CGSize(width: ArcadeArt.layout(words).columns, height: ArcadeArt.layout(words).rows)
+            let layout = ArcadeArt.layout(words)
+            return CGSize(width: layout.columns, height: layout.rows)
+        }
+    }
+
+    /// A cache miss can involve thousands of Core Graphics path operations.
+    /// Lazy grids can show their fixed cell while that work runs off the main actor.
+    var layoutIsReady: Bool {
+        switch self {
+        case .candy, .chrome: true
+        case let .label(words): LabelArt.cache[words] != nil
+        case let .diecut(words): DieCutArt.cache[words] != nil
+        case let .pixel(words): PixelArt.cache[words] != nil
+        case let .disc(words): DiscArt.cache[words] != nil
+        case let .badge(words): BadgeArt.cache[words] != nil
+        case let .collage(words): CollageArt.cache[words] != nil
+        case let .texts(words): TextsArt.cache[words] != nil
+        case let .arcade(words): ArcadeArt.cache[words] != nil
         }
     }
 
@@ -72,7 +81,7 @@ enum StickerKind: Hashable, Codable {
     }
 
     /** its shadow on the surface: always the theme's shade (the gummy glows on its own) */
-    var shadow: Color? {
+    @MainActor var shadow: Color? {
         switch self {
         default:
             let material = String(key.prefix { $0 != ":" })
@@ -83,80 +92,118 @@ enum StickerKind: Hashable, Codable {
         }
     }
 
-    nonisolated func build() -> StickerMap {
+    var usesMetal: Bool {
         switch self {
-        case let .candy(words): StickerMaps.candy(words)
-        case let .chrome(block, script): StickerMaps.chrome(block: block, script: script)
-        // drawn as vectors, not lit from a map: a one-pixel stand-in keeps the cache happy
-        case .label, .diecut, .pixel, .disc, .badge, .collage, .texts, .arcade: StickerMap(w: 1, h: 1, pixels: [0, 0, 0, 255])
+        case .candy, .chrome: true
+        default: false
         }
     }
 }
 
-/** A counting semaphore as an actor: at most `limit` holders at once, the rest queue in order. */
-private actor BuildGate {
-    private let limit: Int
-    private var running = 0
-    private var waiters: [CheckedContinuation<Void, Never>] = []
-
-    init(limit: Int) { self.limit = limit }
-
-    func acquire() async {
-        if running < limit, waiters.isEmpty { running += 1; return }
-        await withCheckedContinuation { waiters.append($0) } // slot transfers on release; count unchanged
-    }
-
-    func release() {
-        if waiters.isEmpty { running -= 1 } else { waiters.removeFirst().resume() }
-    }
-}
-
-/** The built maps, kept for the life of the app; each is built once, in the background. */
-@Observable
+/**
+ * A cell observes just its own image. The cache can shed old maps under memory pressure.
+ * A single builder bounds the large temporary buffers used for the blurs and flood fill.
+ */
 final class StickerArt {
     static let shared = StickerArt()
 
-    struct Built {
-        let image: Image
-        /** width / height of the cropped map */
-        let aspect: CGFloat
-    }
+    @Observable final class Entry {
+        let kind: StickerKind
+        let blank: Bool
+        fileprivate(set) var image: CGImage?
 
-    private(set) var built: [String: Built] = [:]
-    @ObservationIgnored private var building: Set<String> = []
+        init(kind: StickerKind, blank: Bool) {
+            self.kind = kind
+            self.blank = blank
+        }
 
-    static func key(_ kind: StickerKind, blank: Bool) -> String { kind.key + (blank ? ":blank" : "") }
-
-    /** at most this many height maps building at once, however fast the grid scrolls */
-    private static let buildGate = BuildGate(limit: 3)
-
-    @concurrent private static func make(_ kind: StickerKind, blank: Bool) async -> Built? {
-        let sticker = kind.build()
-        let map = blank ? StickerMaps.blank(sticker) : sticker
-        guard let image = map.image() else { return nil }
-        return Built(image: Image(decorative: image, scale: 1), aspect: CGFloat(map.w) / CGFloat(map.h))
-    }
-
-    func request(_ kind: StickerKind, blank: Bool = false) {
-        let key = Self.key(kind, blank: blank)
-        guard built[key] == nil, !building.contains(key) else { return }
-        building.insert(key)
-        Task {
-            await Self.buildGate.acquire()
-            let made = await Self.make(kind, blank: blank)
-            await Self.buildGate.release()
-            // cleanup runs on every path: a failed build must not wedge this sticker forever
-            if let made { built[key] = made }
-            building.remove(key)
+        var aspect: CGFloat {
+            if let image { return CGFloat(image.width) / CGFloat(image.height) }
+            let frame = kind.frame
+            return frame.width / frame.height
         }
     }
 
-    func aspect(_ kind: StickerKind, blank: Bool = false) -> CGFloat {
-        built[Self.key(kind, blank: blank)]?.aspect ?? built[kind.key]?.aspect ?? kind.frame.width / kind.frame.height
+    private let cache = NSCache<NSString, Entry>()
+    private let builds = SerialWork()
+    private let layouts = LayoutWorker()
+
+    /// A newly visible month can request the same print in dozens of cells at once.
+    /// Recheck on the worker so each wording is traced once and stale work is skipped.
+    private actor LayoutWorker {
+        func prepare(_ kind: StickerKind) {
+            guard !Task.isCancelled, !kind.layoutIsReady else { return }
+            switch kind {
+            case let .disc(words): _ = DiscArt.layout(words)
+            case let .badge(words): _ = BadgeArt.layout(words)
+            default: _ = kind.frame
+            }
+        }
     }
 
-    func image(_ kind: StickerKind, blank: Bool = false) -> Built? {
-        built[Self.key(kind, blank: blank)]
+    private init() {
+        cache.countLimit = 48
+        cache.totalCostLimit = 24 * 1024 * 1024
+    }
+
+    func prepare(_ kind: StickerKind) async {
+        if kind.usesMetal {
+            await load(kind)
+        } else if !kind.layoutIsReady {
+            await layouts.prepare(kind)
+        }
+    }
+
+    func entry(_ kind: StickerKind, blank: Bool = false) -> Entry? {
+        guard kind.usesMetal else { return nil }
+        let key = ((blank ? "blank:" : "") + kind.key) as NSString
+        if let hit = cache.object(forKey: key) { return hit }
+        let entry = Entry(kind: kind, blank: blank)
+        cache.setObject(entry, forKey: key)
+        return entry
+    }
+
+    func aspect(_ kind: StickerKind, blank: Bool = false) -> CGFloat {
+        if let entry = entry(kind, blank: blank) { return entry.aspect }
+        let frame = kind.frame
+        return frame.width / frame.height
+    }
+
+    /// Recheck after waiting. Another view (or Messages) may have finished this exact map,
+    /// or the requesting cell may have scrolled away before any CPU work was needed.
+    @discardableResult
+    func load(_ kind: StickerKind, blank: Bool = false) async -> CGImage? {
+        guard let entry = entry(kind, blank: blank) else { return nil }
+        return await load(entry)
+    }
+
+    @discardableResult
+    func load(_ entry: Entry) async -> CGImage? {
+        if let image = entry.image { return image }
+        return await builds.run {
+            guard !Task.isCancelled else { return nil }
+            if let image = entry.image { return image }
+            let kind = entry.kind, blank = entry.blank
+            let work: PerformanceReport.Work = if case .chrome = kind { .chromeMap } else { .candyMap }
+            let start = ContinuousClock.now
+            let built = await Self.make(kind, blank: blank)
+            Performance.finish(work, since: start, failed: built == nil)
+            guard let image = built else { return nil }
+            entry.image = image
+            let key = ((blank ? "blank:" : "") + kind.key) as NSString
+            cache.setObject(entry, forKey: key, cost: image.bytesPerRow * image.height)
+            return image
+        }
+    }
+
+    @concurrent private static func make(_ kind: StickerKind, blank: Bool) async -> CGImage? {
+        let map: StickerMap
+        switch kind {
+        case let .candy(words): map = StickerMaps.candy(words)
+        case let .chrome(block, script): map = StickerMaps.chrome(block: block, script: script)
+        default: return nil
+        }
+        return (blank ? StickerMaps.blank(map) : map).image()
     }
 }
 
@@ -176,17 +223,46 @@ struct StickerView: View {
     var blank: BlankLook?
     /** false to leave its shadow off, for a view that casts one itself */
     var shadowed = true
-
-    private var art: StickerArt { .shared }
+    /** Only lit materials observe the sensor, never the enclosing grid or moment sheet. */
+    var lighting: Tilt?
 
     var body: some View {
-        let isBlank = blank != nil
-        let height = width / art.aspect(kind, blank: isBlank)
-        Group {
-            if let blank, let built = art.image(kind, blank: true) {
+        if let entry = StickerArt.shared.entry(kind, blank: blank != nil) {
+            litSticker(entry)
+        } else if blank == nil {
+            let height = width / StickerArt.shared.aspect(kind)
+            let opacity: Double = if case .label = kind { 0.3 } else { 0.28 }
+            printed
+                .shadow(
+                    color: shade(StickerTheme.current.shadowColor(opacity + Double(lift) * 0.12)),
+                    radius: height * (0.03 + 0.06 * lift),
+                    y: height * (0.04 + 0.08 * lift)
+                )
+                .frame(width: width, height: height)
+        }
+    }
+
+    @ViewBuilder private var printed: some View {
+        switch kind {
+        case let .arcade(words): ArcadeSticker(words: words, width: width)
+        case let .texts(words): TextsSticker(words: words, width: width)
+        case let .collage(words): CollageSticker(words: words, width: width)
+        case let .badge(words): BadgeSticker(words: words, width: width)
+        case let .disc(words): DiscSticker(words: words, width: width)
+        case let .pixel(words): PixelSticker(words: words, width: width)
+        case let .diecut(words): DieCutSticker(words: words, width: width, shadedEdge: shadowed)
+        case let .label(words): LabelSticker(words: words, width: width)
+        case .candy, .chrome: EmptyView()
+        }
+    }
+
+    private func litSticker(_ entry: StickerArt.Entry) -> some View {
+        let height = width / entry.aspect
+        return Group {
+            if let blank, let image = entry.image {
                 Rectangle()
                     .colorEffect(ShaderLibrary.blank(
-                        .float2(width, height), .image(built.image), .float(Float(blank.fill)),
+                        .float2(width, height), .image(Image(decorative: image, scale: 1)), .float(Float(blank.fill)),
                         .float(blank.ready ? 1 : 0)
                     ))
                     .compositingGroup()
@@ -196,65 +272,9 @@ struct StickerView: View {
                         y: height * (0.025 + 0.055 * lift)
                     )
                     .transition(.opacity)
-            } else if !isBlank, case let .arcade(words) = kind {
-                ArcadeSticker(words: words, width: width)
-                    .shadow(
-                        color: shade(StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12)),
-                        radius: height * (0.03 + 0.06 * lift),
-                        y: height * (0.04 + 0.08 * lift)
-                    )
-            } else if !isBlank, case let .texts(words) = kind {
-                TextsSticker(words: words, width: width)
-                    .shadow(
-                        color: shade(StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12)),
-                        radius: height * (0.03 + 0.06 * lift),
-                        y: height * (0.04 + 0.08 * lift)
-                    )
-            } else if !isBlank, case let .collage(words) = kind {
-                CollageSticker(words: words, width: width)
-                    .shadow(
-                        color: shade(StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12)),
-                        radius: height * (0.03 + 0.06 * lift),
-                        y: height * (0.04 + 0.08 * lift)
-                    )
-            } else if !isBlank, case let .badge(words) = kind {
-                BadgeSticker(words: words, width: width)
-                    .shadow(
-                        color: shade(StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12)),
-                        radius: height * (0.03 + 0.06 * lift),
-                        y: height * (0.04 + 0.08 * lift)
-                    )
-            } else if !isBlank, case let .disc(words) = kind {
-                DiscSticker(words: words, width: width)
-                    .shadow(
-                        color: shade(StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12)),
-                        radius: height * (0.03 + 0.06 * lift),
-                        y: height * (0.04 + 0.08 * lift)
-                    )
-            } else if !isBlank, case let .pixel(words) = kind {
-                PixelSticker(words: words, width: width)
-                    .shadow(
-                        color: shade(StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12)),
-                        radius: height * (0.03 + 0.06 * lift),
-                        y: height * (0.04 + 0.08 * lift)
-                    )
-            } else if !isBlank, case let .diecut(words) = kind {
-                DieCutSticker(words: words, width: width, shadedEdge: shadowed)
-                    .shadow(
-                        color: shade(StickerTheme.current.shadowColor(0.28 + Double(lift) * 0.12)),
-                        radius: height * (0.03 + 0.06 * lift),
-                        y: height * (0.04 + 0.08 * lift)
-                    )
-            } else if !isBlank, case let .label(words) = kind {
-                LabelSticker(words: words, width: width)
-                    .shadow(
-                        color: shade(StickerTheme.current.shadowColor(0.3 + Double(lift) * 0.12)),
-                        radius: height * (0.03 + 0.06 * lift),
-                        y: height * (0.04 + 0.08 * lift)
-                    )
-            } else if !isBlank, let built = art.image(kind) {
+            } else if let image = entry.image {
                 Rectangle()
-                    .colorEffect(shader(built.image, CGSize(width: width, height: height)))
+                    .colorEffect(shader(Image(decorative: image, scale: 1), CGSize(width: width, height: height)))
                     .compositingGroup()
                     .shadow(
                         color: shade((kind.shadow ?? .black.opacity(0.25 * lift)).opacity(1 + Double(lift) * 0.4)),
@@ -267,10 +287,11 @@ struct StickerView: View {
             }
         }
         .frame(width: width, height: height)
-        .animation(.smooth(duration: 0.35), value: art.image(kind, blank: isBlank) != nil)
+        .animation(.smooth(duration: 0.35), value: entry.image != nil)
         .animation(.smooth(duration: 0.6), value: blank)
-        .onAppear { art.request(kind, blank: isBlank) }
-        .onChange(of: isBlank) { _, now in art.request(kind, blank: now) }
+        .task(id: ObjectIdentifier(entry)) {
+            if entry.image == nil { await StickerArt.shared.load(entry) }
+        }
     }
 
     private var theme: StickerTheme { .current }
@@ -279,7 +300,7 @@ struct StickerView: View {
     private static func pair(_ p: StickerTheme.Pair) -> [Shader.Argument] { [f3(p.deep), f3(p.bright)] }
 
     private func shader(_ image: Image, _ size: CGSize) -> Shader {
-        let lean = kind.restingTilt + tilt * 0.6
+        let lean = kind.restingTilt + (lighting?.lean ?? tilt) * 0.6
         let common: [Shader.Argument] = [.float2(size), .image(image), .float2(lean.x, lean.y)]
         switch kind {
         case .candy:
@@ -289,6 +310,29 @@ struct StickerView: View {
         case .label, .diecut, .pixel, .disc, .badge, .collage, .texts, .arcade:
             // never reached: these draw themselves
             return Shader(function: ShaderLibrary.candy, arguments: common + Self.pair(theme.candy))
+        }
+    }
+}
+
+/// Home and the archive already reserve their cells before any artwork arrives.
+struct StickerThumbnail: View {
+    let kind: StickerKind
+    let width: CGFloat
+    var fitSquare = false
+    var shadowed = true
+    var lighting: Tilt?
+    @State private var prepared: StickerKind?
+
+    var body: some View {
+        if prepared == kind || kind.layoutIsReady {
+            let fitted = fitSquare ? width * min(1, StickerArt.shared.aspect(kind)) : width
+            StickerView(kind: kind, width: fitted, shadowed: shadowed, lighting: lighting)
+        } else {
+            Color.clear
+                .task(id: kind) {
+                    await StickerArt.shared.prepare(kind)
+                    if !Task.isCancelled { prepared = kind }
+                }
         }
     }
 }

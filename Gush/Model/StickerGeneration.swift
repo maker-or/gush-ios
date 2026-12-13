@@ -3,44 +3,77 @@ import FoundationModels
 import OSLog
 import Speech
 import StickerLabCore
+import UIKit
 
-private let generationLog = Logger(subsystem: "dev.pipper.gush", category: "StickerGeneration")
+struct StickerGenerationResult {
+    var pick: StickerPick?
+    let outcome: PerformanceReport.Result
+    var retryAfter: Date?
+}
+
+extension PerformanceReport.Result {
+    var retryDelays: [Duration] {
+        switch self {
+        // A second failed startup means the recognizer still can't load.
+        // Avoid keeping the first sticker waiting through the long backoff.
+        case .speechStartFailed: [.seconds(3)]
+        case .modelNotReady, .modelUnavailable, .modelTemporaryFailure, .speechTimeout, .speechFailed:
+            [.seconds(3), .seconds(12)]
+        default: []
+        }
+    }
+
+    var canRetry: Bool { !retryDelays.isEmpty }
+}
+
+/// The journal owns the handoff between speech and the model. A resumed attempt
+/// can use a different model session without asking speech to run again.
+@MainActor
+protocol StickerGenerating {
+    var unavailable: PerformanceReport.Result? { get }
+    var prewarmTiming: StickerRequestTimer.Prewarm? { get }
+    func transcribe(_ audio: URL, timing: StickerRequestTimer) async -> (text: String, failure: PerformanceReport.Result?)
+    func generate(from transcript: String, styles: [StickerStyle], timing: StickerRequestTimer) async -> StickerGenerationResult
+}
 
 /// One session per recording. Keep it alive while they talk and use it for the transcript.
 @MainActor
-final class StickerGeneration {
+final class StickerGeneration: StickerGenerating {
+    private nonisolated static let speechLog = Logger(subsystem: "dev.pipper.gush", category: "Speech")
     private let session: LanguageModelSession?
-    var usesModel: Bool { session != nil }
-    /** why the on-device model can or can't be used: "available" or the reason it isn't */
-    let modelAvailability: String
+    let unavailable: PerformanceReport.Result?
+    private(set) var prewarmTiming: StickerRequestTimer.Prewarm?
 
     init() {
         switch SystemLanguageModel.default.availability {
         case .available:
-            modelAvailability = "available"
+            unavailable = nil
             session = LanguageModelSession(tools: [StickerValidationTool()],
                                            instructions: StickerPicker.instructions(catalogInline: true))
         case .unavailable(let reason):
-            modelAvailability = Self.caseName(reason)
+            unavailable = switch reason {
+            case .deviceNotEligible: .deviceNotEligible
+            case .appleIntelligenceNotEnabled: .intelligenceOff
+            case .modelNotReady: .modelNotReady
+            @unknown default: .modelUnavailable
+            }
             session = nil
         }
     }
 
     func prewarm() {
-        session?.prewarm()
+        guard let session else { return }
+        let start = ContinuousClock.now
+        session.prewarm()
+        let elapsed = Performance.finish(.prewarmCall, since: start)
+        prewarmTiming = .init(startedAt: start, callMS: elapsed)
     }
 
-    /** The transcript, and the model's sticker for it, or nil when it falls back to a stand-in. */
-    func generate(from audio: URL, styles: [StickerStyle]) async -> (pick: StickerPick?, transcript: String) {
-        guard let session else {
-            reportUnavailable()
-            return (nil, "")
-        }
-        guard !styles.isEmpty else { return Self.fail(reason: "no_eligible_styles", transcript: "") }
-
-        let heard = await Self.transcribe(audio)
-        let transcript = heard.text
-        guard !transcript.isEmpty else { return Self.fail(reason: "speech_\(heard.outcome)", transcript: "") }
+    func generate(from transcript: String, styles: [StickerStyle], timing: StickerRequestTimer) async -> StickerGenerationResult {
+        guard let session else { return StickerGenerationResult(outcome: unavailable ?? .modelUnavailable) }
+        guard !styles.isEmpty else { return StickerGenerationResult(outcome: .noEligibleStyles) }
+        await AppPower.waitUntilCool(for: timing)
+        guard !Task.isCancelled else { return StickerGenerationResult(outcome: .interrupted) }
         let schema = StickerPick.schema(for: styles)
         let prompt = """
             Eligible sticker catalog:
@@ -50,39 +83,49 @@ final class StickerGeneration {
             \(transcript.prefix(6_000))
             """
         do {
-            let first = try await session.respond(to: prompt, schema: schema)
-            let pick = try StickerPick(first.content)
-            let failures = Self.failures(pick, styles: styles)
-            if failures.isEmpty { return (pick, transcript) }
-            let retry = try await session.respond(
-                to: "Revise the sticker to fix these rules: \(failures.joined(separator: "; ")). Use the same eligible catalog.",
-                schema: schema
-            )
-            let revised = try StickerPick(retry.content)
-            guard Self.failures(revised, styles: styles).isEmpty else {
-                return Self.fail(reason: "rules_failed_after_retry", transcript: transcript)
+            let pick = try await Performance.measure(.modelResponse, for: timing) {
+                let response = try await session.respond(to: prompt, schema: schema)
+                return try StickerPick(response.content)
             }
-            return (revised, transcript)
+            let failures = Self.failures(pick, styles: styles)
+            if failures.isEmpty { return StickerGenerationResult(pick: pick, outcome: .personalized) }
+
+            await AppPower.waitUntilCool(for: timing)
+            guard !Task.isCancelled else { return StickerGenerationResult(outcome: .interrupted) }
+            let revised = try await Performance.measure(.modelRetry, for: timing) {
+                let response = try await session.respond(
+                    to: "Revise the sticker to fix these rules: \(failures.joined(separator: "; ")). Use the same eligible catalog.",
+                    schema: schema
+                )
+                return try StickerPick(response.content)
+            }
+            guard Self.failures(revised, styles: styles).isEmpty else {
+                return StickerGenerationResult(outcome: .validationFailed)
+            }
+            return StickerGenerationResult(pick: revised, outcome: .personalized)
         } catch {
-            return Self.fail(reason: "model_error_\(Self.caseName(error))", transcript: transcript)
+            return Self.modelFailure(error)
         }
     }
 
-    /** There's no model on this phone, so the sticker's a stand-in. */
-    func reportUnavailable() {
-        _ = Self.fail(reason: "model_\(modelAvailability)", transcript: "")
-    }
-
-    /** No sticker from the model: the store falls back to a stand-in. Only the reason is logged, never words. */
-    private static func fail(reason: String, transcript: String) -> (pick: StickerPick?, transcript: String) {
-        generationLog.info("Sticker fell back to a stand-in: \(reason, privacy: .public)")
-        return (nil, transcript)
-    }
-
-    /** An enum case's name without its associated values, which could hold someone's words. */
-    private nonisolated static func caseName(_ value: Any) -> String {
-        let name = String(describing: value)
-        return String(name.prefix { $0 != "(" && $0 != ":" && $0 != " " })
+    /// Never retry a refusal, a guardrail decision or an unsupported request.
+    /// Service interruptions and rate limits can resolve on the next attempt.
+    static func modelFailure(_ error: Error) -> StickerGenerationResult {
+        if #available(iOS 27, *), let failure = error as? LanguageModelError {
+            switch failure {
+            case .rateLimited(let limit): return StickerGenerationResult(outcome: .modelTemporaryFailure, retryAfter: limit.resetDate)
+            case .timeout: return StickerGenerationResult(outcome: .modelTemporaryFailure)
+            default: return StickerGenerationResult(outcome: .modelFailed)
+            }
+        }
+        if let failure = error as? LanguageModelSession.GenerationError {
+            switch failure {
+            case .assetsUnavailable, .rateLimited, .concurrentRequests: return StickerGenerationResult(outcome: .modelTemporaryFailure)
+            default: return StickerGenerationResult(outcome: .modelFailed)
+            }
+        }
+        // Includes a system cancellation with no cancellation of our own task.
+        return StickerGenerationResult(outcome: .modelTemporaryFailure)
     }
 
     private static func failures(_ pick: StickerPick, styles: [StickerStyle]) -> [String] {
@@ -90,47 +133,74 @@ final class StickerGeneration {
         return PickCheck.problems(pick)
     }
 
-    /**
-     * No cloud transcription: if authorization, locale support or recognition fails, use the recording time.
-     * `outcome` says how it went: ok, not_authorized, no_recognizer, no_on_device, failed, empty
-     * or timed_out.
-     */
-    @concurrent private static func transcribe(_ audio: URL) async -> (text: String, outcome: String) {
-        let status = await withCheckedContinuation { continuation in
-            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+    private typealias Heard = (text: String, failure: PerformanceReport.Result?)
+
+    /// Apple's documented SFSpeechRecognitionTask.error domains. Keep only the
+    /// category. A cancelled connection can recover, missing speech cannot.
+    nonisolated static func speechFailure(_ error: NSError) -> PerformanceReport.Result {
+        switch (error.domain, error.code) {
+        case ("kLSRErrorDomain", 102): .noOnDeviceSpeech
+        case ("kLSRErrorDomain", 201), ("kAFAssistantErrorDomain", 1700): .speechPermission
+        case ("kLSRErrorDomain", 300): .speechStartFailed
+        case ("kAFAssistantErrorDomain", 1110): .speechEmpty
+        default: .speechFailed
         }
-        guard status == .authorized else { return ("", "not_authorized") }
-        guard let recognizer = SFSpeechRecognizer() else { return ("", "no_recognizer") }
-        guard recognizer.supportsOnDeviceRecognition else { return ("", "no_on_device") }
+    }
+
+    /// On-device speech only. Keep failures distinct from the model stage.
+    @concurrent func transcribe(_ audio: URL, timing: StickerRequestTimer) async -> (text: String, failure: PerformanceReport.Result?) {
+        var status = SFSpeechRecognizer.authorizationStatus()
+        if status == .notDetermined {
+            // A first-time prompt needs an active app. Leaving while the
+            // recording is saving must not be interpreted as denying access.
+            guard await UIApplication.shared.applicationState == .active else { return ("", .speechFailed) }
+            status = await withCheckedContinuation { continuation in
+                SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+            }
+        }
+        guard status != .notDetermined, !Task.isCancelled else { return ("", .speechFailed) }
+        guard status == .authorized else { return ("", .speechPermission) }
+        guard let recognizer = SFSpeechRecognizer() else { return ("", .noRecognizer) }
+        guard recognizer.supportsOnDeviceRecognition else {
+            Self.speechLog.info("On-device recognition unavailable for the current recognizer")
+            return ("", .noOnDeviceSpeech)
+        }
+        // Don't charge a first-time permission prompt or unavailable speech assets to recognition.
+        let start = ContinuousClock.now
         let request = SFSpeechURLRecognitionRequest(url: audio)
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = false
-        let (results, continuation) = AsyncStream<String>.makeStream()
+        let (results, continuation) = AsyncStream<Heard>.makeStream()
         let task = recognizer.recognitionTask(with: request) { result, error in
             if let result, result.isFinal {
-                continuation.yield(result.bestTranscription.formattedString)
+                let text = result.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines)
+                continuation.yield((text, text.isEmpty ? .speechEmpty : nil))
                 continuation.finish()
-            } else if error != nil {
+            } else if let error {
+                // Keep diagnostics local and free of voice content, paths and transcripts.
+                let failure = error as NSError
+                Self.speechLog.error("On-device recognition failed: domain=\(failure.domain, privacy: .public) code=\(failure.code, privacy: .public)")
+                continuation.yield(("", Self.speechFailure(failure)))
                 continuation.finish()
             }
         }
         defer { task.cancel(); continuation.finish() }
-        return await withTaskGroup(of: (String, String).self) { group in
+        let result = await withTaskGroup(of: Heard.self) { group in
             group.addTask {
-                for await text in results {
-                    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    return (trimmed, trimmed.isEmpty ? "empty" : "ok")
-                }
-                return ("", "failed")
+                for await heard in results { return heard }
+                return ("", .speechFailed)
             }
             group.addTask {
-                do { try await Task.sleep(for: .seconds(45)) } catch { return ("", "cancelled") }
-                return ("", "timed_out")
+                do { try await Task.sleep(for: .seconds(45)) } catch { return ("", .speechFailed) }
+                return ("", .speechTimeout)
             }
-            let heard = await group.next() ?? ("", "failed")
+            let heard = await group.next() ?? ("", .speechFailed)
             group.cancelAll()
-            return (text: heard.0, outcome: heard.1)
+            return heard
         }
+        let elapsed = Performance.finish(.transcription, since: start, failed: result.failure != nil)
+        await timing.add(.transcription, milliseconds: elapsed)
+        return result
     }
 
     static func kind(for pick: StickerPick) -> StickerKind {

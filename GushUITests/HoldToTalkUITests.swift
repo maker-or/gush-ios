@@ -24,7 +24,8 @@ final class HoldToTalkUITests: XCTestCase {
 
     func testDoneSavesAndAwardsTheGemAutomatically() {
         let app = XCUIApplication()
-        app.launchArguments = ["-test-journal", "-screen", "firstday", "-dailyTalkGoal", "2"]
+        app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString,
+                               "-screen", "firstday", "-dailyTalkGoal", "2"]
         app.launch()
 
         let talk = app.buttons["holdToTalk"]
@@ -47,5 +48,23 @@ final class HoldToTalkUITests: XCTestCase {
         let credited = NSPredicate(format: "exists == true AND value == %@", "1 Gem")
         let earned = XCTNSPredicateExpectation(predicate: credited, object: ticket)
         XCTAssertEqual(XCTWaiter.wait(for: [earned], timeout: 9), .completed)
+
+        // A saved sticker should contribute just once even if the tester
+        // switches away from Gush several times before the peel timer expires.
+        for _ in 0..<2 {
+            XCUIDevice.shared.press(.home)
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 2) || app.state == .runningBackgroundSuspended)
+            app.activate()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        }
+        let profile = app.buttons["My profile"]
+        XCTAssertTrue(profile.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        profile.tap()
+        let report = app.buttons["performanceReportRow"]
+        XCTAssertTrue(report.waitForExistence(timeout: 5))
+        report.tap()
+        let artwork = app.descendants(matching: .any)["performanceArtworkReady"].firstMatch
+        XCTAssertTrue(artwork.waitForExistence(timeout: 5))
+        XCTAssertTrue((artwork.value as? String)?.contains("of 1") == true, artwork.debugDescription)
     }
 }

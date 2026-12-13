@@ -1,6 +1,5 @@
 import CoreText
 import SwiftUI
-import Synchronization
 
 /**
  * The texts sticker ("lol i failed | lol me too"): a little conversation in message bubbles, the
@@ -29,17 +28,10 @@ nonisolated enum TextsArt {
     private static let gap: CGFloat = 16
     private static let margin: CGFloat = 16
 
-    private static let cache = Mutex<[String: Layout]>([:])
+    static let cache = StickerCache<String, Layout>()
 
     static func layout(_ words: String) -> Layout {
-        if let hit = cache.withLock({ $0[words] }) { return hit }
-        // built outside the lock; a concurrent caller may build too, and the first stored wins
-        let made = build(words)
-        return cache.withLock { dict in
-            if let hit = dict[words] { return hit }
-            dict[words] = made
-            return made
-        }
+        cache.value(for: words, build: build)
     }
 
     private static func build(_ text: String) -> Layout {

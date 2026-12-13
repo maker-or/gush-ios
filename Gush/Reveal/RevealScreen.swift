@@ -24,7 +24,7 @@ struct RevealScreen: View {
     let slot: DaySlot
     var allowsReplay = false
     /** stuck down: where its middle is on screen (global) and how wide it is, for home to take it */
-    let onPlace: (CGPoint, CGFloat) -> Void
+    let onPlace: (CGPoint, CGFloat) async -> Void
     /** the celebration's over: take this screen away */
     let onDone: () -> Void
 
@@ -40,6 +40,7 @@ struct RevealScreen: View {
     @State private var dragOffset: CGSize = .zero
     /** when it came off its paper and rose towards you */
     @State private var liftedAt: Date?
+    @State private var settledLift: Date?
     @State private var flightStart: CGSize = .zero
     @State private var impulse: CGSize = .zero
     @State private var peelTicks = 0
@@ -74,6 +75,8 @@ struct RevealScreen: View {
     /** bumped on replay, so a finish still in flight stops */
     @State private var run = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.conservePower) private var conservePower
     @Environment(GushStore.self) private var store
     /** the free spot home has made for it, if home's showing one */
     private var landingSpot: CGRect? { store.landingSpot }
@@ -162,7 +165,12 @@ struct RevealScreen: View {
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { screen = $0 }
         }
+        .measureAnimation(!handedOff && (fingerDown || stage == .finishing || free) ? .peelAndPlace : nil)
         .allowsHitTesting(!handedOff)
+        .task(id: slot.kind) {
+            // Prepare the artwork while the user is looking at the back.
+            await StickerArt.shared.prepare(slot.kind)
+        }
         .onAppear { withAnimation(Self.easeOut(0.3)) { entered = true } }
         .sensoryFeedback(.impact(weight: .medium), trigger: stage) { _, new in new == .front }
         .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.27), trigger: peelTicks)
@@ -195,9 +203,9 @@ struct RevealScreen: View {
             do { try await ShaderLibrary.gumMark(.float2(100, 100), .float(0), .float(1), .float(0)).compile(as: .layerEffect) }
             catch { log.error("gumMark shader failed to compile: \(error.localizedDescription, privacy: .public)") }
         }
-        .task(id: stage) {
+        .task(id: canHint) {
             // face up and waiting: every few seconds the corner gives a little tug, then settles
-            guard stage == .front, !reduceMotion else { return }
+            guard canHint else { return }
             do { try await Task.sleep(for: .seconds(2.5)) } catch { return } // cancelled before the first tug
             while !Task.isCancelled && stage == .front {
                 if !fingerDown {
@@ -209,6 +217,10 @@ struct RevealScreen: View {
                 do { try await Task.sleep(for: .seconds(5.7)) } catch { return }
             }
         }
+    }
+
+    private var canHint: Bool {
+        stage == .front && !reduceMotion && !conservePower && scenePhase == .active
     }
 
     /** Put it all back: the card face down, the sticker stuck flat on its paper. */
@@ -577,11 +589,12 @@ struct RevealScreen: View {
             }
             stuck += 1
             burst += 1
-            if !reduceMotion { glint = .now }
+            if !reduceMotion && slot.kind.usesMetal { glint = .now }
             try? await Task.sleep(for: .seconds(reduceMotion ? 0.2 : Self.glintTime))
             guard run == current else { return }
             // home takes it, right where it is, and this screen just lets its confetti finish
-            onPlace(at, homeWidth(in: screen.size))
+            await onPlace(at, homeWidth(in: screen.size))
+            guard run == current else { return }
             glint = nil
             // this copy stays over home's for a beat, while home brings it to the top of the pile
             try? await Task.sleep(for: .seconds(0.1))
@@ -599,12 +612,16 @@ struct RevealScreen: View {
     private func freeSticker(width: CGFloat, settled: CGFloat) -> some View {
         let size = CGSize(width: width, height: width / StickerArt.shared.aspect(slot.kind))
         let span = StickerLaydown.span(size)
-        return TimelineView(.animation(paused: liftedAt == nil || (stuck > 0 && glint == nil))) { context in
-            let shape = pose(at: context.date, span: span)
-            let lifted = liftedAt.map { min(max(context.date.timeIntervalSince($0) / StickerLaydown.liftTime, 0), 1) } ?? 0
+        let heldSince = stage == .held ? (caught?.at ?? liftedAt) : nil
+        let holding = heldSince != nil && heldSince == settledLift
+        let paused = liftedAt == nil || holding || (stuck > 0 && glint == nil) || scenePhase != .active
+        return TimelineView(.animation(paused: paused)) { context in
+            let now = paused ? Date.now : context.date
+            let shape = pose(at: now, span: span)
+            let lifted = liftedAt.map { min(max(now.timeIntervalSince($0) / StickerLaydown.liftTime, 0), 1) } ?? 0
             let toward = reduceMotion && liftedAt != nil ? 1 : lifted * lifted * (3 - 2 * lifted)
             let scale = 1 + (settled / width - 1) * toward
-            let flight = flightOffset(at: context.date)
+            let flight = flightOffset(at: now)
             let target = stuck > 0 ? dragOffset : visibleOffset(flight, scale: scale)
             // Rotate around the centre of the folded print, so the loose
             // end opens out without sweeping the whole sheet across Home.
@@ -612,7 +629,7 @@ struct RevealScreen: View {
             let centre = PeelingSticker.releaseCentre(span: span)
             let shift = roll < 1 ? shape.centreShift(span: span) * scale + (1 - roll) * centre : 0
             let offset = CGSize(width: target.width * roll + shift, height: target.height * roll + shift)
-            let since = glint.map { context.date.timeIntervalSince($0) } ?? -1
+            let since = glint.map { now.timeIntervalSince($0) } ?? -1
             let sweep = min(max(since / Self.glintTime, 0), 1)
             let eased = sweep * sweep * (3 - 2 * sweep)
             let pass = SIMD2<Float>(Float(-1.3 + 2.6 * eased), Float(-0.9 + 1.8 * eased)) * Float(sin(.pi * sweep))
@@ -622,6 +639,12 @@ struct RevealScreen: View {
                 .gesture(catchGesture)
                 .scaleEffect(scale, anchor: .bottomTrailing)
                 .offset(x: offset.width, y: offset.height)
+        }
+        .task(id: heldSince) {
+            // Once lifted, finger events alone move the sticker until release.
+            guard let heldSince else { return }
+            do { try await Task.sleep(for: .seconds(StickerLaydown.liftTime)) } catch { return }
+            settledLift = heldSince
         }
         .allowsHitTesting(!reduceMotion && ((stage == .off && stuck == 0) || catchBase != nil))
         .accessibilityLabel(StickerName.of(slot.kind))
@@ -821,19 +844,18 @@ private struct PeelingSticker: View, Animatable {
         let height = width / StickerArt.shared.aspect(kind)
         let reach = (width + height) / sqrt(2)
         let box = reach + 32
-        // The loose flap needs room above the hinge only.
-        let headroom = reach
         // Reduce Motion keeps the dog-ear still, so the corner to peel is always shown
         let flap = reach * (reduceMotion ? min(peel, RevealScreen.corner) : peel)
-        let bottom = headroom + (box + reach) / 2
         let radius = Self.radius(width: width, progress: peel)
+        // The folded tip reaches back twice the flap less the arc, plus its shadow.
+        // Reserve space only once that tip extends beyond the far edge of the print.
+        let read = max(flap, 2 * flap - .pi * radius + 5)
+        let headroom = max(0, (read - reach).rounded(.up))
+        let bottom = headroom + (box + reach) / 2
         // Keep the original fold fixed to the paper throughout the drag.
         // Only the automatic last corner travels into the release pose.
         let release = StickerLaydown.smooth((peel - RevealScreen.end) / (1 - RevealScreen.end))
         let travel = reduceMotion ? 0 : release * ((reach - .pi * radius) / sqrt(2) + Self.releaseCentre(span: reach))
-        // how far up the shader reads: folded right back, the flap's tip comes from twice its length
-        // away less what's wrapped round the curl, and its shadow from 5 points past that
-        let read = max(reach, 2 * flap - .pi * radius + 5)
         StickerView(kind: kind, width: width)
             .frame(width: width, height: height)
             .rotationEffect(.degrees(45))

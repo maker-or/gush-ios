@@ -55,7 +55,7 @@ nonisolated enum StickerMaps {
     private static func blur(_ src: [Float], _ w: Int, _ h: Int, _ r: CGFloat) -> [Float] {
         var a = src
         var b = [Float](repeating: 0, count: src.count)
-        let radius = max(1, Int((r * 0.9).rounded()))
+        let radius = min((w - 1) / 2, max(1, Int((r * 0.9).rounded())))
         let n = Float(radius * 2 + 1)
         a.withUnsafeMutableBufferPointer { a in
             b.withUnsafeMutableBufferPointer { b in
@@ -64,17 +64,37 @@ nonisolated enum StickerMaps {
                         let row = y * w
                         var sum: Float = 0
                         for x in -radius...radius { sum += a[row + min(w - 1, max(0, x))] }
-                        for x in 0..<w {
+                        // The bulk of the row has both edges inside the image.
+                        let end = w - radius - 1
+                        for x in 0..<radius {
                             b[row + x] = sum / n
-                            sum += a[row + min(w - 1, x + radius + 1)] - a[row + max(0, x - radius)]
+                            sum += a[row + x + radius + 1] - a[row]
+                        }
+                        for x in radius..<end {
+                            b[row + x] = sum / n
+                            sum += a[row + x + radius + 1] - a[row + x - radius]
+                        }
+                        for x in end..<w {
+                            b[row + x] = sum / n
+                            sum += a[row + w - 1] - a[row + x - radius]
                         }
                     }
-                    for x in 0..<w {
-                        var sum: Float = 0
-                        for y in -radius...radius { sum += b[min(h - 1, max(0, y)) * w + x] }
+                    // Slide all columns together. Both edge rows are contiguous reads, and
+                    // each column still accumulates in exactly the same order.
+                    withUnsafeTemporaryAllocation(of: Float.self, capacity: w) { sums in
+                        sums.initialize(repeating: 0)
+                        for y in -radius...radius {
+                            let row = min(h - 1, max(0, y)) * w
+                            for x in 0..<w { sums[x] += b[row + x] }
+                        }
                         for y in 0..<h {
-                            a[y * w + x] = sum / n
-                            sum += b[min(h - 1, y + radius + 1) * w + x] - b[max(0, y - radius) * w + x]
+                            let row = y * w
+                            let add = min(h - 1, y + radius + 1) * w
+                            let remove = max(0, y - radius) * w
+                            for x in 0..<w {
+                                a[row + x] = sums[x] / n
+                                sums[x] += b[add + x] - b[remove + x]
+                            }
                         }
                     }
                 }
@@ -155,8 +175,7 @@ nonisolated enum StickerMaps {
     }
 
     /** Words centred on (0, 0), like a canvas with textAlign center and textBaseline middle. */
-    private static func centred(_ c: CGContext, _ face: StickerFace, _ size: CGFloat, _ text: String, stroke: CGFloat) {
-        let shape = words(text, face, size)
+    private static func centred(_ c: CGContext, _ shape: Words, stroke: CGFloat) {
         c.saveGState()
         c.translateBy(x: -shape.width / 2, y: (shape.ascent - shape.descent) / 2)
         draw(c, shape.path, stroke: stroke)
@@ -229,12 +248,14 @@ nonisolated enum StickerMaps {
     /** A hard-candy lollipop: a rounded slab with the script words raised on it, rising to the right. */
     static func candy(_ text: String, seed: Int = 23) -> StickerMap {
         let w = Int(candy.width), h = Int(candy.height)
-        let fontSize = min(420 * S, (300 * (CGFloat(w) * 0.74)) / max(1, width(text, .candy, 300)), candyFitsHeight(text, h))
+        let measured = words(text, .candy, 300)
+        let fontSize = min(420 * S, (300 * (CGFloat(w) * 0.74)) / max(1, measured.width), candyFitsHeight(measured, h))
+        let script = words(text, .candy, fontSize)
         let paint = { (stroke: CGFloat) in
             coverage(w, h) { c in
                 c.translateBy(x: CGFloat(w) / 2, y: CGFloat(h) / 2 + fontSize * 0.08)
                 c.rotate(by: degrees(-8))
-                centred(c, .candy, fontSize, text, stroke: stroke)
+                centred(c, script, stroke: stroke)
             }
         }
         let letters = paint(0)
@@ -279,8 +300,7 @@ nonisolated enum StickerMaps {
      * The biggest size whose words, with their slab round them, stay inside the candy's frame. Width
      * alone sets the size for most words, but one tall letter ("j", "f") would run off the bottom.
      */
-    private static func candyFitsHeight(_ text: String, _ h: Int) -> CGFloat {
-        let shape = words(text, .candy, 300)
+    private static func candyFitsHeight(_ shape: Words, _ h: Int) -> CGFloat {
         let box = shape.path.boundingBoxOfPath
         let shift = (shape.ascent - shape.descent) / 2
         // the furthest the letters reach from the middle, per point of size (drawn 0.08 low)
@@ -308,6 +328,8 @@ nonisolated enum StickerMaps {
         let blockSize = min(H * 0.4, (300 * (W * 0.76)) / max(1, width(top.isEmpty ? " " : top, .block, 300)))
         let scriptSize = min(H * 0.42, (300 * (W * 0.62)) / max(1, width(script.isEmpty ? " " : script, .candy, 300)))
         let outline = max(blockSize, scriptSize) * 0.11
+        let heading = words(top, .block, blockSize)
+        let subtitle = words(script, .candy, scriptSize)
 
         // everything, drawn with an extra stroke round it (0 = just the fills)
         let art = { (stroke: CGFloat, dx: CGFloat, dy: CGFloat) in
@@ -316,11 +338,11 @@ nonisolated enum StickerMaps {
                 c.rotate(by: degrees(-7))
                 c.saveGState()
                 c.translateBy(x: 0, y: -H * 0.17)
-                if !top.isEmpty { centred(c, .block, blockSize, top, stroke: stroke) }
+                if !top.isEmpty { centred(c, heading, stroke: stroke) }
                 c.restoreGState()
                 c.saveGState()
                 c.translateBy(x: W * 0.06, y: H * 0.2)
-                if !script.isEmpty { centred(c, .candy, scriptSize, script, stroke: stroke) }
+                if !script.isEmpty { centred(c, subtitle, stroke: stroke) }
                 c.restoreGState()
                 // two sparkles to the left of the script
                 func star(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {

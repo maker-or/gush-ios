@@ -6,7 +6,7 @@ import UserNotifications
  * (provisional: it lands in Notification Centre without a prompt) unless notifications are already on.
  */
 enum ReadyNotice {
-    private static let log = Logger(subsystem: "dev.pipper.gush", category: "ReadyNotice")
+    private nonisolated static let log = Logger(subsystem: "dev.pipper.gush", category: "ReadyNotice")
     /** in-flight schedules, so `cancel` can stop one that hasn't added its request yet */
     private static var inFlight: [Int: (token: UUID, task: Task<Void, Never>)] = [:]
     /** the request identifier of each scheduled notice, kept after its task finishes so a later
@@ -15,9 +15,7 @@ enum ReadyNotice {
 
     static func schedule(id: Int, at date: Date) {
         inFlight[id]?.task.cancel()
-        if let superseded = pendingIDs[id] {
-            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [superseded])
-        }
+        let superseded = pendingIDs[id]
         let token = UUID()
         let requestID = key(id, token: token)
         pendingIDs[id] = requestID
@@ -25,39 +23,48 @@ enum ReadyNotice {
             defer {
                 if inFlight[id]?.token == token { inFlight[id] = nil }
             }
-            let centre = UNUserNotificationCenter.current()
-            let settings = await centre.notificationSettings()
-            switch settings.authorizationStatus {
-            case .denied: return
-            case .notDetermined:
-                do {
-                    guard try await centre.requestAuthorization(options: [.alert, .sound, .provisional]) else { return }
-                } catch {
-                    log.error("Notification authorization failed: \(error.localizedDescription, privacy: .public)")
-                    return
-                }
-            default: break
-            }
-            guard !Task.isCancelled else { return }
-            let content = UNMutableNotificationContent()
-            content.title = "it's ready"
-            content.body = "something's waiting for you on your sheet."
-            content.sound = .default
-            let seconds = max(1, date.timeIntervalSinceNow)
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
-            do {
-                try await centre.add(UNNotificationRequest(identifier: requestID, content: content, trigger: trigger))
-            } catch {
-                log.error("Scheduling the ready notification failed: \(error.localizedDescription, privacy: .public)")
-                return
-            }
-            // `add` was already submitting when we were cancelled: the request may have landed anyway,
-            // so reconcile by removing this submission's own identifier after the fact
-            if Task.isCancelled {
-                centre.removePendingNotificationRequests(withIdentifiers: [requestID])
-            }
+            await submit(requestID, at: date, replacing: superseded)
         }
         inFlight[id] = (token, task)
+    }
+
+    @concurrent private static func submit(_ requestID: String, at date: Date, replacing superseded: String?) async {
+        let centre = UNUserNotificationCenter.current()
+        if let superseded {
+            centre.removePendingNotificationRequests(withIdentifiers: [superseded])
+        }
+        guard !Task.isCancelled else { return }
+        let settings = await centre.notificationSettings()
+        guard !Task.isCancelled else { return }
+        switch settings.authorizationStatus {
+        case .denied: return
+        case .notDetermined:
+            do {
+                guard try await centre.requestAuthorization(options: [.alert, .sound, .provisional]) else { return }
+            } catch {
+                log.error("Notification authorization failed: \(error.localizedDescription, privacy: .public)")
+                return
+            }
+        default: break
+        }
+        guard !Task.isCancelled else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "it's ready"
+        content.body = "something's waiting for you on your sheet."
+        content.sound = .default
+        let seconds = max(1, date.timeIntervalSinceNow)
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
+        do {
+            try await centre.add(UNNotificationRequest(identifier: requestID, content: content, trigger: trigger))
+        } catch {
+            log.error("Scheduling the ready notification failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        // `add` was already submitting when we were cancelled: the request may have landed anyway,
+        // so reconcile by removing this submission's own identifier after the fact
+        if Task.isCancelled {
+            centre.removePendingNotificationRequests(withIdentifiers: [requestID])
+        }
     }
 
     static func cancel(id: Int) {
@@ -66,8 +73,13 @@ enum ReadyNotice {
         var identifiers = [key(id)] // the plain identifier used before submissions were uniquified
         if let pending = pendingIDs[id] { identifiers.append(pending) }
         pendingIDs[id] = nil
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
-        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: identifiers)
+        // The first connection to the notification service can stall the peel.
+        // Only remove the IDs captured here. New schedules have their own token.
+        Task.detached(priority: .utility) { [identifiers] in
+            let center = UNUserNotificationCenter.current()
+            center.removePendingNotificationRequests(withIdentifiers: identifiers)
+            center.removeDeliveredNotifications(withIdentifiers: identifiers)
+        }
     }
 
     private static func key(_ id: Int) -> String { "ready-\(id)" }

@@ -1,6 +1,5 @@
 import CoreText
 import SwiftUI
-import Synchronization
 
 /**
  * The printed label sticker: chunky block capitals in white, each letter ringed in a thick bright
@@ -24,17 +23,10 @@ nonisolated enum LabelArt {
     private static let padY: CGFloat = 20
     private static let lineGap: CGFloat = -4
 
-    private static let cache = Mutex<[String: Layout]>([:])
+    static let cache = StickerCache<String, Layout>()
 
     static func layout(_ words: String) -> Layout {
-        if let hit = cache.withLock({ $0[words] }) { return hit }
-        // built outside the lock; a concurrent caller may build too, and the first stored wins
-        let made = build(words)
-        return cache.withLock { dict in
-            if let hit = dict[words] { return hit }
-            dict[words] = made
-            return made
-        }
+        cache.value(for: words, build: build)
     }
 
     private static func build(_ words: String) -> Layout {

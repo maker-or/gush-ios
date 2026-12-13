@@ -9,7 +9,7 @@ import SwiftUI
  */
 
 /** One sticker on the day's sheet. */
-struct DaySlot: Identifiable, Codable {
+nonisolated struct DaySlot: Identifiable, Codable, Sendable {
     enum State: Equatable, Codable {
         /** earned and opened: the real sticker */
         case open(at: String)
@@ -25,7 +25,7 @@ struct DaySlot: Identifiable, Codable {
     /** the moment of the day it's for ("morning", "lunch") */
     var moment: String
     var state: State
-    /** what was said, for the sticker's back */
+    /** Saved immediately after transcription, reused on retry and on the sticker's back. */
     var said: String = ""
     var recording: VoiceRecording?
     /** from when Gush asked how a talk felt; kept only so older recordings don't lose it */
@@ -36,6 +36,9 @@ struct DaySlot: Identifiable, Codable {
     var isWelcomeRecording: Bool?
     var commitment: Int?
     var peelAt: Date?
+    var generationFailures: Int?
+    var modelRetryAfter: Date?
+    var isTimeSticker: Bool?
 
     // A deadline can be visible before artwork exists. Only waiting slots can be peeled.
     var countdownDeadline: Date? { until ?? (isGenerating ? peelAt : nil) }
@@ -44,14 +47,14 @@ struct DaySlot: Identifiable, Codable {
     var isPending: Bool { !isOpen }
     var date: Date? { recording?.recordedAt }
 
-    var lifeMoment: LifeMoment {
+    @MainActor var lifeMoment: LifeMoment {
         let time: String = if case let .open(at) = state { at } else { "" }
         return LifeMoment(kind: kind, time: time, said: said, recording: recording)
     }
 }
 
 /** Where a sticker was stuck down on home by hand as it was opened. */
-struct Placed: Codable {
+nonisolated struct Placed: Codable, Sendable {
     /** its middle, on screen (global) */
     var center: CGPoint
     var width: CGFloat
@@ -74,6 +77,7 @@ final class GushStore {
     /** picked in the welcome; nil until then */
     var birthday: Date?
     private var entries: [DaySlot] = []
+    private let writes = SerialWork()
     private var previews: [DaySlot] = []
     private let previewSamples: Bool
     private let showcase: Bool
@@ -82,7 +86,22 @@ final class GushStore {
     }
     var showsSampleHistory: Bool { showTestData || previewSamples }
     var slots: [DaySlot] { opened(on: .now, includeRecentPlacements: true) + waiting }
-    var journalDates: [Date] { entries.compactMap(\.date) }
+
+    /// Group by recording day once. Days with only unopened recordings still contribute
+    /// their month. A late placement belongs on today's Home only, never in two piles.
+    func archive(calendar: Calendar, today: Date) -> [Date: [LifeMoment]] {
+        var days: [Date: [LifeMoment]] = [today: todayPreviews.map(\.lifeMoment)]
+        for slot in entries {
+            guard let date = slot.date else { continue }
+            let day = calendar.startOfDay(for: date)
+            if slot.isOpen {
+                days[day, default: []].append(slot.lifeMoment)
+            } else if days[day] == nil {
+                days[day] = []
+            }
+        }
+        return days
+    }
 
     func ticketStreak(asOf date: Date, calendar: Calendar, fallbackGoal: Int, excluding pendingID: Int?) -> Int {
         var streak = TicketStreak(calendar: calendar)
@@ -114,9 +133,10 @@ final class GushStore {
     }
 
     func ticketGems(on day: Date, calendar: Calendar) -> [DaySlot] {
-        entries.filter { slot in
+        guard let bounds = calendar.dateInterval(of: .day, for: day) else { return [] }
+        return entries.filter { slot in
             guard slot.recording != nil, let completed = slot.keptAt ?? slot.date else { return false }
-            return calendar.isDate(completed, inSameDayAs: day)
+            return completed >= bounds.start && completed < bounds.end
         }.sorted {
             ($0.keptAt ?? $0.date ?? .distantPast, $0.id) < ($1.keptAt ?? $1.date ?? .distantPast, $1.id)
         }
@@ -129,8 +149,9 @@ final class GushStore {
         }
     }
 
-    @ObservationIgnored private var generation: Task<Void, Never>?
-    @ObservationIgnored private var submitted: Set<Int> = []
+    private let generation: StickerWorkQueue
+    private let returns: StickerReturnTracker
+    private let makeGenerator: @MainActor () -> any StickerGenerating
     @ObservationIgnored private var libraryLoadFailed = false
     var saveError: String?
 
@@ -142,9 +163,14 @@ final class GushStore {
     private let profileDefaults: UserDefaults
     private let journalURL: URL
 
-    private struct Journal: Codable {
+    private nonisolated struct Journal: Codable, Sendable {
         var entries: [DaySlot]
         var placements: [Int: Placed]
+
+        @concurrent func write(to url: URL) async throws {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(self).write(to: url, options: .atomic)
+        }
     }
     /** the day's question above "hold to talk": general at first, personal once there's a recording */
     var question = "how's your day going?"
@@ -198,7 +224,6 @@ final class GushStore {
     }
 
     static let prototypeWait: TimeInterval = 2 * 60
-    /** how long a sticker took from save to artwork, in the device log (never what was said) */
     private static let timing = Logger(subsystem: "dev.pipper.gush", category: "StickerTiming")
 
     /**
@@ -206,7 +231,12 @@ final class GushStore {
      * `ready`, `ticking`). Negative means it's already ready.
      */
     init(previewSamples: Bool = false, showcase: Bool = false, waitingFor: [TimeInterval] = [],
-         directory: URL = RecordingLibrary.defaultDirectory, profileDefaults: UserDefaults = .standard) {
+         directory: URL = RecordingLibrary.defaultDirectory, profileDefaults: UserDefaults = .standard,
+         generation: StickerWorkQueue = StickerWorkQueue(),
+         makeGenerator: @escaping @MainActor () -> any StickerGenerating = { StickerGeneration() }) {
+        self.generation = generation
+        returns = StickerReturnTracker(defaults: profileDefaults)
+        self.makeGenerator = makeGenerator
         self.profileDefaults = profileDefaults
         profileName = profileDefaults.string(forKey: Self.profileNameKey)
         welcomeGemLandedID = profileDefaults.object(forKey: Self.welcomeGemKey) as? Int
@@ -239,6 +269,30 @@ final class GushStore {
     }
 
     #if DEBUG
+    /// Two months of history and a long sheet today, in the UI tests' temporary journal.
+    func seedStickerLoad(ready: Bool) {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        for i in 0..<420 {
+            let day = max(0, 60 - i / 6)
+            let date = calendar.date(byAdding: .day, value: -day, to: today)!.addingTimeInterval(Double(i))
+            let kind: StickerKind = switch i % Self.showcaseSlots.count {
+            case 0: .candy("day \(i)")
+            case 1: .chrome(block: "hello", script: "\(i)")
+            case 4: .pixel("go \(i)")
+            default: Self.showcaseSlots[i % Self.showcaseSlots.count].kind
+            }
+            let recording = VoiceRecording(id: UUID(), recordedAt: date, duration: 1)
+            entries.append(DaySlot(id: 1000 + i, kind: kind, moment: "test", state: .open(at: "12:00"),
+                                   recording: recording, keptAt: date))
+        }
+        if ready {
+            let recording = VoiceRecording(id: UUID(), recordedAt: .now, duration: 1)
+            entries.append(DaySlot(id: 1420, kind: .candy("sun's out"), moment: "test",
+                                   state: .waiting(until: .distantPast), recording: recording, keptAt: .now))
+        }
+    }
+
     func seedReadyFixture(id: UUID, welcome: Bool = false) {
         let recording = VoiceRecording(id: id, recordedAt: .now, duration: 1)
         entries.append(DaySlot(id: 1000, kind: .candy("little win"), moment: "today", state: .waiting(until: .distantPast),
@@ -256,17 +310,21 @@ final class GushStore {
 
     func opened(on date: Date, includeRecentPlacements: Bool = false) -> [DaySlot] {
         let calendar = Calendar.current
+        guard let bounds = calendar.dateInterval(of: .day, for: date) else { return [] }
         let real = entries.filter { entry in
             guard entry.isOpen else { return false }
-            if entry.date.map({ calendar.isDate($0, inSameDayAs: date) }) == true { return true }
+            if let recorded = entry.date, recorded >= bounds.start && recorded < bounds.end { return true }
             // If the timer ran overnight, still let the sticker land on today's Home.
             // Its original recording date is where it belongs in the archive.
             guard includeRecentPlacements, let placedAt = placed[entry.id]?.date else { return false }
-            return calendar.isDate(placedAt, inSameDayAs: date)
+            return placedAt >= bounds.start && placedAt < bounds.end
         }
-        guard calendar.isDateInToday(date) else { return real }
+        return calendar.isDateInToday(date) ? todayPreviews + real : real
+    }
+
+    private var todayPreviews: [DaySlot] {
         let samples = showcase ? Self.showcaseSlots : showsSampleHistory ? Self.midDaySlots : []
-        return samples + previews.filter(\.isOpen) + real
+        return samples + previews.filter(\.isOpen)
     }
 
     static let today: String = {
@@ -325,59 +383,135 @@ final class GushStore {
     }
 
     func keep(_ draft: RecordingDraft, using library: RecordingLibrary,
-              generator: StickerGeneration, isWelcomeRecording: Bool = false) throws -> Int {
-        let id = (entries.map(\.id).max() ?? 999) + 1
-        let saved = Date.now
-        var slot = DaySlot(id: id, kind: .candy("today"), moment: "today", state: .generating,
-                           recording: draft.recording, keptAt: saved,
-                           isWelcomeRecording: isWelcomeRecording ? true : nil,
-                           commitment: commitment(on: saved, calendar: .current, fallback: configuredGoal),
-                           peelAt: isWelcomeRecording ? nil : saved + Self.prototypeWait)
-        let standsIn = !generator.usesModel && submitted.isEmpty
-        if standsIn {
-            finish(&slot, pick: nil, transcript: "")
+              generator: any StickerGenerating, isWelcomeRecording: Bool = false) async throws -> Int {
+        generation.beginSave()
+        defer { generation.endSave() }
+        let timing = StickerRequestTimer(resumed: false, prewarm: generator.prewarmTiming)
+        let recording = try await draft.recording()
+        return try await writes.run {
+            guard !libraryLoadFailed else { throw VoiceAudioError.libraryUnavailable }
+            let id = (entries.map(\.id).max() ?? 999) + 1
+            let saved = Date.now
+            var slot = DaySlot(id: id, kind: .candy("today"), moment: "today", state: .generating,
+                               recording: recording, keptAt: saved,
+                               isWelcomeRecording: isWelcomeRecording ? true : nil,
+                               commitment: commitment(on: saved, calendar: .current, fallback: configuredGoal),
+                               peelAt: isWelcomeRecording ? nil : saved + Self.prototypeWait)
+            let fallback: PerformanceReport.Result?
+            if generation.isEmpty, let reason = generator.unavailable, !reason.canRetry {
+                fallback = reason
+                finish(&slot, pick: nil)
+            } else {
+                fallback = nil
+            }
+            let journal = Journal(entries: entries + [slot], placements: placed.filter { $0.key >= 1000 })
+            try await library.keep(recording, from: draft.url) { [journalURL] in try await journal.write(to: journalURL) }
+            entries = journal.entries
+            timing.add(.recordingSave, milliseconds: timing.startedAt.duration(to: .now).elapsedSeconds * 1000)
+            if let fallback { timing.complete(fallback) }
+            if slot.isGenerating { enqueue(slot, library: library, generator: generator, timing: timing) }
+            else if let until = slot.until, until > .now { ReadyNotice.schedule(id: id, at: until) }
+            return id
         }
-        let updated = entries + [slot]
-        try library.keep(draft) { try persist(updated, placements: placed) }
-        entries = updated
-        // it never reaches the queue, so the reason is logged here, once it's saved
-        if standsIn { generator.reportUnavailable() }
-        if slot.isGenerating { enqueue(slot, library: library, generator: generator, resumed: false) }
-        else if let until = slot.until, until > .now { ReadyNotice.schedule(id: id, at: until) }
-        return id
     }
 
-    func resumeGeneration(using library: RecordingLibrary) {
+    func sceneChanged(to phase: ScenePhase, using library: RecordingLibrary) {
+        returns.update(phase, entries: entries, opening: opening)
+        generation.update(phase)
+        guard phase == .active else { return }
         for slot in entries where slot.isGenerating {
-            // the app closed before this one finished: it starts again, with no warm-up
-            enqueue(slot, library: library, generator: StickerGeneration(), resumed: true)
+            enqueue(slot, library: library, generator: nil, timing: StickerRequestTimer(resumed: true))
         }
     }
 
-    private func enqueue(_ slot: DaySlot, library: RecordingLibrary, generator: StickerGeneration, resumed: Bool) {
-        guard let recording = slot.recording, submitted.insert(slot.id).inserted else { return }
-        let previous = generation
-        generation = Task { [weak self] in
-            await previous?.value
+    private func resume(_ id: Int, using library: RecordingLibrary) {
+        guard let slot = entries.first(where: { $0.id == id && $0.isGenerating }) else { return }
+        enqueue(slot, library: library, generator: nil, timing: StickerRequestTimer(resumed: true))
+    }
+
+    private func enqueue(_ slot: DaySlot, library: RecordingLibrary, generator: (any StickerGenerating)?,
+                         timing: StickerRequestTimer) {
+        guard let recording = slot.recording else { return }
+        let resume: @MainActor () -> Void = { [weak self, id = slot.id] in
+            self?.resume(id, using: library)
+        }
+        // A foreground transition can bring a normal retry forward. Respect a
+        // system rate limit even across a process restart.
+        if let remaining = slot.modelRetryAfter?.timeIntervalSinceNow, remaining > 0 {
+            generation.retry(id: slot.id, after: .seconds(remaining), resume: resume)
+            return
+        }
+        generation.enqueue(id: slot.id, timing: timing, resume: resume) { [weak self] in
             guard let self else { return }
-            defer { self.submitted.remove(slot.id) }
-            let styles = self.eligibleStyles()
-            let result = await generator.generate(from: library.audioURL(for: recording), styles: styles)
-            // gone by the time it finished (deleted, or data reset)
-            guard let i = self.entries.firstIndex(where: { $0.id == slot.id }) else { return }
-            var updated = self.entries
-            self.finish(&updated[i], pick: result.pick, transcript: result.transcript)
+            // Keep the original warmed session for fresh recordings. Allocate a
+            // replacement for resumed work only once it reaches the front.
+            let generator = generator ?? self.makeGenerator()
+            var updated = slot
             do {
-                try self.persist(updated, placements: self.placed)
-                self.entries = updated
-                if result.pick != nil, let kept = slot.keptAt {
-                    Self.timing.info("Artwork ready after \(Date.now.timeIntervalSince(kept), privacy: .public)s, resumed: \(resumed, privacy: .public)")
+                let result = try await self.generate(&updated, audio: library.audioURL(for: recording),
+                                                     generator: generator, timing: timing)
+                try Task.checkCancellation()
+                if try await self.deferRetry(result, for: updated, resume: resume) {
+                    timing.complete(result.outcome)
+                    return
                 }
-                if let until = updated[i].until, until > .now { ReadyNotice.schedule(id: slot.id, at: until) }
+                self.finish(&updated, pick: result.pick)
+                guard try await self.saveChange(updated) else { return }
+                self.returns.finished(slot.id)
+                timing.complete(result.outcome)
+                if result.pick != nil, let kept = slot.keptAt {
+                    let elapsed = Date.now.timeIntervalSince(kept)
+                    let resumed = timing.resumed
+                    Self.timing.info("Artwork ready after \(elapsed, privacy: .public)s, resumed: \(resumed, privacy: .public)")
+                }
+                if let until = updated.until, until > .now { ReadyNotice.schedule(id: slot.id, at: until) }
+            } catch is CancellationError {
+                timing.complete(.interrupted)
             } catch {
+                timing.complete(.generationSaveFailed)
                 self.saveError = "Gush couldn’t save your sticker. It will try again the next time you open the app."
             }
         }
+    }
+
+    /// Only failures while active use up the retry budget. Background rejection
+    /// leaves the sticker pending even if this was the last scheduled attempt.
+    private func deferRetry(_ result: StickerGenerationResult, for slot: DaySlot,
+                            resume: @escaping @MainActor () -> Void) async throws -> Bool {
+        let backoff = result.outcome.retryDelays
+        guard !backoff.isEmpty else { return false }
+        let active = generation.isActive
+        let failures = slot.generationFailures ?? 0
+        guard !active || backoff.indices.contains(failures) else { return false }
+        var pending = slot
+        if active { pending.generationFailures = failures + 1 }
+        pending.modelRetryAfter = result.retryAfter
+        if active || pending.modelRetryAfter != slot.modelRetryAfter {
+            guard try await saveChange(pending) else { throw CancellationError() }
+        }
+        let delay = active ? backoff[failures] : .zero
+        let limit = max(0, result.retryAfter?.timeIntervalSinceNow ?? 0)
+        generation.retry(id: slot.id, after: max(delay, .seconds(limit)), resume: resume)
+        return true
+    }
+
+    private func generate(_ slot: inout DaySlot, audio: URL, generator: any StickerGenerating,
+                          timing: StickerRequestTimer) async throws -> StickerGenerationResult {
+        if let unavailable = generator.unavailable { return StickerGenerationResult(outcome: unavailable) }
+        if slot.said.isEmpty {
+            let heard = await generator.transcribe(audio, timing: timing)
+            try Task.checkCancellation()
+            if let failure = heard.failure { return StickerGenerationResult(outcome: failure) }
+            slot.said = heard.text
+            // Commit speech before inference. Remain .generating with the original
+            // peel deadline, so a process kill can only repeat the unfinished stage.
+            let saved = try await Performance.measure(.transcriptSave, for: timing) {
+                try await saveChange(slot)
+            }
+            guard saved else { throw CancellationError() }
+            try Task.checkCancellation()
+        }
+        return await generator.generate(from: slot.said, styles: eligibleStyles(), timing: timing)
     }
 
     private func eligibleStyles() -> [StickerStyle] {
@@ -399,7 +533,7 @@ final class GushStore {
         return oldest.map { [$0] } ?? Catalog.styles
     }
 
-    private func finish(_ slot: inout DaySlot, pick: StickerPick?, transcript: String) {
+    private func finish(_ slot: inout DaySlot, pick: StickerPick?) {
         if let pick {
             slot.kind = StickerGeneration.kind(for: pick)
             slot.styleMaterial = Catalog.style(pick.stickerID)?.material.rawValue
@@ -409,7 +543,9 @@ final class GushStore {
             slot.kind = .candy(time)
             slot.styleMaterial = StickerLabCore.Material.candy.rawValue
         }
-        slot.said = transcript
+        slot.generationFailures = nil
+        slot.modelRetryAfter = nil
+        slot.isTimeSticker = pick == nil
         slot.generatedAt = .now
         let deadline = slot.peelAt ?? ((slot.keptAt ?? .now) + Self.prototypeWait)
         slot.state = .waiting(until: slot.isWelcomeRecording == true ? .now : deadline)
@@ -417,25 +553,30 @@ final class GushStore {
 
     /** Order by the original deadline even while artwork is being made. */
     var waiting: [DaySlot] {
-        (entries + previews).filter { $0.isPending && $0.id != opening }.sorted {
+        let opening = self.opening
+        let pending = entries.filter { $0.isPending && $0.id != opening }
+        return (pending + previews.filter { $0.isPending && $0.id != opening }).sorted {
             let left = $0.countdownDeadline ?? .distantFuture
             let right = $1.countdownDeadline ?? .distantFuture
             return left == right ? $0.id < $1.id : left < right
         }
     }
 
-    func stick(_ id: Int, at center: CGPoint, width: CGFloat) {
-        defer { opening = nil }
+    func stick(_ id: Int, at center: CGPoint, width: CGFloat) async {
+        // The revealed sticker is already at its destination. Swap it for the
+        // Home cell without starting a second animation after the save.
+        var still = Transaction()
+        still.disablesAnimations = true
+        defer { withTransaction(still) { opening = nil } }
         let placement = Placed(center: center, width: width, date: .now)
-        if let i = entries.firstIndex(where: { $0.id == id }) {
-            var updated = entries
-            let time = updated[i].date ?? .now
-            updated[i].state = .open(at: time.formatted(date: .omitted, time: .shortened).lowercased())
-            var placements = placed.filter { $0.key >= 1000 }
-            placements[id] = placement
+        if var slot = entries.first(where: { $0.id == id }) {
+            let time = slot.date ?? .now
+            slot.state = .open(at: time.formatted(date: .omitted, time: .shortened).lowercased())
             do {
-                try persist(updated, placements: placements)
-                entries = updated
+                let saved = try await Performance.measure(.stickerPlacement) {
+                    try await saveChange(slot, placement: placement)
+                }
+                guard saved else { return }
                 ReadyNotice.cancel(id: id)
             } catch {
                 saveError = "Gush couldn’t place your sticker. Please try again."
@@ -443,14 +584,24 @@ final class GushStore {
             }
         } else if let i = previews.firstIndex(where: { $0.id == id }) {
             previews[i].state = .open(at: Date.now.formatted(date: .omitted, time: .shortened))
+            placed[id] = placement
         }
-        placed[id] = placement
     }
 
-    private func persist(_ entries: [DaySlot], placements: [Int: Placed]) throws {
-        guard !libraryLoadFailed else { throw VoiceAudioError.libraryUnavailable }
-        try FileManager.default.createDirectory(at: journalURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let journal = Journal(entries: entries, placements: placements.filter { $0.key >= 1000 })
-        try JSONEncoder().encode(journal).write(to: journalURL, options: .atomic)
+    /// A placement, a freshly saved recording and a generation result can overlap.
+    /// Take the snapshot inside the same queue that commits it, so no writer can
+    /// publish a stale copy after another writer has added a moment.
+    private func saveChange(_ slot: DaySlot, placement: Placed? = nil) async throws -> Bool {
+        try await writes.run {
+            guard !libraryLoadFailed else { throw VoiceAudioError.libraryUnavailable }
+            guard let index = entries.firstIndex(where: { $0.id == slot.id }) else { return false }
+            var journal = Journal(entries: entries, placements: placed.filter { $0.key >= 1000 })
+            journal.entries[index] = slot
+            if let placement { journal.placements[slot.id] = placement }
+            try await journal.write(to: journalURL)
+            entries = journal.entries
+            if let placement { placed[slot.id] = placement }
+            return true
+        }
     }
 }

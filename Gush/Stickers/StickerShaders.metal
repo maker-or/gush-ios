@@ -310,8 +310,13 @@ float hash21(float2 q) {
  */
 [[ stitchable ]] half4 peel(float2 position, SwiftUI::Layer layer, float line, float radius, float dir, float flap, half4 back) {
     float q = dir * (line - position.y); // how far onto the loose side this pixel is
-    half4 stuck = q > 0.0 ? half4(0) : layer.sample(position);
     if (flap <= 0.5) return layer.sample(position);
+    // Outside the curl there is no loose face. On the other side only the
+    // folded flap (plus the 5 pt sample ring) and the curl shadow can reach.
+    if (q > min(radius, flap)) return half4(0);
+    float foldedLength = flap - M_PI_F * radius;
+    if (q < -max(2.4 * radius, foldedLength + 5.0)) return layer.sample(position);
+    half4 stuck = q > 0.0 ? half4(0) : layer.sample(position);
 
     auto from = [&](float a) { return layer.sample(float2(position.x, line - dir * a)); };
     auto over = [](half4 top, half4 under) { return top + under * (1.0h - top.a); };
@@ -334,7 +339,7 @@ float hash21(float2 q) {
     half4 result = stuck;
     // the folded flap stands a little off the sticker: a soft shadow round its edges, so on pale
     // backing paper it reads as a corner turned back, never as a corner missing
-    if (q < 0.0 && folded(position) < 0.99) {
+    if (q < 0.0 && foldedLength > 0.0 && q >= -foldedLength - 5.0 && folded(position) < 0.99) {
         float r = 3.5;
         float s = 0.0;
         s += folded(position + float2(r, 0.0));
@@ -392,6 +397,7 @@ float hash21(float2 q) {
     float span = dot(size, along);
     float flap = span - contact;
     if (angle < 0.001 || flap <= 0.0) return layer.sample(position);
+    if (distance <= 0.0 && angle < M_PI_2_F) return layer.sample(position);
 
     float tangent = radius * sin(angle);
     float slope = cos(angle);
@@ -467,6 +473,7 @@ float gumNoise(float2 p) {
     // well inside the sticker only
     const float inset = 5.0;
     float inside = float(layer.sample(position).a);
+    if (inside <= 0.5) return half4(0);
     inside = min(inside, float(layer.sample(position + float2(inset, 0)).a));
     inside = min(inside, float(layer.sample(position - float2(inset, 0)).a));
     inside = min(inside, float(layer.sample(position + float2(0, inset)).a));
@@ -485,6 +492,7 @@ float gumNoise(float2 p) {
     float2 cell = floor(at / 2.5);
     float speck = gumHash(cell + 3.7) > 0.985 ? 1.0 : 0.0;
 
+    if (patch == 0.0 && speck == 0.0) return half4(0);
     float grain = gumNoise(at / 2.5);
     float alpha = patch * (0.13 + 0.12 * grain) + rim * 0.12 + speck * (1.0 - patch) * 0.22;
 

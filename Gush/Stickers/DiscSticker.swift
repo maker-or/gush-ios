@@ -1,7 +1,6 @@
 import CoreGraphics
 import CoreText
 import SwiftUI
-import Synchronization
 
 /**
  * The disc sticker ("WEIRD HUH?"): a round paper sticker with a hole punched in the middle, the
@@ -26,17 +25,10 @@ nonisolated enum DiscArt {
     /** where the first letter starts: nine o'clock, reading clockwise */
     private static let start: CGFloat = .pi * 0.98
 
-    private static let cache = Mutex<[String: Layout]>([:])
+    static let cache = StickerCache<String, Layout>()
 
     static func layout(_ words: String) -> Layout {
-        if let hit = cache.withLock({ $0[words] }) { return hit }
-        // built outside the lock; a concurrent caller may build too, and the first stored wins
-        let made = build(words)
-        return cache.withLock { dict in
-            if let hit = dict[words] { return hit }
-            dict[words] = made
-            return made
-        }
+        cache.value(for: words, build: build)
     }
 
     private static func build(_ words: String) -> Layout {
@@ -136,41 +128,49 @@ struct DiscSticker: View {
             // the paper, with its hole punched through
             gc.fill(paperShape, with: .color(paper), style: FillStyle(eoFill: true))
             // a fine grain in the paper
-            var grain = Path()
-            var seed: UInt32 = 11
-            for _ in 0..<900 {
-                seed = 1_664_525 &* seed &+ 1_013_904_223
-                let x = CGFloat(seed % 1000) / 10
-                seed = 1_664_525 &* seed &+ 1_013_904_223
-                let y = CGFloat(seed % 1000) / 10
-                grain.addEllipse(in: CGRect(x: x, y: y, width: 0.35, height: 0.35))
-            }
             var grained = gc
             grained.clip(to: paperShape, style: FillStyle(eoFill: true))
-            grained.fill(grain, with: .color(ink.opacity(0.08)))
+            grained.fill(Self.grain, with: .color(ink.opacity(0.08)))
 
             // the letters, filled in with a felt tip: solid ink, then lighter hatching over it
             let letters = Path(layout.letters)
             gc.fill(letters, with: .color(ink))
             var hatched = gc
             hatched.clip(to: letters)
-            var strokes = Path()
-            var s: UInt32 = 5
-            var x: CGFloat = -100
-            while x < 100 {
-                s = 1_664_525 &* s &+ 1_013_904_223
-                let wobble = CGFloat(s % 100) / 100
-                strokes.move(to: CGPoint(x: x, y: 0))
-                strokes.addLine(to: CGPoint(x: x + 100, y: 100 - wobble * 6))
-                x += 0.9 + wobble * 0.6
-            }
-            hatched.stroke(strokes, with: .color(paper.opacity(0.16)), lineWidth: 0.25)
+            hatched.stroke(Self.strokes, with: .color(paper.opacity(0.16)), lineWidth: 0.25)
             // the felt tip's own outline round each letter
             gc.stroke(letters, with: .color(ink), lineWidth: 0.6)
         }
         .frame(width: width, height: width)
         .accessibilityLabel(words.lowercased())
     }
+
+    private static let grain: Path = {
+        var grain = Path()
+        var seed: UInt32 = 11
+        for _ in 0..<900 {
+            seed = 1_664_525 &* seed &+ 1_013_904_223
+            let x = CGFloat(seed % 1000) / 10
+            seed = 1_664_525 &* seed &+ 1_013_904_223
+            let y = CGFloat(seed % 1000) / 10
+            grain.addEllipse(in: CGRect(x: x, y: y, width: 0.35, height: 0.35))
+        }
+        return grain
+    }()
+
+    private static let strokes: Path = {
+        var strokes = Path()
+        var s: UInt32 = 5
+        var x: CGFloat = -100
+        while x < 100 {
+            s = 1_664_525 &* s &+ 1_013_904_223
+            let wobble = CGFloat(s % 100) / 100
+            strokes.move(to: CGPoint(x: x, y: 0))
+            strokes.addLine(to: CGPoint(x: x + 100, y: 100 - wobble * 6))
+            x += 0.9 + wobble * 0.6
+        }
+        return strokes
+    }()
 
     static func color(_ v: SIMD3<Float>) -> Color { Color(red: Double(v.x), green: Double(v.y), blue: Double(v.z)) }
 }
