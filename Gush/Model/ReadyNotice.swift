@@ -13,7 +13,7 @@ enum ReadyNotice {
      * `cancel` can still remove it; every submission gets a unique identifier */
     private static var pendingIDs: [Int: String] = [:]
 
-    static func schedule(id: Int, at date: Date) {
+    static func schedule(id: Int, at date: Date) -> Task<Void, Never> {
         inFlight[id]?.task.cancel()
         let superseded = pendingIDs[id]
         let token = UUID()
@@ -26,6 +26,7 @@ enum ReadyNotice {
             await submit(requestID, at: date, replacing: superseded)
         }
         inFlight[id] = (token, task)
+        return task
     }
 
     @concurrent private static func submit(_ requestID: String, at date: Date, replacing superseded: String?) async {
@@ -52,8 +53,8 @@ enum ReadyNotice {
         content.title = "it's ready"
         content.body = "something's waiting for you on your sheet."
         content.sound = .default
-        let seconds = max(1, date.timeIntervalSinceNow)
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
+        let seconds = date.timeIntervalSinceNow
+        let trigger = seconds > 0 ? UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false) : nil
         do {
             try await centre.add(UNNotificationRequest(identifier: requestID, content: content, trigger: trigger))
         } catch {

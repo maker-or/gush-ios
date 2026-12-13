@@ -30,7 +30,12 @@ nonisolated struct AppPower: Equatable, Sendable {
     /// inference or polling the thermal state while the system is under pressure.
     @MainActor static func waitUntilCool(for request: StickerRequestTimer) async {
         guard current.hot else { return }
-        let changes = NotificationCenter.default.notifications(named: ProcessInfo.thermalStateDidChangeNotification)
+        // Register synchronously and buffer a change between the recheck and the first await.
+        let (changes, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let center = NotificationCenter.default
+        let observer = center.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification,
+                                          object: nil, queue: nil) { _ in continuation.yield(()) }
+        defer { center.removeObserver(observer) }
         guard current.hot else { return }
         let start = ContinuousClock.now
         defer { request.add(.thermalWait, milliseconds: Performance.finish(.thermalWait, since: start)) }

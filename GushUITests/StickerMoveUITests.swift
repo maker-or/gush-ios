@@ -108,7 +108,7 @@ final class StickerMoveUITests: XCTestCase {
         dragStart.press(forDuration: 0.6, thenDragTo: above, withVelocity: .slow, thenHoldForDuration: 0.3)
 
         let visible = NSPredicate { _, _ in
-            last.exists && last.frame.midY >= sheetTop + 96 && abs(last.frame.midX - leftColumn) < 5
+            last.exists && last.frame.minY >= sheetTop + 96 - 1 && abs(last.frame.midX - leftColumn) < 5
         }
         let moved = XCTNSPredicateExpectation(predicate: visible, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 5), .completed)

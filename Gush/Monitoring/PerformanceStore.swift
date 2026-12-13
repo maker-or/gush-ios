@@ -15,7 +15,7 @@ enum Performance {
     nonisolated static func finish(_ work: PerformanceReport.Work, since start: ContinuousClock.Instant,
                                    at end: ContinuousClock.Instant = .now, failed: Bool = false) -> Double {
         let duration = start.duration(to: end).elapsedSeconds * 1000
-        record(.work(work, milliseconds: duration, failed: failed, hotAtFinish: AppPower.current.hot))
+        record(.work(work, milliseconds: duration, failed: failed, hotAtFinish: AppPower.current.hot), measuredAt: start)
         return duration
     }
 
@@ -162,7 +162,8 @@ actor PerformanceStore {
     func foreground(_ power: AppPower?, at transition: ContinuousClock.Instant) {
         load()
         guard power != active?.power else { return }
-        let now = max(transition, lastClear ?? transition)
+        // A checkpoint may have already counted time past this queued transition.
+        let now = max(transition, lastClear ?? transition, active?.start ?? transition)
         accrue(until: now)
         active = power.map { ($0, now) }
         if power == nil { flush() } else { scheduleWrite() }

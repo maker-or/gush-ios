@@ -1,6 +1,7 @@
 import AVFoundation
 import Observation
 import OSLog
+import Synchronization
 
 private nonisolated let audioLog = Logger(subsystem: "dev.pipper.gush", category: "Recordings")
 
@@ -116,14 +117,19 @@ final class RecordingLibrary {
 /// from the UI, including restoration, so rapid dismiss/reopen always runs in order.
 private enum AudioSession {
     private static let queue = DispatchQueue(label: "dev.pipper.gush.audio", qos: .userInitiated)
-    private static var owner: UUID?
+    // Main-actor requests can invalidate a queued preparation without waiting on audio I/O.
+    private nonisolated static let owner = Mutex<UUID?>(nil)
 
     /// The queue creates a fresh recorder or player and transfers it to the main actor
     /// exactly once. Only the caller controls it after preparation.
     static func prepare<T>(for id: UUID, _ make: @escaping @Sendable (AVAudioSession) throws -> sending T) async throws -> T {
-        owner = id
+        owner.withLock { $0 = id }
         return try await withCheckedThrowingContinuation { continuation in
             queue.async {
+                guard owner.withLock({ $0 == id }) else {
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
                 do { continuation.resume(returning: try make(AVAudioSession.sharedInstance())) }
                 catch { continuation.resume(throwing: error) }
             }
@@ -132,8 +138,12 @@ private enum AudioSession {
 
     static func restore(for id: UUID) {
         // A previous screen's cleanup must not deactivate a newer capture or playback.
-        guard owner == id else { return }
-        owner = nil
+        let shouldRestore = owner.withLock { current in
+            guard current == id else { return false }
+            current = nil
+            return true
+        }
+        guard shouldRestore else { return }
         queue.async {
             let session = AVAudioSession.sharedInstance()
             do { try session.setActive(false, options: .notifyOthersOnDeactivation) }
@@ -266,6 +276,7 @@ final class RecordingCapture {
     func discard() {
         guard let id else { return }
         self.id = nil
+        defer { AudioSession.restore(for: id) }
         // If preparation is still in flight, start() cleans up the file on return.
         guard let recorder else { return }
         recorder.stop()
@@ -275,7 +286,6 @@ final class RecordingCapture {
         isPaused = false
         accumulated = 0
         resumedAt = nil
-        AudioSession.restore(for: id)
     }
 }
 

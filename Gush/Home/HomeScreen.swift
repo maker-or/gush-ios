@@ -381,7 +381,8 @@ struct HomeScreen: View {
     private func index(at point: CGPoint, cell: CGFloat) -> Int {
         let step = cell + Self.gridSpacing
         let column = point.x < step - Self.gridSpacing / 2 ? 0 : 1
-        let firstRow = Int(ceil((viewport.visibleTop - cell / 2) / step))
+        // The entire landing cell must clear the same fade as the lifted sticker.
+        let firstRow = Int(ceil(viewport.visibleTop / step))
         let row = max(firstRow, Int(point.y / step))
         return min(max(0, row * 2 + column), max(0, (liveOrder?.count ?? 0) - 1))
     }

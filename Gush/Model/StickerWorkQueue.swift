@@ -24,6 +24,7 @@ final class StickerWorkQueue {
     }
 
     var isActive: Bool { phase == .active }
+    var isBackground: Bool { phase == .background }
     var isEmpty: Bool { submitted.isEmpty }
 
     func update(_ phase: ScenePhase) {

@@ -257,9 +257,9 @@ struct RootView: View {
         }
         .task(id: welcomeAction) { await presentNextWelcomeAction() }
         .alert("Saved moments", isPresented: Binding(
-            get: { store.saveError != nil }, set: { if !$0 { store.saveError = nil } }
+            get: { store.saveError != nil }, set: { if !$0 { store.dismissSaveError() } }
         )) {
-            Button("OK", role: .cancel) { store.saveError = nil }
+            Button("OK", role: .cancel) { store.dismissSaveError() }
         } message: {
             Text(store.saveError ?? "")
         }

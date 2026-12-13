@@ -16,13 +16,13 @@ final class StickerPerformanceUITests: XCTestCase {
         let archive = app.buttons["Your life"]
         XCTAssertTrue(archive.waitForExistence(timeout: 10))
         archive.tap()
-        let day = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", ", 6 moments")).firstMatch
+        let day = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", ", 8 moments")).firstMatch
         XCTAssertTrue(day.waitForExistence(timeout: 6))
         day.tap()
         let back = app.buttons["Back to your life"]
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         let moments = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "12:00, "))
-        XCTAssertEqual(moments.count, 6)
+        XCTAssertEqual(moments.count, 8)
         back.tap()
         let today = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", ", 60 moments")).firstMatch
         XCTAssertTrue(app.buttons["Back to today"].waitForExistence(timeout: 5))

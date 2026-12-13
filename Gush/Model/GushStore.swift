@@ -153,7 +153,19 @@ final class GushStore {
     private let returns: StickerReturnTracker
     private let makeGenerator: @MainActor () -> any StickerGenerating
     @ObservationIgnored private var libraryLoadFailed = false
-    var saveError: String?
+    private var journalError: String?
+    private var failedGenerations: Set<Int> = []
+
+    var saveError: String? {
+        if let journalError { return journalError }
+        guard !failedGenerations.isEmpty else { return nil }
+        return "Gush couldn’t save your sticker. It will try again the next time you open the app."
+    }
+
+    func dismissSaveError() {
+        journalError = nil
+        failedGenerations.removeAll()
+    }
 
     private static let sampleKey = "gushShowTestData"
     private static let profileNameKey = "gushProfileName"
@@ -167,9 +179,11 @@ final class GushStore {
         var entries: [DaySlot]
         var placements: [Int: Placed]
 
-        @concurrent func write(to url: URL) async throws {
+        @concurrent func write(to url: URL, cancellable: Bool = false) async throws {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(self).write(to: url, options: .atomic)
+            let data = try JSONEncoder().encode(self)
+            if cancellable { try Task.checkCancellation() }
+            try data.write(to: url, options: .atomic)
         }
     }
     /** the day's question above "hold to talk": general at first, personal once there's a recording */
@@ -264,17 +278,17 @@ final class GushStore {
             // The first launch has no journal yet.
         } catch {
             libraryLoadFailed = true
-            saveError = "Your saved moments couldn’t be loaded."
+            journalError = "Your saved moments couldn’t be loaded."
         }
     }
 
     #if DEBUG
-    /// Two months of history and a long sheet today, in the UI tests' temporary journal.
+    /// Eight moments per past day exceed the seven-sticker preview. Today has 60.
     func seedStickerLoad(ready: Bool) {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
         for i in 0..<420 {
-            let day = max(0, 60 - i / 6)
+            let day = max(0, 45 - i / 8)
             let date = calendar.date(byAdding: .day, value: -day, to: today)!.addingTimeInterval(Double(i))
             let kind: StickerKind = switch i % Self.showcaseSlots.count {
             case 0: .candy("day \(i)")
@@ -410,7 +424,7 @@ final class GushStore {
             timing.add(.recordingSave, milliseconds: timing.startedAt.duration(to: .now).elapsedSeconds * 1000)
             if let fallback { timing.complete(fallback) }
             if slot.isGenerating { enqueue(slot, library: library, generator: generator, timing: timing) }
-            else if let until = slot.until, until > .now { ReadyNotice.schedule(id: id, at: until) }
+            else { scheduleNotice(for: slot) }
             return id
         }
     }
@@ -457,6 +471,7 @@ final class GushStore {
                 }
                 self.finish(&updated, pick: result.pick)
                 guard try await self.saveChange(updated) else { return }
+                self.failedGenerations.remove(slot.id)
                 self.returns.finished(slot.id)
                 timing.complete(result.outcome)
                 if result.pick != nil, let kept = slot.keptAt {
@@ -464,14 +479,24 @@ final class GushStore {
                     let resumed = timing.resumed
                     Self.timing.info("Artwork ready after \(elapsed, privacy: .public)s, resumed: \(resumed, privacy: .public)")
                 }
-                if let until = updated.until, until > .now { ReadyNotice.schedule(id: slot.id, at: until) }
+                if let notice = self.scheduleNotice(for: updated), self.generation.isBackground {
+                    // Keep the background assertion until the notification service accepts the request.
+                    await notice.value
+                }
             } catch is CancellationError {
                 timing.complete(.interrupted)
             } catch {
                 timing.complete(.generationSaveFailed)
-                self.saveError = "Gush couldn’t save your sticker. It will try again the next time you open the app."
+                self.failedGenerations.insert(slot.id)
             }
         }
+    }
+
+    @discardableResult
+    private func scheduleNotice(for slot: DaySlot) -> Task<Void, Never>? {
+        guard slot.isWelcomeRecording != true, let until = slot.until,
+              until > .now || generation.isBackground else { return nil }
+        return ReadyNotice.schedule(id: slot.id, at: until)
     }
 
     /// Only failures while active use up the retry budget. Background rejection
@@ -579,7 +604,7 @@ final class GushStore {
                 guard saved else { return }
                 ReadyNotice.cancel(id: id)
             } catch {
-                saveError = "Gush couldn’t place your sticker. Please try again."
+                journalError = "Gush couldn’t place your sticker. Please try again."
                 return
             }
         } else if let i = previews.firstIndex(where: { $0.id == id }) {
@@ -593,12 +618,15 @@ final class GushStore {
     /// publish a stale copy after another writer has added a moment.
     private func saveChange(_ slot: DaySlot, placement: Placed? = nil) async throws -> Bool {
         try await writes.run {
+            // Background time can expire in this queue. Once committed, always publish the snapshot.
+            let isGeneration = placement == nil
+            if isGeneration { try Task.checkCancellation() }
             guard !libraryLoadFailed else { throw VoiceAudioError.libraryUnavailable }
             guard let index = entries.firstIndex(where: { $0.id == slot.id }) else { return false }
             var journal = Journal(entries: entries, placements: placed.filter { $0.key >= 1000 })
             journal.entries[index] = slot
             if let placement { journal.placements[slot.id] = placement }
-            try await journal.write(to: journalURL)
+            try await journal.write(to: journalURL, cancellable: isGeneration)
             entries = journal.entries
             if let placement { placed[slot.id] = placement }
             return true

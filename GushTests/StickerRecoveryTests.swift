@@ -345,6 +345,36 @@ struct StickerRecoveryTests {
         #expect(f.grant.began == 1 && f.grant.ended.count == 1)
     }
 
+    @Test func generationErrorClearsOnlyWhenTheFailedStickerRecovers() async throws {
+        let f = Fixture()
+        defer { f.cleanUp() }
+        let journal = f.root.appending(path: "journal.json")
+        let backup = f.root.appending(path: "checkpoint.json")
+        // Block just the final write, after the transcript is safely on disk.
+        f.fresh.duringModel = {
+            do {
+                try FileManager.default.moveItem(at: journal, to: backup)
+                try FileManager.default.createDirectory(at: journal, withIntermediateDirectories: false)
+            } catch { Issue.record(error) }
+        }
+        try await f.save()
+        try await eventually { f.queue.isEmpty }
+        let error = try #require(f.store.saveError)
+        #expect(f.store.waiting.first?.isGenerating == true)
+        try FileManager.default.removeItem(at: journal)
+        try FileManager.default.moveItem(at: backup, to: journal)
+
+        try await f.save(using: Generator())
+        try await eventually { f.queue.isEmpty }
+        #expect(f.store.saveError == error)
+        f.phase(.background)
+        f.phase(.active)
+        try await eventually { f.queue.isEmpty }
+        #expect(f.store.saveError == nil)
+        #expect(f.store.waiting.allSatisfy { !$0.isGenerating })
+        #expect(f.resumed.speechCalls == 0 && f.resumed.prompts.count == 1)
+    }
+
     @Test func failedSaveReleasesBackgroundTime() async throws {
         let f = Fixture()
         defer { f.cleanUp() }

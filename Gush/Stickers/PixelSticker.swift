@@ -78,11 +78,14 @@ nonisolated enum PixelArt {
         let fill, ink, border: SIMD3<Float>
     }
 
-    private static let images = StickerCache<ImageKey, CGImage?>()
+    private static let images = StickerCache<ImageKey, CGImage>()
 
     /** The sticker as a small pixel image, drawn once per wording and colours. */
     static func image(_ words: String, fill: SIMD3<Float>, ink: SIMD3<Float>, border: SIMD3<Float>) -> CGImage? {
-        images.value(for: ImageKey(words: words, fill: fill, ink: ink, border: border), build: draw)
+        let key = ImageKey(words: words, fill: fill, ink: ink, border: border)
+        if let image = images[key] { return image }
+        guard let image = draw(key) else { return nil }
+        return images.insert(image, for: key)
     }
 
     private static func draw(_ key: ImageKey) -> CGImage? {

@@ -15,8 +15,11 @@ nonisolated final class StickerCache<Key: Hashable & Sendable, Value: Sendable>:
     func value(for key: Key, build: (Key) -> Value) -> Value {
         if let hit = self[key] { return hit }
         // Never hold the lock while tracing letters or drawing an image.
-        let made = build(key)
-        return storage.withLock {
+        return insert(build(key), for: key)
+    }
+
+    func insert(_ made: Value, for key: Key) -> Value {
+        storage.withLock {
             if let hit = $0.values[key] { return hit }
             if $0.order.count == 48 {
                 $0.values.removeValue(forKey: $0.order.removeFirst())

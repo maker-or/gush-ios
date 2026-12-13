@@ -186,7 +186,9 @@ final class StickerArt {
             let kind = entry.kind, blank = entry.blank
             let work: PerformanceReport.Work = if case .chrome = kind { .chromeMap } else { .candyMap }
             let start = ContinuousClock.now
-            let built = await Self.make(kind, blank: blank)
+            let built: CGImage?
+            do { built = try await Self.make(kind, blank: blank) }
+            catch { return nil } // Cancelled builds have no finished map to cache or measure.
             Performance.finish(work, since: start, failed: built == nil)
             guard let image = built else { return nil }
             entry.image = image
@@ -196,14 +198,14 @@ final class StickerArt {
         }
     }
 
-    @concurrent private static func make(_ kind: StickerKind, blank: Bool) async -> CGImage? {
+    @concurrent private static func make(_ kind: StickerKind, blank: Bool) async throws -> CGImage? {
         let map: StickerMap
         switch kind {
-        case let .candy(words): map = StickerMaps.candy(words)
-        case let .chrome(block, script): map = StickerMaps.chrome(block: block, script: script)
+        case let .candy(words): map = try StickerMaps.candy(words)
+        case let .chrome(block, script): map = try StickerMaps.chrome(block: block, script: script)
         default: return nil
         }
-        return (blank ? StickerMaps.blank(map) : map).image()
+        return (blank ? try StickerMaps.blank(map) : map).image()
     }
 }
 

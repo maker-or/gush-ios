@@ -52,14 +52,17 @@ nonisolated enum StickerMaps {
     }
 
     /** Fast blur: three box blurs in a row approximate a gaussian of about `r` pixels. */
-    private static func blur(_ src: [Float], _ w: Int, _ h: Int, _ r: CGFloat) -> [Float] {
+    private static func blur(_ src: [Float], _ w: Int, _ h: Int, _ r: CGFloat) throws -> [Float] {
+        try Task.checkCancellation()
         var a = src
         var b = [Float](repeating: 0, count: src.count)
         let radius = min((w - 1) / 2, max(1, Int((r * 0.9).rounded())))
         let n = Float(radius * 2 + 1)
-        a.withUnsafeMutableBufferPointer { a in
-            b.withUnsafeMutableBufferPointer { b in
+        try a.withUnsafeMutableBufferPointer { a in
+            try b.withUnsafeMutableBufferPointer { b in
                 for _ in 0..<3 {
+                    // A cancelled export shares this builder with the next visible sticker.
+                    try Task.checkCancellation()
                     for y in 0..<h {
                         let row = y * w
                         var sum: Float = 0
@@ -185,7 +188,8 @@ nonisolated enum StickerMaps {
     private static func degrees(_ d: CGFloat) -> CGFloat { d * .pi / 180 }
 
     /** Everything the outside can't reach becomes solid, so the slab is always one piece. */
-    private static func fillHoles(_ slab: inout [Float], _ w: Int, _ h: Int) {
+    private static func fillHoles(_ slab: inout [Float], _ w: Int, _ h: Int) throws {
+        try Task.checkCancellation()
         var outside = [Bool](repeating: false, count: w * h)
         var stack: [Int] = []
         stack.reserveCapacity(w * h / 4)
@@ -204,6 +208,7 @@ nonisolated enum StickerMaps {
             push(y * w + w - 1)
         }
         while let i = stack.popLast() {
+            if i.isMultiple(of: 8192) { try Task.checkCancellation() }
             let x = i % w
             if x > 0 { push(i - 1) }
             if x < w - 1 { push(i + 1) }
@@ -246,7 +251,8 @@ nonisolated enum StickerMaps {
     // MARK: - candy
 
     /** A hard-candy lollipop: a rounded slab with the script words raised on it, rising to the right. */
-    static func candy(_ text: String, seed: Int = 23) -> StickerMap {
+    static func candy(_ text: String, seed: Int = 23) throws -> StickerMap {
+        try Task.checkCancellation()
         let w = Int(candy.width), h = Int(candy.height)
         let measured = words(text, .candy, 300)
         let fontSize = min(420 * S, (300 * (CGFloat(w) * 0.74)) / max(1, measured.width), candyFitsHeight(measured, h))
@@ -260,15 +266,15 @@ nonisolated enum StickerMaps {
         }
         let letters = paint(0)
         let pad = (fontSize * 0.17).rounded()
-        let grown = blur(paint(pad * 2), w, h, 10 * S)
+        let grown = try blur(paint(pad * 2), w, h, 10 * S)
         var slab = grown.map { smoothstep(0.45, 0.55, $0) }
-        fillHoles(&slab, w, h)
+        try fillHoles(&slab, w, h)
         let rim = paint(max(1, (fontSize * 0.045).rounded()))
 
-        let dome = blur(slab, w, h, 20 * S)
-        let raised = blur(letters, w, h, 2 * S)
-        let groove = blur(rim, w, h, 2 * S)
-        let edge = blur(slab, w, h, 1)
+        let dome = try blur(slab, w, h, 20 * S)
+        let raised = try blur(letters, w, h, 2 * S)
+        let groove = try blur(rim, w, h, 2 * S)
+        let edge = try blur(slab, w, h, 1)
 
         var bubbles = [Float](repeating: 0, count: w * h)
         var random = Random(s: seed)
@@ -288,6 +294,7 @@ nonisolated enum StickerMaps {
 
         var pixels = [UInt8](repeating: 255, count: w * h * 4)
         for i in 0..<w * h {
+            if i.isMultiple(of: 8192) { try Task.checkCancellation() }
             let height = smoothstep(0, 0.6, dome[i]) * 0.65 + raised[i] * 0.5 - (groove[i] - raised[i] * 0.9) * 0.32
             pixels[i * 4] = byte(height / 1.15)
             pixels[i * 4 + 1] = byte(edge[i])
@@ -318,7 +325,8 @@ nonisolated enum StickerMaps {
      * flowing script word under it, both silver foil with thick black outlines and a black drop, two
      * sparkle stars, all on a silver foil border cut round the lot.
      */
-    static func chrome(block: String, script: String) -> StickerMap {
+    static func chrome(block: String, script: String) throws -> StickerMap {
+        try Task.checkCancellation()
         // sizes come from the sticker's frame; it's drawn with room all round so a long descender
         // ("try") or a wide word isn't cut off at the frame's edge (the crop trims the room off again)
         let W = chrome.width, H = chrome.height
@@ -332,8 +340,9 @@ nonisolated enum StickerMaps {
         let subtitle = words(script, .candy, scriptSize)
 
         // everything, drawn with an extra stroke round it (0 = just the fills)
-        let art = { (stroke: CGFloat, dx: CGFloat, dy: CGFloat) in
-            coverage(w, h) { c in
+        let art = { (stroke: CGFloat, dx: CGFloat, dy: CGFloat) throws in
+            try Task.checkCancellation()
+            return coverage(w, h) { c in
                 c.translateBy(x: room + W / 2 + dx, y: room + H / 2 + dy)
                 c.rotate(by: degrees(-7))
                 c.saveGState()
@@ -360,21 +369,22 @@ nonisolated enum StickerMaps {
             }
         }
 
-        let letters = art(0, 0, 0)
-        let inked = art(outline * 2, 0, 0)
-        let drop = art(outline * 2, outline * 0.35, outline * 0.5)
-        let border = blur(art(outline * 2 + H * 0.09, 0, 0), w, h, 6 * S)
+        let letters = try art(0, 0, 0)
+        let inked = try art(outline * 2, 0, 0)
+        let drop = try art(outline * 2, outline * 0.35, outline * 0.5)
+        let border = try blur(art(outline * 2 + H * 0.09, 0, 0), w, h, 6 * S)
         var slab = (0..<w * h).map { smoothstep(0.42, 0.55, max(border[$0], inked[$0], drop[$0])) }
-        fillHoles(&slab, w, h)
+        try fillHoles(&slab, w, h)
 
-        let raised = blur(letters, w, h, 3 * S)
-        let rim = blur(inked, w, h, 2 * S)
-        let dome = blur(slab, w, h, 10 * S)
-        let edge = blur(slab, w, h, 1)
-        let crinkle = blur(noise(w * h, seed: 5), w, h, 6 * S)
+        let raised = try blur(letters, w, h, 3 * S)
+        let rim = try blur(inked, w, h, 2 * S)
+        let dome = try blur(slab, w, h, 10 * S)
+        let edge = try blur(slab, w, h, 1)
+        let crinkle = try blur(noise(w * h, seed: 5), w, h, 6 * S)
 
         var pixels = [UInt8](repeating: 255, count: w * h * 4)
         for i in 0..<w * h {
+            if i.isMultiple(of: 8192) { try Task.checkCancellation() }
             let ink = min(1, max(0, max(inked[i], drop[i]) - letters[i]))
             let height = smoothstep(0, 0.5, dome[i]) * 0.35 + rim[i] * 0.25 + raised[i] * 0.4 + crinkle[i] * 0.12 * slab[i]
             pixels[i * 4] = byte(height)
@@ -390,7 +400,8 @@ nonisolated enum StickerMaps {
      * A sticker not earned yet: just its outer shape, traced loosely round the whole thing like a
      * die-cut blank, so the words inside can't be read. Built from the real sticker's map.
      */
-    static func blank(_ map: StickerMap) -> StickerMap {
+    static func blank(_ map: StickerMap) throws -> StickerMap {
+        try Task.checkCancellation()
         let pad = Int((Double(min(map.w, map.h)) * 0.08).rounded()) + 4
         let w = map.w + pad * 2, h = map.h + pad * 2
         var cover = [Float](repeating: 0, count: w * h)
@@ -398,13 +409,14 @@ nonisolated enum StickerMaps {
             for x in 0..<map.w { cover[(y + pad) * w + x + pad] = Float(map.pixels[(y * map.w + x) * 4 + 1]) / 255 }
         }
         // a wide blur with a low cut-off swells the shape and rounds it off, closing every gap between letters
-        var soft = blur(cover, w, h, CGFloat(pad) * 0.85)
+        var soft = try blur(cover, w, h, CGFloat(pad) * 0.85)
         // and any hole left inside (a letter's counter) is filled, so no outline traces a letter
         var solid = soft.map { $0 > 0.13 ? Float(1) : 0 }
-        fillHoles(&solid, w, h)
+        try fillHoles(&solid, w, h)
         for i in 0..<solid.count where solid[i] >= 1 && soft[i] <= 0.13 { soft[i] = 1 }
         var pixels = [UInt8](repeating: 255, count: w * h * 4)
         for i in 0..<w * h {
+            if i.isMultiple(of: 8192) { try Task.checkCancellation() }
             let shape = smoothstep(0.1, 0.16, soft[i])
             let rim = shape - smoothstep(0.17, 0.3, soft[i])
             pixels[i * 4] = 0
