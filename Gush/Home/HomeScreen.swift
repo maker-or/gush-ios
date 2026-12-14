@@ -596,6 +596,8 @@ struct HomeScreen: View {
             viewport.scroll(to: metrics.distance, fadeDepth: metrics.fadeDepth)
             if old.grid != metrics.grid || old.height != metrics.height,
                let id = picked ?? viewport.focusedSticker, let index = gridIDs.firstIndex(of: id) {
+                // An open moment becomes the anchor, so later resizes keep it in view after it closes.
+                viewport.focusedSticker = id
                 scroll.scrollTo(y: metrics.grid.offset(centering: index, height: metrics.height))
             }
         }

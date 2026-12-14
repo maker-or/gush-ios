@@ -10,11 +10,13 @@ struct MomentPresentation: View {
     var allowsPlayback = true
     let onClose: () -> Void
     @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geo in
             let bounds = CGRect(origin: .zero, size: geo.size)
-            let panes = geo.journalPanes(widthClass)
+            // Below the fold, the sheet needs room for a line of words and the play button.
+            let panes = geo.journalPanes(widthClass).flatMap { $0.axis == .vertical && $0.second.height < 240 ? nil : $0 }
             let artwork = panes?.first ?? bounds
             let top = bounds.height * 0.4
             let sheet = panes?.second.insetBy(dx: 12, dy: 12)
@@ -36,14 +38,17 @@ struct MomentPresentation: View {
                 MomentSheet(moment: moment, stickerOverlap: panes == nil ? width / aspect / 2 : 0,
                             allowsPlayback: allowsPlayback, onClose: onClose)
                     .journalFrame(sheet)
-                    .transition(.move(edge: panes?.axis == .horizontal ? .trailing : .bottom))
+                    .transition(reduceMotion ? .opacity : .move(edge: panes?.axis == .horizontal ? .trailing : .bottom))
 
-                StickerView(kind: moment.kind, width: width, shadowed: false, lighting: tilt)
-                    .matchedGeometryEffect(id: id, in: lift)
-                    .rotationEffect(.degrees(-3))
-                    .position(x: artwork.midX, y: panes == nil ? top : artwork.midY)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                let sticker = StickerView(kind: moment.kind, width: width, shadowed: false, lighting: tilt)
+                // With Reduce Motion the sticker fades in place instead of flying from its pile.
+                Group {
+                    if reduceMotion { sticker } else { sticker.matchedGeometryEffect(id: id, in: lift) }
+                }
+                .rotationEffect(.degrees(-3))
+                .position(x: artwork.midX, y: panes == nil ? top : artwork.midY)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
         }
         .accessibilityAction(.escape, onClose)

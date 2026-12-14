@@ -54,6 +54,21 @@ struct JournalLayoutTests {
         #expect(layout.grid.columns == 4)
     }
 
+    @Test func aFlatFoldKeepsTheSplitAtTheHinge() throws {
+        let size = CGSize(width: 669, height: 835)
+        let flat = CGRect(x: -10, y: 393, width: 690, height: 0)
+        let panes = try #require(JournalPanes(size: size, regularWidth: true, division: flat))
+        #expect(panes.axis == .vertical)
+        #expect(panes.first.maxY == flat.minY)
+        #expect(panes.second.minY == flat.minY)
+    }
+
+    @Test func aFoldAtTheTopOfAWindowLeavesOnePage() {
+        let size = CGSize(width: 669, height: 600)
+        let graze = CGRect(x: -10, y: 6, width: 690, height: 40)
+        #expect(JournalPanes(size: size, regularWidth: true, division: graze) == nil)
+    }
+
     @Test func shortWindowsKeepBothPagesAvailable() throws {
         let size = CGSize(width: 594, height: 408)
         let panes = try #require(JournalPanes(size: size, regularWidth: false, division: nil))

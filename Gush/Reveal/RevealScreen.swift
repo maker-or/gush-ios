@@ -69,6 +69,8 @@ struct RevealScreen: View {
     @State private var entered = false
     /** home has the sticker now: this screen only finishes its confetti */
     @State private var handedOff = false
+    /** the size Home took it at, kept after Home's landing spot goes away */
+    @State private var placedWidth: CGFloat?
     /** this screen, and the space the card sits in, on screen */
     @State private var screen: CGRect = .zero
     @State private var cardSpace: CGRect = .zero
@@ -239,6 +241,7 @@ struct RevealScreen: View {
     /** Put it all back: the card face down, the sticker stuck flat on its paper. */
     private func replay() {
         run += 1
+        placedWidth = nil
         glint = nil
         impulse = .zero
         caught = nil
@@ -520,6 +523,7 @@ struct RevealScreen: View {
 
     /** how wide it is on home, where it ends up */
     private var homeWidth: CGFloat {
+        if let placedWidth { return placedWidth }
         let cell = landingSpot?.width ?? StickerGridLayout(width: screen.width).cell
         return StickerGridLayout.stickerWidth(cell: cell, aspect: StickerArt.shared.aspect(slot.kind))
     }
@@ -616,7 +620,9 @@ struct RevealScreen: View {
             guard run == current else { return }
             // home takes it, right where it is, and this screen just lets its confetti finish
             let destination = landingSpot.map { CGPoint(x: $0.midX, y: $0.midY) } ?? at
-            await onPlace(destination, homeWidth)
+            let width = homeWidth
+            placedWidth = width
+            await onPlace(destination, width)
             guard run == current else { return }
             glint = nil
             // this copy stays over home's for a beat, while home brings it to the top of the pile

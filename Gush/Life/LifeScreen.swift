@@ -33,7 +33,8 @@ struct LifeScreen: View {
             let browsing = panes != nil || open == nil
 
             ZStack {
-                calendarView(months, width: calendar.width, paired: panes != nil, selected: displayed?.id)
+                calendarView(months, width: calendar.width, paired: panes != nil, selected: displayed?.id,
+                             suggested: open == nil)
                     .clipped()
                     .journalFrame(calendar)
                     .scaleEffect(browsing || reduceMotion ? 1 : 1.5)
@@ -90,7 +91,9 @@ struct LifeScreen: View {
         withAnimation(zoom) { open = nil }
     }
 
-    private func calendarView(_ months: [Month], width: CGFloat, paired: Bool, selected: Date?) -> some View {
+    /// `suggested`: the detail shows the latest day rather than one the user picked.
+    private func calendarView(_ months: [Month], width: CGFloat, paired: Bool, selected: Date?,
+                              suggested: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 14) {
                 BackButton(label: "Back to today", action: onToday)
@@ -116,6 +119,10 @@ struct LifeScreen: View {
                 .onChange(of: width, initial: true) { _, _ in
                     // Keep the current day beside its detail when the calendar changes columns.
                     if paired, let selected { reader.scrollTo(selected, anchor: .bottom) }
+                }
+                .onChange(of: suggested ? selected : nil) { _, latest in
+                    // Closing a day brings back the suggestion. A tapped day is already in view.
+                    if paired, let latest { reader.scrollTo(latest, anchor: .bottom) }
                 }
             }
             .simultaneousGesture(
@@ -433,6 +440,7 @@ private struct DayCanvas: View {
     private func sticker(_ index: Int, side: CGFloat) -> some View {
         let moment = day.moments[index]
         let spot = pileSpots[index % pileSpots.count]
+        let preview = moment.said.isEmpty ? StickerName.words(moment.kind) : moment.said
         return Button { onPick(index) } label: {
             HStack(spacing: 12) {
                 ZStack {
@@ -449,7 +457,7 @@ private struct DayCanvas: View {
                             .font(.subheadline.weight(.medium))
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
-                        Text(moment.said.isEmpty ? StickerName.words(moment.kind) : moment.said)
+                        Text(preview)
                             .font(.body.weight(.medium))
                             .lineLimit(3)
                             .multilineTextAlignment(.leading)
@@ -464,6 +472,7 @@ private struct DayCanvas: View {
         .scaleEffect(spread || reduceMotion ? 1 : 0.65)
         .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.25).delay(Double(min(index, 5)) * 0.04), value: spread)
         .accessibilityLabel(moment.time.isEmpty ? moment.kind.key : "\(moment.time), \(moment.kind.key)")
+        .accessibilityValue(paired ? preview : "")
         .accessibilityIdentifier("archiveMoment-\(index)")
     }
 }

@@ -10,9 +10,11 @@ nonisolated struct JournalPanes: Equatable {
     init?(size: CGSize, regularWidth: Bool, division: CGRect?) {
         let bounds = CGRect(origin: .zero, size: size)
         guard !bounds.isEmpty else { return nil }
-        let fold = division?.intersection(bounds)
-        if let fold, !fold.isEmpty {
-            axis = fold.height > fold.width ? .horizontal : .vertical
+        // Lying flat, the fold keeps its place but can have no thickness.
+        let divider = division.map { $0.intersection(bounds) }
+            .flatMap { $0.isNull || $0.width == 0 && $0.height == 0 ? nil : $0 }
+        if let divider {
+            axis = divider.height > divider.width ? .horizontal : .vertical
         } else if size.width >= 540, size.width > size.height {
             // Two control groups need about 260 points each, including their margins.
             axis = .horizontal
@@ -22,7 +24,6 @@ nonisolated struct JournalPanes: Equatable {
             return nil
         }
 
-        let divider = fold.flatMap { $0.isEmpty ? nil : $0 }
         switch axis {
         case .horizontal:
             let end = divider?.minX ?? bounds.midX
@@ -34,6 +35,9 @@ nonisolated struct JournalPanes: Equatable {
         case .vertical:
             let end = divider?.minY ?? bounds.midY
             let start = divider?.maxY ?? bounds.midY
+            // The upper page holds the artwork. The keyboard can shorten the lower one,
+            // so each screen decides what fits there.
+            guard end >= 240 else { return nil }
             first = CGRect(x: 0, y: 0, width: size.width, height: end)
             second = CGRect(x: 0, y: start, width: size.width, height: size.height - start)
         }
