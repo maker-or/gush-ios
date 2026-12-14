@@ -69,6 +69,8 @@ struct RevealScreen: View {
     @State private var entered = false
     /** home has the sticker now: this screen only finishes its confetti */
     @State private var handedOff = false
+    /** the size Home took it at, kept after Home's landing spot goes away */
+    @State private var placedWidth: CGFloat?
     /** this screen, and the space the card sits in, on screen */
     @State private var screen: CGRect = .zero
     @State private var cardSpace: CGRect = .zero
@@ -77,6 +79,7 @@ struct RevealScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.conservePower) private var conservePower
+    @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(GushStore.self) private var store
     /** the free spot home has made for it, if home's showing one */
     private var landingSpot: CGRect? { store.landingSpot }
@@ -96,7 +99,10 @@ struct RevealScreen: View {
 
     var body: some View {
         GeometryReader { geo in
-            let side = min(geo.size.width * 0.74, 310)
+            let panes = geo.journalPanes(widthClass)
+            let bounds = CGRect(origin: .zero, size: geo.size)
+            let paper = panes?.second ?? bounds
+            let side = max(1, min(paper.width * 0.74, paper.height * 0.76, 310))
             ZStack {
                 // home stays untouchable underneath until the sticker's stuck down
                 Rectangle()
@@ -113,32 +119,39 @@ struct RevealScreen: View {
 
                 let at = landing(side: side)
 
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    ZStack {
-                        card(side: side)
-                        if free && !handedOff {
-                            freeSticker(width: stickerWidth(side: side), settled: homeWidth(in: geo.size))
-                                .transition(.identity)
-                        }
+                let hintHeight: CGFloat = 58
+                ZStack {
+                    card(side: side)
+                    if free && !handedOff {
+                        freeSticker(width: stickerWidth(side: side), settled: homeWidth)
+                            .transition(.identity)
                     }
-                    .frame(height: max(side * 1.1, geo.size.height * 0.36))
-                    // It arrives from the sticker queue above the grid.
-                    .scaleEffect(entered || reduceMotion ? 1 : 0.96, anchor: entryAnchor)
-                    // Measure the unscaled frame so changing the entry anchor cannot move its own input.
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardSpace = $0 }
-                    Spacer(minLength: 0)
+                }
+                .frame(width: side, height: side)
+                .scaleEffect(entered || reduceMotion ? 1 : 0.96, anchor: entryAnchor)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cardSpace = $0 }
+                .position(x: paper.midX, y: paper.midY - (panes == nil ? hintHeight / 2 : 0))
+
+                VStack(spacing: 20) {
+                    if panes != nil {
+                        Image(systemName: stage == .back ? "hand.draw" : "hand.pinch")
+                            .font(.system(size: 48, weight: .light))
+                            .accessibilityHidden(true)
+                    }
                     Text(stage == .back ? "swipe to flip" : "peel from the corner")
                         .font(.system(size: 15, weight: .semibold, design: .monospaced))
                         .tracking(1.5)
                         .textCase(.uppercase)
+                        .multilineTextAlignment(.center)
                         .accessibilityIdentifier("revealGestureHint")
-                        .foregroundStyle(Gush.text.opacity(0.6))
-                        .contentTransition(.opacity)
-                        .opacity(stage == .back || stage == .front ? 1 : 0)
-                        .animation(.smooth(duration: 0.3), value: stage)
-                        .padding(.bottom, 40)
                 }
+                .padding(.horizontal, 16)
+                .foregroundStyle(Gush.text.opacity(0.6))
+                .contentTransition(.opacity)
+                .opacity(stage == .back || stage == .front ? 1 : 0)
+                .animation(.smooth(duration: 0.3), value: stage)
+                .journalFrame(panes?.first ?? CGRect(x: 0, y: bounds.maxY - 78, width: bounds.width, height: hintHeight))
+                .allowsHitTesting(false)
 
                 // it bursts in its own colours
                 Confetti(trigger: burst, origin: UnitPoint(
@@ -180,6 +193,8 @@ struct RevealScreen: View {
         .sensoryFeedback(.impact(weight: .light), trigger: caughtCount)
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: touched)
         .sensoryFeedback(.impact(weight: .medium), trigger: stuck)
+        .onChange(of: landingSpot) { updateDestination() }
+        .onChange(of: cardSpace) { updateDestination() }
         .onChange(of: dragActive) { _, active in
             guard !active, fingerDown else { return }
             Task { @MainActor in
@@ -226,6 +241,7 @@ struct RevealScreen: View {
     /** Put it all back: the card face down, the sticker stuck flat on its paper. */
     private func replay() {
         run += 1
+        placedWidth = nil
         glint = nil
         impulse = .zero
         caught = nil
@@ -250,7 +266,7 @@ struct RevealScreen: View {
     private func landing(side: CGFloat) -> CGPoint {
         let width = stickerWidth(side: side)
         let height = width / StickerArt.shared.aspect(slot.kind)
-        let shrink = 1 - homeWidth(in: screen.size) / width
+        let shrink = 1 - homeWidth / max(1, width)
         return CGPoint(x: cardSpace.midX + dragOffset.width + width / 2 * shrink,
                        y: cardSpace.midY + dragOffset.height + height / 2 * shrink)
     }
@@ -447,7 +463,7 @@ struct RevealScreen: View {
                 // Without a finger to track, open toward the waiting cell
                 // instead of returning to the card centre and doubling back.
                 if let spot = landingSpot, !reduceMotion {
-                    let side = min(screen.width * 0.74, 310)
+                    let side = cardSpace.width
                     let here = landing(side: side)
                     dragOffset.width += spot.midX - here.x
                     dragOffset.height += (spot.midY - here.y) * 0.35
@@ -501,20 +517,30 @@ struct RevealScreen: View {
 
     /** the free sticker's diagonal, for its shape in the air */
     private var freeSpan: CGFloat {
-        let width = stickerWidth(side: min(screen.width * 0.74, 310))
+        let width = stickerWidth(side: cardSpace.width)
         return (width + width / StickerArt.shared.aspect(slot.kind)) / sqrt(2)
     }
 
     /** how wide it is on home, where it ends up */
-    private func homeWidth(in size: CGSize) -> CGFloat {
-        HomeScreen.newStickerWidth(in: size, aspect: StickerArt.shared.aspect(slot.kind))
+    private var homeWidth: CGFloat {
+        if let placedWidth { return placedWidth }
+        let cell = landingSpot?.width ?? StickerGridLayout(width: screen.width).cell
+        return StickerGridLayout.stickerWidth(cell: cell, aspect: StickerArt.shared.aspect(slot.kind))
+    }
+
+    /// The ticket, sheet and card can all move while the sticker is in flight.
+    private func updateDestination() {
+        guard stage == .off, !handedOff, let spot = landingSpot, !cardSpace.isEmpty else { return }
+        let here = landing(side: cardSpace.width)
+        dragOffset.width += spot.midX - here.x
+        dragOffset.height += spot.midY - here.y
     }
 
     // As the sticker shrinks around the held corner, more of the drag
     // fits onscreen. Constrain only what we draw, keeping the raw gesture.
     private func visibleOffset(_ offset: CGSize, scale: CGFloat) -> CGSize {
         guard !screen.isEmpty, !cardSpace.isEmpty else { return offset }
-        let width = stickerWidth(side: min(screen.width * 0.74, 310))
+        let width = stickerWidth(side: cardSpace.width)
         let height = width / StickerArt.shared.aspect(slot.kind)
         let right = cardSpace.midX + width / 2
         let bottom = cardSpace.midY + height / 2
@@ -524,11 +550,11 @@ struct RevealScreen: View {
 
     /** how far the free sticker has shrunk towards its size on home, as `freeSticker` draws it */
     private func freeScale(at date: Date) -> CGFloat {
-        let width = stickerWidth(side: min(screen.width * 0.74, 310))
+        let width = stickerWidth(side: cardSpace.width)
         guard width > 0 else { return 1 }
         let lifted = liftedAt.map { min(max(date.timeIntervalSince($0) / StickerLaydown.liftTime, 0), 1) } ?? 0
         let toward = reduceMotion && liftedAt != nil ? 1 : lifted * lifted * (3 - 2 * lifted)
-        return 1 + (homeWidth(in: screen.size) / width - 1) * toward
+        return 1 + (homeWidth / width - 1) * toward
     }
 
     // Reach the cell with zero lateral speed at first contact. Re-catching
@@ -558,7 +584,7 @@ struct RevealScreen: View {
                 return
             }
         }
-        let side = min(screen.width * 0.74, 310)
+        let side = cardSpace.width
         flightStart = dragOffset
         if let spot = landingSpot {
             let now = landing(side: side)
@@ -569,7 +595,7 @@ struct RevealScreen: View {
             impulse = .zero
         }
         if landingSpot == nil {
-            dragOffset = visibleOffset(dragOffset, scale: homeWidth(in: screen.size) / stickerWidth(side: side))
+            dragOffset = visibleOffset(dragOffset, scale: homeWidth / stickerWidth(side: side))
         }
         let at = landing(side: side)
         releasedFrom = pose(at: .now, span: freeSpan)
@@ -593,7 +619,10 @@ struct RevealScreen: View {
             try? await Task.sleep(for: .seconds(reduceMotion ? 0.2 : Self.glintTime))
             guard run == current else { return }
             // home takes it, right where it is, and this screen just lets its confetti finish
-            await onPlace(at, homeWidth(in: screen.size))
+            let destination = landingSpot.map { CGPoint(x: $0.midX, y: $0.midY) } ?? at
+            let width = homeWidth
+            placedWidth = width
+            await onPlace(destination, width)
             guard run == current else { return }
             glint = nil
             // this copy stays over home's for a beat, while home brings it to the top of the pile
@@ -677,7 +706,7 @@ struct RevealScreen: View {
             }
             let up = lift(at: time)
             let t = min(max(time.timeIntervalSince(liftedAt) / StickerLaydown.liftTime, 0), 1)
-            let width = stickerWidth(side: min(screen.width * 0.74, 310))
+            let width = stickerWidth(side: cardSpace.width)
             let roll = PeelingSticker.roll(t)
             let radius = PeelingSticker.radius(width: width, progress: 1)
             // A widening arc carries the reverse through edge-on. Let only

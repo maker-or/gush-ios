@@ -20,84 +20,19 @@ struct ProfileScreen: View {
     private let moments = ["morning", "commute", "lunch", "after work", "evening", "before bed"]
 
     var body: some View {
-        @Bindable var store = store
-        List {
-            Section {
-                header
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
+        JournalPages {
+            List {
+                identity
+                previewOptions
             }
-
-            Section {
-                NavigationLink(value: RootView.Route.appIcon) {
-                    LabeledContent("app icon") {
-                        GushIcon(style: appIcon, size: 32)
-                    }
-                }
-                .accessibilityIdentifier("appIconRow")
-                NavigationLink(value: RootView.Route.performance) {
-                    LabeledContent("performance report") {
-                        Image(systemName: "waveform.path.ecg").foregroundStyle(Gush.accent)
-                    }
-                }
-                .accessibilityIdentifier("performanceReportRow")
+        } secondary: {
+            List { preferences }
+        } compact: {
+            List {
+                identity
+                preferences
+                previewOptions
             }
-
-            Section {
-                ForEach(moments, id: \.self) { moment in
-                    Toggle(moment, isOn: Binding(
-                        get: { nudges.contains(moment) },
-                        set: { on in if on { nudges.insert(moment) } else { nudges.remove(moment) } }
-                    ))
-                }
-            } header: {
-                Text("nudge me at")
-            } footer: {
-                Text("a gentle nudge for each moment you pick. skip any of them, any day; nothing is lost.")
-            }
-
-            Section {
-                Toggle(isOn: $personal) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("personal nudges")
-                        Text("written on your phone from what you said. never sent anywhere.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Toggle(isOn: $lockScreen) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("keep it private on the lock screen")
-                        Text("anything personal only shows once your phone is unlocked.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            } header: {
-                Text("nudges")
-            }
-
-            Section("your plan") {
-                LabeledContent("free week", value: "ends \(Self.date(6))")
-                LabeledContent("then", value: "$4.99 a week from \(Self.date(7))")
-                LabeledContent("reminder", value: "we'll tell you on \(Self.date(6))")
-            }
-
-            Section {
-                Toggle("Show test stickers", isOn: $store.showTestData)
-                    .accessibilityIdentifier("showTestStickers")
-                Button("watch the welcome again", action: onReplayOnboarding)
-                Button("every screen and state", action: onStates)
-            } header: {
-                Text("for looking around")
-            } footer: {
-                // the build on TestFlight, so anyone reporting a problem can say which one they're on
-                Text(Self.version)
-                    .monospacedDigit()
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 24)
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("appVersion")
-            }
-            .tint(Gush.accent)
         }
         .scrollContentBackground(.hidden)
         .background(OnboardingPaper.color.ignoresSafeArea())
@@ -109,6 +44,90 @@ struct ProfileScreen: View {
             YourName(saveTitle: "save name", onCancel: { editingName = false }) { editingName = false }
                 .background(OnboardingPaper.color.ignoresSafeArea())
         }
+    }
+
+    @ViewBuilder private var identity: some View {
+        Section {
+            header
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+        }
+
+        Section {
+            NavigationLink(value: RootView.Route.appIcon) {
+                LabeledContent("app icon") {
+                    GushIcon(style: appIcon, size: 32)
+                }
+            }
+            .accessibilityIdentifier("appIconRow")
+            NavigationLink(value: RootView.Route.performance) {
+                LabeledContent("performance report") {
+                    Image(systemName: "waveform.path.ecg").foregroundStyle(Gush.accent)
+                }
+            }
+            .accessibilityIdentifier("performanceReportRow")
+        }
+    }
+
+    @ViewBuilder private var preferences: some View {
+        Section {
+            ForEach(moments, id: \.self) { moment in
+                Toggle(moment, isOn: Binding(
+                    get: { nudges.contains(moment) },
+                    set: { on in if on { nudges.insert(moment) } else { nudges.remove(moment) } }
+                ))
+            }
+        } header: {
+            Text("nudge me at")
+        } footer: {
+            Text("a gentle nudge for each moment you pick. skip any of them, any day; nothing is lost.")
+        }
+
+        Section {
+            Toggle(isOn: $personal) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("personal nudges")
+                    Text("written on your phone from what you said. never sent anywhere.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Toggle(isOn: $lockScreen) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("keep it private on the lock screen")
+                    Text("anything personal only shows once your phone is unlocked.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("nudges")
+        }
+
+        Section("your plan") {
+            LabeledContent("free week", value: "ends \(Self.date(6))")
+            LabeledContent("then", value: "$4.99 a week from \(Self.date(7))")
+            LabeledContent("reminder", value: "we'll tell you on \(Self.date(6))")
+        }
+    }
+
+    private var previewOptions: some View {
+        @Bindable var store = store
+        return Section {
+            Toggle("Show test stickers", isOn: $store.showTestData)
+                .accessibilityIdentifier("showTestStickers")
+            Button("watch the welcome again", action: onReplayOnboarding)
+            Button("every screen and state", action: onStates)
+        } header: {
+            Text("for looking around")
+        } footer: {
+            // the build on TestFlight, so anyone reporting a problem can say which one they're on
+            Text(Self.version)
+                .monospacedDigit()
+                .frame(maxWidth: .infinity)
+                .padding(.top, 24)
+                .textSelection(.enabled)
+                .accessibilityIdentifier("appVersion")
+        }
+        .tint(Gush.accent)
     }
 
     /** "version 0.2 (2)": the version people see on TestFlight, then its build number */

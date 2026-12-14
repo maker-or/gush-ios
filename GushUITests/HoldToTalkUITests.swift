@@ -49,11 +49,12 @@ final class HoldToTalkUITests: XCTestCase {
         let earned = XCTNSPredicateExpectation(predicate: credited, object: ticket)
         XCTAssertEqual(XCTWaiter.wait(for: [earned], timeout: 9), .completed)
 
-        // A saved sticker should contribute just once even if the tester
-        // switches away from Gush several times before the peel timer expires.
+        // XCTest's Home button doesn't background the app on a Duo simulator.
+        // Switch to another app to exercise the real scene lifecycle on either display.
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         for _ in 0..<2 {
-            XCUIDevice.shared.press(.home)
-            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 2) || app.state == .runningBackgroundSuspended)
+            settings.activate()
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5) || app.state == .runningBackgroundSuspended)
             app.activate()
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
         }

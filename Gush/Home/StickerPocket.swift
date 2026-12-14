@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The compact timer above the sticker panel. Tapping it opens the tray.
+/// The timer travels with the sticker sheet. Tapping it opens the tray.
 struct StickerPocket: View {
     let slots: [DaySlot]
     let isFront: Bool
@@ -10,6 +10,7 @@ struct StickerPocket: View {
     @State private var previewID: Int?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
@@ -75,41 +76,44 @@ struct StickerPocket: View {
 
     private func readout(countdown: String?, hasReady: Bool) -> some View {
         let showingPeel = countdown == nil && hasReady
-        return HStack(spacing: 0) {
-            Text(countdown ?? (hasReady ? "Peel" : "Making…"))
-                .font(Puffy.chunky(countdown == nil && !hasReady ? 19 : 24))
-                .monospacedDigit()
-                .foregroundStyle(showingPeel ? .white : Gush.ink)
-                .shadow(color: showingPeel ? Puffy.orbDeep.opacity(0.6) : .clear, radius: 1, y: 1)
-                .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
-                .accessibilityIdentifier("stickerQueueTime")
-                .padding(.horizontal, 16)
-                .frame(minWidth: 76, minHeight: 44)
-                .background {
-                    if showingPeel {
-                        Capsule()
-                            .fill(LinearGradient(colors: [Puffy.orbTop, Puffy.orbMid, Puffy.orbDeep],
-                                                 startPoint: .top, endPoint: .bottom))
-                            .overlay(alignment: .top) {
-                                Capsule().fill(.white.opacity(0.45)).frame(height: 7)
-                                    .padding(.horizontal, 12).padding(.top, 4)
-                            }
-                            .shadow(color: Puffy.orbDeep.opacity(0.35), radius: 6, y: 4)
-                    } else {
-                        PuffySurface(shape: Capsule())
-                    }
+        // our puffy look, with main's large-text fallback: an icon when the words don't fit
+        return HStack(spacing: typeSize.isAccessibilitySize ? 6 : 0) {
+            ViewThatFits(in: .horizontal) {
+                Text(countdown ?? (hasReady ? "Peel" : "Making…"))
+                    .font(Puffy.chunky(countdown == nil && !hasReady ? 19 : 24))
+                    .monospacedDigit()
+                    .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
+                    .accessibilityIdentifier("stickerQueueTime")
+                Image(systemName: showingPeel ? "rectangle.stack" : countdown == nil ? "sparkles" : "timer")
+                    .font(.system(size: 20, weight: .bold))
+            }
+            .foregroundStyle(showingPeel ? .white : Gush.ink)
+            .padding(.horizontal, 16)
+            .frame(minWidth: 76, minHeight: 44)
+            .background {
+                if showingPeel {
+                    Capsule()
+                        .fill(LinearGradient(colors: [Puffy.orbTop, Puffy.orbMid, Puffy.orbDeep],
+                                             startPoint: .top, endPoint: .bottom))
+                        .overlay(alignment: .top) {
+                            Capsule().fill(.white.opacity(0.45)).frame(height: 7)
+                                .padding(.horizontal, 12).padding(.top, 4)
+                        }
+                        .shadow(color: Puffy.orbDeep.opacity(0.35), radius: 6, y: 4)
+                } else {
+                    PuffySurface(shape: Capsule())
                 }
+            }
             if slots.count > 1 {
                 Text("+\(slots.count - 1)")
                     .font(Puffy.chunky(17))
                     .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .fixedSize()
                     .accessibilityIdentifier("stickerQueueExtra")
                     .padding(.horizontal, 3)
-                    .frame(width: 34, height: 34)
-                    .background { PuffySurface(shape: Circle()) }
-                    .frame(width: 44, height: 44)
+                    .frame(minWidth: 34, minHeight: 34)
+                    .background { PuffySurface(shape: Capsule()) }
+                    .frame(minWidth: 44, minHeight: 44)
                     .padding(.leading, 4)
             }
         }

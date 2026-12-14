@@ -196,7 +196,7 @@ final class GushStore {
     /** Center of Home's queue, where the reveal animation begins. */
     @ObservationIgnored var revealOrigin: CGPoint?
     /** where on screen (global) home has made room for the sticker being opened, so it lands there */
-    @ObservationIgnored var landingSpot: CGRect?
+    var landingSpot: CGRect?
     /** stickers stuck down by hand as they were opened, where they were put */
     var placed: [Int: Placed] = [:]
     /**

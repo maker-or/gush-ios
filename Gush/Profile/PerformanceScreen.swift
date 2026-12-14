@@ -6,31 +6,19 @@ struct PerformanceScreen: View {
     @State private var clearFailed = false
 
     var body: some View {
-        List {
+        Group {
             if let report = snapshot {
-                sharing(report)
-                if let returns = report.stickerReturns, returns.checked > 0 {
-                    stickerReturns(returns)
-                }
-                animations(report)
-                timings(report)
-                device(report)
-                apple(report)
-                Section {
-                    Button("clear report", role: .destructive) { confirmingClear = true }
-                        .accessibilityIdentifier("clearPerformanceReport")
-                        .confirmationDialog("Clear these measurements?", isPresented: $confirmingClear, titleVisibility: .visible) {
-                            Button("clear measurements", role: .destructive) {
-                                Task {
-                                    do {
-                                        try await PerformanceStore.shared.clear()
-                                        await refresh()
-                                    } catch { clearFailed = true }
-                                }
-                            }
-                        } message: {
-                            Text("Your recordings and stickers will stay. New measurements will start from zero.")
-                        }
+                JournalPages {
+                    List { overview(report) }
+                } secondary: {
+                    List { measurements(report) }
+                        .accessibilityIdentifier("performanceMeasurements")
+                } compact: {
+                    List {
+                        overview(report)
+                        measurements(report)
+                    }
+                    .accessibilityIdentifier("performanceMeasurements")
                 }
             } else {
                 ProgressView()
@@ -48,6 +36,36 @@ struct PerformanceScreen: View {
         .refreshable { await refresh() }
         .alert("Couldn’t clear the report", isPresented: $clearFailed) {
             Button("OK", role: .cancel) {}
+        }
+    }
+
+    @ViewBuilder private func overview(_ report: PerformanceReport) -> some View {
+        sharing(report)
+        if let returns = report.stickerReturns, returns.checked > 0 {
+            stickerReturns(returns)
+        }
+        animations(report)
+    }
+
+    @ViewBuilder private func measurements(_ report: PerformanceReport) -> some View {
+        timings(report)
+        device(report)
+        apple(report)
+        Section {
+            Button("clear report", role: .destructive) { confirmingClear = true }
+                .accessibilityIdentifier("clearPerformanceReport")
+                .confirmationDialog("Clear these measurements?", isPresented: $confirmingClear, titleVisibility: .visible) {
+                    Button("clear measurements", role: .destructive) {
+                        Task {
+                            do {
+                                try await PerformanceStore.shared.clear()
+                                await refresh()
+                            } catch { clearFailed = true }
+                        }
+                    }
+                } message: {
+                    Text("Your recordings and stickers will stay. New measurements will start from zero.")
+                }
         }
     }
 
@@ -78,38 +96,14 @@ struct PerformanceScreen: View {
 
     private var requestHistory: some View {
         let requests = snapshot?.recentRequests ?? []
-        return List {
-            if requests.isEmpty {
-                Text("Save a recording to see how long each stage takes. Pull down to refresh after the sticker request finishes.")
-                    .foregroundStyle(.secondary)
-            } else {
-                Section {
-                    Text("The prewarm call asks iOS to load the model. Its head start runs from that call to the first prompt. iOS doesn’t report when loading finishes.")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                } header: {
-                    Text("up to \(PerformanceReport.requestLimit) requests · newest first")
-                } footer: {
-                    Text("Some stages overlap. Only stages that ran are shown.")
-                }
-                ForEach(requests.indices, id: \.self) { index in
-                    let request = requests[index]
-                    Section {
-                        LabeledContent(request.resumed ? "resume to finish" : "save to finish", value: ms(request.totalMS))
-                            .fontWeight(.medium)
-                        ForEach(PerformanceReport.Work.allCases, id: \.self) { stage in
-                            if let value = request.stagesMS[stage] {
-                                LabeledContent(stage.title, value: ms(value))
-                                    .accessibilityElement(children: .combine)
-                                    .accessibilityLabel(stage.title)
-                                    .accessibilityValue(ms(value))
-                                    .accessibilityIdentifier("request-\(index)-\(stage.rawValue)")
-                            }
-                        }
-                    } header: {
-                        Text(index == 0 ? "latest · \(request.outcome.title)" : request.outcome.title)
-                            .textCase(nil)
-                    }
-                }
+        return JournalPages {
+            List { requestGuide }
+        } secondary: {
+            List { requestRows(requests) }
+        } compact: {
+            List {
+                if !requests.isEmpty { requestGuide }
+                requestRows(requests)
             }
         }
         .monospacedDigit()
@@ -119,6 +113,44 @@ struct PerformanceScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await refresh() }
         .task { await refresh() }
+    }
+
+    private var requestGuide: some View {
+        Section {
+            Text("The prewarm call asks iOS to load the model. Its head start runs from that call to the first prompt. iOS doesn’t report when loading finishes.")
+                .font(.subheadline).foregroundStyle(.secondary)
+        } header: {
+            Text("up to \(PerformanceReport.requestLimit) requests · newest first")
+        } footer: {
+            Text("Some stages overlap. Only stages that ran are shown.")
+        }
+    }
+
+    @ViewBuilder private func requestRows(_ requests: [PerformanceReport.StickerRequest]) -> some View {
+        if requests.isEmpty {
+            Text("Save a recording to see how long each stage takes. Pull down to refresh after the sticker request finishes.")
+                .foregroundStyle(.secondary)
+        } else {
+            ForEach(requests.indices, id: \.self) { index in
+                let request = requests[index]
+                Section {
+                    LabeledContent(request.resumed ? "resume to finish" : "save to finish", value: ms(request.totalMS))
+                        .fontWeight(.medium)
+                    ForEach(PerformanceReport.Work.allCases, id: \.self) { stage in
+                        if let value = request.stagesMS[stage] {
+                            LabeledContent(stage.title, value: ms(value))
+                                .accessibilityElement(children: .combine)
+                                .accessibilityLabel(stage.title)
+                                .accessibilityValue(ms(value))
+                                .accessibilityIdentifier("request-\(index)-\(stage.rawValue)")
+                        }
+                    }
+                } header: {
+                    Text(index == 0 ? "latest · \(request.outcome.title)" : request.outcome.title)
+                        .textCase(nil)
+                }
+            }
+        }
     }
 
     private func stickerReturns(_ stats: PerformanceReport.StickerReturns) -> some View {
