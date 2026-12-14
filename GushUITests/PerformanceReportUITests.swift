@@ -53,7 +53,9 @@ final class PerformanceReportUITests: XCTestCase {
         row.tap()
         XCTAssertTrue(motion.waitForExistence(timeout: 5))
         let clear = app.buttons["clearPerformanceReport"]
-        for _ in 0..<5 where !clear.isHittable { app.swipeUp() }
+        let measurements = app.descendants(matching: .any)["performanceMeasurements"].firstMatch
+        XCTAssertTrue(measurements.waitForExistence(timeout: 5))
+        for _ in 0..<5 where !clear.isHittable { measurements.swipeUp() }
         XCTAssertTrue(clear.isHittable)
         XCTAssertTrue(app.staticTexts["performanceDailyPending"].exists)
         clear.tap()

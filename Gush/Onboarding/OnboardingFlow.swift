@@ -212,36 +212,17 @@ private struct Promise: View {
     private let navy = Color(red: 0.02, green: 0.07, blue: 0.15)
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-
-            Text("for the days\nyou'll want back.")
-                .font(.system(size: 36, weight: .semibold))
-                .tracking(-0.9)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.white)
-                .padding(.horizontal, 24)
-
-            Button { showingPrivacy = true } label: {
-                Text("let's begin")
-                    .font(.headline)
-                    .foregroundStyle(Color(red: 0.078, green: 0.078, blue: 0.078))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 17)
-                    .background(.white, in: Capsule())
+        JournalPages {
+            photograph
+        } secondary: {
+            JournalPage { invitation.padding(.vertical, 20) }
+        } compact: {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                invitation
             }
-            .padding(.horizontal, 28)
-            .padding(.top, 28)
-
-            .padding(.bottom, 12)
-        }
-        .opacity(showingPrivacy ? 0 : 1)
-        .animation(.easeOut(duration: 0.25), value: showingPrivacy)
-        .background {
-            Color.clear
-                .overlay { Image(.welcomeWindow).resizable().scaledToFill() }
-                .clipped()
-                .overlay {
+            .background {
+                photograph.overlay {
                     LinearGradient(
                         stops: [
                             .init(color: .clear, location: 0.45),
@@ -250,10 +231,11 @@ private struct Promise: View {
                         ],
                         startPoint: .top, endPoint: .bottom
                     )
+                    .ignoresSafeArea()
                 }
-                .ignoresSafeArea()
-                .accessibilityLabel("A woman leaning out of a car window, laughing at the sky")
+            }
         }
+        .background(navy.ignoresSafeArea())
         .sheet(isPresented: $showingPrivacy, onDismiss: { if acceptedPrivacy { onContinue() } }) {
             PrivacySheet {
                 acceptedPrivacy = true
@@ -262,6 +244,38 @@ private struct Promise: View {
             .presentationDetents([.height(375), .large])
             .presentationDragIndicator(.visible)
         }
+    }
+
+    private var photograph: some View {
+        Color.clear
+            .overlay { Image(.welcomeWindow).resizable().scaledToFill() }
+            .clipped()
+            .ignoresSafeArea()
+            .accessibilityLabel("A woman leaning out of a car window, laughing at the sky")
+    }
+
+    private var invitation: some View {
+        VStack(spacing: 28) {
+            Text("for the days\nyou'll want back.")
+                .font(.system(size: 36, weight: .semibold))
+                .tracking(-0.9)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+
+            Button { showingPrivacy = true } label: {
+                Text("let's begin")
+                    .font(.headline)
+                    .foregroundStyle(Gush.ink)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 17)
+                    .background(.white, in: Capsule())
+            }
+            .padding(.horizontal, 28)
+            .padding(.bottom, 12)
+        }
+        .opacity(showingPrivacy ? 0 : 1)
+        .animation(.easeOut(duration: 0.25), value: showingPrivacy)
     }
 }
 
@@ -295,6 +309,63 @@ private struct PrivacySheet: View {
     }
 }
 
+/// Questions and their answers stay together on a phone. A spread gives the answer
+/// (and its keyboard or picker) a separate page, with the same state in the parent.
+private struct WelcomeQuestion<Field: View, Action: View>: View {
+    @Environment(\.horizontalSizeClass) private var widthClass
+    let title: String
+    @ViewBuilder let field: () -> Field
+    @ViewBuilder let action: () -> Action
+
+    var body: some View {
+        GeometryReader { geometry in
+            let panes = placement(in: geometry)
+            let form = panes?.second ?? CGRect(origin: .zero, size: geometry.size)
+            ZStack {
+                if let panes {
+                    JournalPage { heading.padding(.vertical, 56) }
+                        .journalFrame(panes.first)
+                }
+                // The field keeps the same parent, selection and keyboard while the display changes.
+                JournalPage {
+                    VStack(spacing: 14) {
+                        if panes == nil { heading.padding(.top, 56) }
+                        answer
+                    }
+                }
+                .journalFrame(form)
+            }
+        }
+    }
+
+    private func placement(in geometry: GeometryProxy) -> JournalPanes? {
+        let panes = geometry.journalPanes(widthClass)
+        // The keyboard can occupy almost the entire lower page in tabletop mode.
+        // Put the prompt and the editor together above the fold in that case.
+        if let panes, panes.axis == .vertical, panes.second.height < 230 {
+            return JournalPanes(size: panes.first.size, regularWidth: false, division: nil)
+        }
+        return panes
+    }
+
+    private var heading: some View {
+        LightHeadline(text: title)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 20)
+    }
+
+    private var answer: some View {
+        VStack(spacing: 14) {
+            Spacer(minLength: 0)
+            field()
+            Spacer(minLength: 8)
+            action()
+                .padding(.horizontal, 28)
+                .padding(.bottom, 16)
+        }
+    }
+}
+
 // MARK: - 3. your name
 
 struct YourName: View {
@@ -309,11 +380,7 @@ struct YourName: View {
     private static let limit = 20
 
     var body: some View {
-        VStack(spacing: 14) {
-            Spacer(minLength: 8)
-                .frame(maxHeight: 66)
-            LightHeadline(text: "what should we\ncall you?")
-                .fixedSize(horizontal: false, vertical: true)
+        WelcomeQuestion(title: "what should we\ncall you?") {
             TextField("", text: $typed, prompt: Text("first name").foregroundStyle(Light.ink.opacity(0.3)))
                 .font(.system(size: typed.count > 12 ? 26 : 32, weight: .semibold))
                 .foregroundStyle(Light.ink)
@@ -337,10 +404,8 @@ struct YourName: View {
                 .opacity(typed.count >= Self.limit - 5 ? 1 : 0)
                 .animation(.easeOut(duration: 0.2), value: typed.count >= Self.limit - 5)
                 .accessibilityHidden(typed.count < Self.limit - 5)
-            Spacer(minLength: 8)
+        } action: {
             InkButton(title: saveTitle) { next() }
-                .padding(.horizontal, 28)
-                .padding(.bottom, 12)
                 .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
                 .opacity(typed.trimmingCharacters(in: .whitespaces).isEmpty ? 0.3 : 1)
         }
@@ -379,24 +444,25 @@ private struct Birthday: View {
     @State private var moved = false
 
     var body: some View {
-        VStack(spacing: 16) {
-            LightHeadline(text: "when's your\nbirthday?")
-                .padding(.top, 80)
-            DatePicker("", selection: $date, in: ...Date.now, displayedComponents: .date)
-                .datePickerStyle(.wheel)
-                .labelsHidden()
-                .padding(.horizontal, 44)
-                .padding(.top, 10)
-                .onChange(of: date) { moved = true }
-            Spacer()
+        WelcomeQuestion(title: "when's your\nbirthday?") {
+            ViewThatFits(in: .horizontal) {
+                picker.datePickerStyle(.wheel).fixedSize()
+                picker.datePickerStyle(.compact)
+            }
+            .padding(.horizontal, 12)
+            .onChange(of: date) { moved = true }
+        } action: {
             InkButton(title: "next") {
                 // only what they picked: the untouched starting date isn't their birthday
                 store.birthday = moved ? date : nil
                 onNext()
             }
-            .padding(.horizontal, 28)
-            .padding(.bottom, 20)
         }
+    }
+
+    private var picker: some View {
+        DatePicker("Birthday", selection: $date, in: ...Date.now, displayedComponents: .date)
+            .labelsHidden()
     }
 }
 
@@ -411,6 +477,7 @@ private struct Birthday: View {
  * shot. Only their sticker: it's the one thing here that's theirs. No back arrow or progress.
  */
 private struct Hello: View {
+    @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(GushStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let onNext: () -> Void
@@ -445,7 +512,7 @@ private struct Hello: View {
             TimelineView(.animation(minimumInterval: conservePower ? 1 / 30 : nil,
                                     paused: reduceMotion || finished || start == nil || scenePhase != .active)) { context in
                 let t = reduceMotion || finished ? 12 : start.map { context.date.timeIntervalSince($0) } ?? 0
-                scene(t: t, size: geometry.size)
+                scene(t: t, size: geometry.size, panes: geometry.journalPanes(widthClass))
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: rolling)
@@ -488,11 +555,13 @@ private struct Hello: View {
         if !Task.isCancelled { finished = true }
     }
 
-    private func scene(t: Double, size: CGSize) -> some View {
-        let w = size.width
-        let h = size.height
+    private func scene(t: Double, size: CGSize, panes: JournalPanes?) -> some View {
+        let canvas = CGRect(origin: .zero, size: size)
+        let art = panes?.first ?? canvas
+        let w = art.width
+        let h = art.height
         let kind = StickerKind.candy(name)
-        let sw = min(w * 0.8, h * 0.19 * StickerArt.shared.aspect(kind))
+        let sw = min(w * 0.8, h * (panes == nil ? 0.19 : 0.32) * StickerArt.shared.aspect(kind))
         let sh = sw / StickerArt.shared.aspect(kind)
         let mid = sh / 2
         let centre = CGPoint(x: w / 2, y: h * 0.47)
@@ -601,10 +670,11 @@ private struct Hello: View {
                     .accessibilityHidden(true)
             }
             let words = Motion.progress(t, from: Self.words.from, over: Self.words.over)
+            let action = panes?.second ?? canvas
             OnboardingHeadline(text: "welcome", size: 34, ink: Light.ink)
                 .opacity(words)
                 .offset(y: (1 - Motion.easeOutCubic(words)) * 8)
-                .position(x: w / 2, y: top - 30)
+                .position(x: action.midX, y: panes == nil ? top - 30 : action.midY)
             VStack(spacing: 0) {
                 Spacer()
                 InkButton(title: "explore gush", action: onNext)
@@ -613,8 +683,10 @@ private struct Hello: View {
                     .opacity(Motion.easeOutCubic(Motion.progress(t, from: Self.button, over: 0.5)))
                     .allowsHitTesting(t >= Self.button)
             }
+            .frame(maxWidth: 480)
+            .journalFrame(action)
         }
-        .frame(width: w, height: h)
+        .frame(width: size.width, height: size.height)
         .overlay {
             Confetti(trigger: 0, count: 110, falling: true, colours: Light.confetti, clock: t - Self.confetti)
                 .ignoresSafeArea()
@@ -694,6 +766,21 @@ private struct StoryHeadline: View {
     }
 }
 
+/// Keep the next action reachable as the prompt wraps or the available height changes.
+private struct WelcomePage<Content: View, Footer: View>: View {
+    @ViewBuilder let content: () -> Content
+    @ViewBuilder let footer: () -> Footer
+
+    var body: some View {
+        VStack(spacing: 0) {
+            JournalPage { content().padding(.vertical, 16) }
+            footer()
+                .frame(maxWidth: 480)
+                .padding(.bottom, 16)
+        }
+    }
+}
+
 private struct StoryPage<Art: View, Footer: View>: View {
     let title: String
     var highlightedName: String? = nil
@@ -701,24 +788,29 @@ private struct StoryPage<Art: View, Footer: View>: View {
     @ViewBuilder let footer: () -> Footer
 
     var body: some View {
-        GeometryReader { geometry in
-            ScrollView {
+        JournalPages {
+            JournalPage { heading.padding(.vertical, 60) }
+        } secondary: {
+            WelcomePage(content: art, footer: footer)
+                .padding(.horizontal, 16)
+        } compact: {
+            WelcomePage {
                 VStack(spacing: 20) {
-                    StoryHeadline(title: title, highlightedName: highlightedName)
+                    heading
                     Spacer(minLength: 0)
                     art()
                     Spacer(minLength: 0)
-                    footer()
                 }
-                .padding(.horizontal, 26)
-                .padding(.top, 72)
-                .padding(.bottom, 16)
-                .frame(minHeight: geometry.size.height)
-                .frame(maxWidth: 480)
-                .frame(maxWidth: .infinity)
+                .padding(.top, 56)
+            } footer: {
+                footer().padding(.horizontal, 26)
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
+    }
+
+    private var heading: some View {
+        StoryHeadline(title: title, highlightedName: highlightedName)
+            .padding(.horizontal, 26)
     }
 }
 
@@ -729,28 +821,47 @@ private struct JournalIntro: View {
     @ScaledMetric(relativeTo: .largeTitle) private var quotationSize = 42.0
 
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer(minLength: 0)
-            VStack(alignment: .leading, spacing: 12) {
-                quotation("quote.opening")
-                StoryHeadline(title: "remember your life.")
-                Text("Each recording becomes a sticker that reflects your memory. Peel it, then tap it to hear your voice again.")
-                    .font(.title2)
-                    .lineSpacing(3)
-                    .foregroundStyle(Gush.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                quotation("quote.closing")
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+        JournalPages {
+            JournalPage { heading.padding(.horizontal, 24).padding(.vertical, 60) }
+        } secondary: {
+            WelcomePage {
+                explanation
+            } footer: {
+                InkButton(title: "continue", action: onNext)
             }
-            Spacer(minLength: 0)
-            InkButton(title: "continue", action: onNext)
-                .padding(.horizontal, 8)
+            .padding(.horizontal, 24)
+        } compact: {
+            WelcomePage {
+                VStack(spacing: 12) {
+                    heading
+                    explanation
+                }
+                .padding(.top, 56)
+            } footer: {
+                InkButton(title: "continue", action: onNext)
+                    .padding(.horizontal, 8)
+            }
+            .padding(.horizontal, 18)
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 72)
-        .padding(.bottom, 16)
-        .frame(maxWidth: 480)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            quotation("quote.opening")
+            StoryHeadline(title: "remember your life.")
+        }
+    }
+
+    private var explanation: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Each recording becomes a sticker that reflects your memory. Peel it, then tap it to hear your voice again.")
+                .font(.title2)
+                .lineSpacing(3)
+                .foregroundStyle(Gush.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            quotation("quote.closing")
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
     }
 
     private func quotation(_ symbol: String) -> some View {
@@ -841,7 +952,7 @@ private struct NudgeFrequency: View {
                     .foregroundStyle(Gush.ink.opacity(0.5))
                     .accessibilityHidden(true)
 
-                HStack(spacing: 16) {
+                HStack(spacing: 8) {
                     ForEach(GushStore.dailyTalkGoals, id: \.self) { n in
                         let on = n == count
                         Button {
@@ -870,32 +981,40 @@ private struct NudgeFrequency: View {
         }
     }
 
-    /// Only the choices scroll on shorter screens or at larger text sizes.
+    /// Keep the confirmation within reach while people scroll through the routine choices.
     private func schedule(count: Int) -> some View {
-        let picked = chosenRoutines.count
+        let title = StoryHeadline(title: "pick \(count.formatted(.number)) times a day.")
+        return JournalPages {
+            JournalPage { title.padding(.horizontal, 26).padding(.vertical, 60) }
+        } secondary: {
+            routines(count: count, title: nil)
+        } compact: {
+            routines(count: count, title: title).padding(.top, 56)
+        }
+    }
+
+    private func routines(count: Int, title: StoryHeadline?) -> some View {
+        let complete = chosenRoutines.count == count
         return VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 8) {
-                    StoryHeadline(title: "pick \(count.formatted(.number)) times a day.")
-                        .padding(.top, 12)
-                        .padding(.bottom, 16)
+                    if let title { title.padding(.top, 12).padding(.bottom, 16) }
                     ForEach(Routine.allCases) { routine in
                         momentRow(routine, count: count)
                     }
                 }
-                .padding(.vertical, 2)
+                .padding(.top, title == nil ? 16 : 2)
+                .padding(.bottom, 8)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .scrollIndicators(.hidden)
-            .padding(.top, 56)
 
             InkButton(title: "continue") { save(count) }
-                .disabled(picked != count)
-                .opacity(picked == count ? 1 : 0.4)
+                .disabled(!complete)
+                .opacity(complete ? 1 : 0.4)
                 .padding(.top, 12)
                 .padding(.bottom, 16)
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 18)
         .frame(maxWidth: 480)
     }
 
@@ -971,13 +1090,32 @@ private struct CommitmentConfirmation: View {
     let onNext: () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer()
+        JournalPages {
+            check
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } secondary: {
+            confirmation(showCheck: false)
+        } compact: {
+            confirmation(showCheck: true)
+        }
+        .sensoryFeedback(.success, trigger: confirmed)
+        .task {
+            do { try await Task.sleep(for: .milliseconds(420)) } catch { return }
+            confirmed = true
+        }
+    }
+
+    private var check: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 52, weight: .medium))
+            .symbolEffect(.drawOn, isActive: !confirmed && !reduceMotion)
+            .accessibilityHidden(true)
+    }
+
+    private func confirmation(showCheck: Bool) -> some View {
+        WelcomePage {
             VStack(spacing: 24) {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 52, weight: .medium))
-                    .symbolEffect(.drawOn, isActive: !confirmed && !reduceMotion)
-                    .accessibilityHidden(true)
+                if showCheck { check }
                 Text("\(goal) moments a day.\njust for you.")
                     .font(.largeTitle.weight(.semibold))
                     .tracking(-0.9)
@@ -985,18 +1123,11 @@ private struct CommitmentConfirmation: View {
                     .accessibilityAddTraits(.isHeader)
             }
             .foregroundStyle(Gush.ink)
-            Spacer()
+            .padding(.top, showCheck ? 40 : 0)
+        } footer: {
             InkButton(title: "let’s start", action: onNext)
-                .padding(.bottom, 16)
         }
-        .padding(.horizontal, 26)
-        .padding(.top, 56)
-        .frame(maxWidth: 480)
-        .sensoryFeedback(.success, trigger: confirmed)
-        .task {
-            do { try await Task.sleep(for: .milliseconds(420)) } catch { return }
-            confirmed = true
-        }
+        .padding(.horizontal, 24)
     }
 }
 
@@ -1127,55 +1258,72 @@ struct Paywall: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Spacer()
-                CloseButton(action: onClose)
-            }
-            .padding(.horizontal, 18)
-            .padding(.top, 14)
-            .padding(.bottom, 6)
+            CloseButton(action: onClose)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.horizontal, 18)
+                .padding(.top, 14)
+                .padding(.bottom, 6)
 
-            GeometryReader { geometry in
-                ScrollView {
-                    VStack(spacing: 22) {
-                        StoryHeadline(title: "let’s keep your days. first week’s on us.", highlightedName: store.callName)
-                        Spacer(minLength: 0)
-                        VStack(spacing: 8) {
-                            ForEach(Plan.allCases) { plan($0) }
-                        }
+            JournalPages {
+                JournalPage { heading.padding(24) }
+            } secondary: {
+                JournalPage {
+                    VStack(spacing: 16) {
+                        plans
+                        terms
                     }
-                    .padding(.horizontal, 26)
-                    .padding(.top, 12)
-                    .padding(.bottom, 18)
-                    .frame(minHeight: geometry.size.height)
-                    .frame(maxWidth: 480)
-                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-            }
-
-            VStack(spacing: 8) {
-                Text("7 days free, then \(selected.price) per \(selected.period) starting \(ProfileScreen.date(7)). Cancel in Settings before then to avoid being charged.")
-                    .font(.footnote)
-                    .foregroundStyle(Gush.ink.opacity(0.72))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                InkButton(title: "start my free week", action: onNext)
-                HStack(spacing: 22) {
-                    Button("Restore") {}
-                    Button("Terms") {}
-                    Button("Privacy") {}
+            } compact: {
+                VStack(spacing: 0) {
+                    JournalPage {
+                        VStack(spacing: 22) {
+                            heading
+                            Spacer(minLength: 0)
+                            plans
+                        }
+                        .padding(.horizontal, 26)
+                        .padding(.top, 12)
+                        .padding(.bottom, 18)
+                    }
+                    terms
+                        .padding(.horizontal, 26)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: 480)
                 }
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Gush.ink.opacity(0.72))
-                .controlSize(.small)
             }
-            .padding(.horizontal, 26)
-            .padding(.vertical, 8)
-            .frame(maxWidth: 480)
         }
-        .frame(maxWidth: .infinity)
         .sensoryFeedback(.selection, trigger: selected)
+    }
+
+    private var heading: some View {
+        StoryHeadline(title: "let’s keep your days. first week’s on us.", highlightedName: store.callName)
+    }
+
+    private var plans: some View {
+        VStack(spacing: 8) {
+            ForEach(Plan.allCases) { plan($0) }
+        }
+    }
+
+    private var terms: some View {
+        VStack(spacing: 8) {
+            Text("7 days free, then \(selected.price) per \(selected.period) starting \(ProfileScreen.date(7)). Cancel in Settings before then to avoid being charged.")
+                .font(.footnote)
+                .foregroundStyle(Gush.ink.opacity(0.72))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            InkButton(title: "start my free week", action: onNext)
+            HStack(spacing: 22) {
+                Button("Restore") {}
+                Button("Terms") {}
+                Button("Privacy") {}
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Gush.ink.opacity(0.72))
+            .controlSize(.small)
+        }
     }
 
     private func plan(_ plan: Plan) -> some View {
@@ -1220,32 +1368,12 @@ private struct YoureIn: View {
     @State private var burst = 0
 
     var body: some View {
-        VStack(spacing: 14) {
-            OnboardingHeadline(text: "you're in,\n\(store.name.lowercased())!", size: 37, ink: Light.ink)
-                .padding(.top, 80)
-            StickerView(kind: .chrome(block: "early", script: String(store.name.lowercased().prefix(9))), width: 300)
-                .rotationEffect(.degrees(shown ? -7 : -25))
-                .scaleEffect(shown ? 1 : 0.3)
-                .opacity(shown ? 1 : 0)
-                .frame(height: 220)
-            Text("one of the very first to say it out loud. this one's yours to keep.")
-                .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(Light.ink.opacity(0.82))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
-            Spacer()
-            ShareLink(item: "I'm early on gush, the voice journal that's fun to use") {
-                Label("share my sticker", systemImage: "square.and.arrow.up")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-            }
-            .buttonStyle(.glass)
-            .controlSize(.large)
-            .padding(.horizontal, 40)
-            InkButton(title: "go to my sheet", action: onDone)
-                .padding(.horizontal, 40)
-                .padding(.bottom, 20)
+        JournalPages {
+            sticker.frame(maxWidth: .infinity, maxHeight: .infinity)
+        } secondary: {
+            JournalPage { invitation(showSticker: false) }
+        } compact: {
+            JournalPage { invitation(showSticker: true) }
         }
         .overlay { Confetti(trigger: burst, origin: UnitPoint(x: 0.5, y: 0.38), colours: Light.confetti) }
         .task {
@@ -1255,5 +1383,43 @@ private struct YoureIn: View {
             withAnimation(.spring(duration: 0.7, bounce: 0.5)) { shown = true }
         }
         .sensoryFeedback(.success, trigger: shown)
+    }
+
+    private var sticker: some View {
+        GeometryReader { geometry in
+            let width = min(300, geometry.size.width * 0.88)
+            StickerView(kind: .chrome(block: "early", script: String(store.name.lowercased().prefix(9))), width: width)
+                .rotationEffect(.degrees(shown ? -7 : -25))
+                .scaleEffect(shown ? 1 : 0.3)
+                .opacity(shown ? 1 : 0)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(height: 220)
+    }
+
+    private func invitation(showSticker: Bool) -> some View {
+        VStack(spacing: 14) {
+            OnboardingHeadline(text: "you're in,\n\(store.name.lowercased())!", size: 37, ink: Light.ink)
+                .padding(.horizontal, 20)
+            if showSticker { sticker }
+            Text("one of the very first to say it out loud. this one's yours to keep.")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(Light.ink.opacity(0.82))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24)
+            ShareLink(item: "I'm early on gush, the voice journal that's fun to use") {
+                Label("share my sticker", systemImage: "square.and.arrow.up")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.glass)
+            .controlSize(.large)
+            .padding(.horizontal, 24)
+            InkButton(title: "go to my sheet", action: onDone)
+                .padding(.horizontal, 24)
+        }
+        .padding(.top, showSticker ? 72 : 20)
+        .padding(.bottom, 20)
     }
 }

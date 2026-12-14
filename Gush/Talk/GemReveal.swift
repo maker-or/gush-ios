@@ -50,6 +50,7 @@ struct GemLoadingScreen: View {
  * with a pop that runs out through the whole sky. `time` is seconds since loading ended.
  */
 private struct GemSurface: View {
+    @Environment(\.horizontalSizeClass) private var widthClass
     let elapsed: Double
     let time: Double
     let still: Bool
@@ -58,14 +59,16 @@ private struct GemSurface: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let center = GemMotion.center(in: geometry.size)
+            let panes = geometry.journalPanes(widthClass)
+            let center = GemMotion.center(in: geometry.size, panes: panes)
             let press = GemPress(time: time)
             ZStack {
                 OnboardingPaper.color
                 HomeBackdrop().opacity(GemMotion.smooth(GemMotion.ramp(elapsed, 0, 0.45)))
                 if time < GemMotion.swallowed {
                     ring(press).position(center)
-                    caption.position(x: center.x, y: center.y + 104 * (1 - press.drawn))
+                    caption.position(x: panes?.second.midX ?? center.x,
+                                     y: panes?.second.midY ?? center.y + 104 * (1 - press.drawn))
                         .opacity(GemMotion.ramp(elapsed, 0.2, 0.45) * (1 - GemMotion.ramp(press.drawn, 0.75, 1)))
                 }
             }
@@ -148,6 +151,7 @@ private struct GemPress {
  * socket. On contact the ticket takes the gem over (`onContact`) and this only adds its twinkles.
  */
 struct GemSequence: View {
+    @Environment(\.horizontalSizeClass) private var widthClass
     let reward: GemReward
     /** where the gem is headed; it's frozen on contact, when Home already points at the next socket */
     let landing: GemLanding?
@@ -173,7 +177,7 @@ struct GemSequence: View {
             let landing = landed ?? landing ?? GemLanding(
                 rect: CGRect(x: geometry.size.width / 2 - 26, y: geometry.size.height * 0.24, width: 52, height: 52),
                 cut: .brilliant, color: TicketTokens.gem(at: 0, golden: 0), completesGoal: false, day: .now)
-            let motion = GemMotion(canvas: geometry.size, target: landing.rect)
+            let motion = GemMotion(canvas: geometry.size, target: landing.rect, panes: geometry.journalPanes(widthClass))
             TimelineView(.animation(minimumInterval: conservePower ? 1 / 30 : nil,
                                     paused: phase != .active)) { timeline in
                 let elapsed = timeline.date.timeIntervalSince(reward.loadingStarted)
@@ -280,7 +284,7 @@ struct GemSequence: View {
                 .tracking(-1)
                 .foregroundStyle(Gush.ink)
                 .multilineTextAlignment(.center)
-                .frame(width: motion.canvas.width - 48)
+                .frame(width: max(1, (motion.panes?.second.width ?? motion.canvas.width) - 48))
                 .opacity(GemMotion.smooth(GemMotion.ramp(elapsed, pop, pop + 0.28)) * (1 - fade))
                 .position(motion.titleCenter)
         }
@@ -516,16 +520,21 @@ struct GemMotion {
 
     let canvas: CGSize
     let target: CGRect
-    var center: CGPoint { Self.center(in: canvas) }
-    var width: CGFloat { min(172, canvas.width * 0.42) }
+    let panes: JournalPanes?
+    var center: CGPoint { Self.center(in: canvas, panes: panes) }
+    var width: CGFloat { min(172, (panes?.first.width ?? canvas.width) * 0.42) }
     /** how far it springs up, leaving room for its name */
     var lift: CGFloat { width * 0.20 }
-    var titleCenter: CGPoint { CGPoint(x: center.x, y: center.y - lift + width * Self.aspect / 2 + 44) }
+    var titleCenter: CGPoint {
+        if let panes { return CGPoint(x: panes.second.midX, y: panes.second.midY) }
+        return CGPoint(x: center.x, y: center.y - lift + width * Self.aspect / 2 + 44)
+    }
     /** it winds up away from where it's going */
     var side: CGFloat { target.midX < center.x - 8 ? -1 : 1 }
 
-    static func center(in canvas: CGSize) -> CGPoint {
-        CGPoint(x: canvas.width / 2, y: canvas.height * 0.42)
+    static func center(in canvas: CGSize, panes: JournalPanes?) -> CGPoint {
+        if let panes { return CGPoint(x: panes.first.midX, y: panes.first.midY) }
+        return CGPoint(x: canvas.width / 2, y: canvas.height * 0.42)
     }
 
     static func ramp(_ value: Double, _ start: Double, _ end: Double) -> Double {

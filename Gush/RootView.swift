@@ -126,7 +126,7 @@ struct RootView: View {
             home
                 .scaleEffect(life ? 0.45 : 1)
                 .opacity(life ? 0 : 1)
-                .accessibilityHidden(tourID != nil)
+                .accessibilityHidden(life || firstRun || revealing != nil || tourID != nil)
                 .allowsHitTesting(tourID == nil && !life && (!landingGem || gemLanded))
             if life {
                 LifeScreen(onToday: { withAnimation(zoom) { life = false } }, showMoment: Self.screen == "life-moment")

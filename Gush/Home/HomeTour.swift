@@ -13,6 +13,7 @@ enum HomeTip: Hashable {
 }
 
 struct HomeTour: View {
+    @Environment(\.horizontalSizeClass) private var widthClass
     let targets: [HomeTip: CGRect]
     let finish: () -> Void
     @State private var tip = HomeTip.ticket
@@ -28,6 +29,7 @@ struct HomeTour: View {
             let gap = target.isEmpty ? 0 : above ? bounds.height - target.minY : target.maxY
             ZStack {
                 Color.black.opacity(0.7)
+                    .ignoresSafeArea()
                     .overlay(alignment: .topLeading) {
                         if !target.isEmpty {
                             RoundedRectangle(cornerRadius: tip == .ticket ? 28 : target.width / 2)
@@ -38,14 +40,19 @@ struct HomeTour: View {
                     }
                     .compositingGroup()
                     .accessibilityHidden(true)
-                card
-                    .padding(.horizontal, 20)
-                    .padding(above ? .bottom : .top, gap + 24)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity,
-                           alignment: target.isEmpty ? .center : above ? .bottom : .top)
+                if let panes = proxy.journalPanes(widthClass) {
+                    let onFirstPage = panes.first.contains(CGPoint(x: target.midX, y: target.midY))
+                    JournalPage { card.padding(.horizontal, 24) }
+                        .journalFrame(onFirstPage ? panes.second : panes.first)
+                } else {
+                    card
+                        .padding(.horizontal, 20)
+                        .padding(above ? .bottom : .top, gap + 24)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity,
+                               alignment: target.isEmpty ? .center : above ? .bottom : .top)
+                }
             }
         }
-        .ignoresSafeArea()
         .accessibilityAddTraits(.isModal)
     }
 

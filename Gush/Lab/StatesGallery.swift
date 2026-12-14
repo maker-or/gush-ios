@@ -34,36 +34,46 @@ struct StatesGallery: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                ForEach(sections, id: \.0) { section in
-                    Section(section.0) {
-                        ForEach(section.1, id: \.2) { title, symbol, target in
-                            if target.hasPrefix("relaunch:") {
-                                LabeledContent {
-                                    Text("launch with -screen \(target.dropFirst(9))").font(.caption).foregroundStyle(.secondary)
-                                } label: {
-                                    Label(title, systemImage: symbol)
-                                }
-                            } else {
-                                Button { onPick(target) } label: {
-                                    Label(title, systemImage: symbol)
-                                }
-                                .tint(.primary)
-                            }
-                        }
-                    }
-                }
+            JournalPages {
+                menu(sections.dropLast())
+            } secondary: {
+                menu(sections.suffix(1))
+            } compact: {
+                menu(sections[...])
             }
             .scrollContentBackground(.hidden)
             .background(Gush.page.ignoresSafeArea())
             .navigationTitle("every screen")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("done", action: onClose)
+                    Button("done", systemImage: "checkmark", action: onClose)
                 }
             }
         }
         .tint(Gush.accent)
+    }
+
+    private func menu(_ sections: ArraySlice<(String, [(String, String, String)])>) -> some View {
+        List {
+            ForEach(sections, id: \.0) { section in
+                Section(section.0) {
+                    ForEach(section.1, id: \.2) { title, symbol, target in
+                        if target.hasPrefix("relaunch:") {
+                            LabeledContent {
+                                Text("launch with -screen \(target.dropFirst(9))").font(.caption).foregroundStyle(.secondary)
+                            } label: {
+                                Label(title, systemImage: symbol)
+                            }
+                        } else {
+                            Button { onPick(target) } label: {
+                                Label(title, systemImage: symbol)
+                            }
+                            .tint(.primary)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private static func title(_ step: OnboardingFlow.Step) -> String {

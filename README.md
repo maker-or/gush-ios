@@ -8,12 +8,18 @@ Gush is a SwiftUI voice journal. Hold the mic to record a memory. Each saved rec
 - On an Apple Intelligence-capable phone with the model available, Gush prewarms a Foundation Models session at recording start, transcribes on-device, and uses StickerLab’s catalog and eligibility rules to generate the sticker. Home shows a processing status until it is ready.
 - Your first onboarding sticker skips the wait. After you place it, your first Gem appears and lands on the ticket before the plans sheet opens. After that, peeling requires both finished artwork and two minutes since saving. A retry keeps the original deadline.
 - Choose a daily commitment during onboarding. Reach it to earn one golden ticket for the day. The Home counter shows consecutive ticket days. It resets after a missed day. Extra recordings still earn Gems.
-- Tap the center control to open the sticker tray. Swipe up on it to preview later timers. Launch with `-screen queue` to add a ready and a waiting example. Peel a ready sticker, then tap it in the Home grid to listen.
+- Tap **Peel** or the countdown to open the sticker tray. Swipe up on it to preview later timers. Launch with `-screen queue` to add a ready and a waiting example. Peel a ready sticker, then tap it in the Home grid to listen.
 - Recordings and transcripts stay on device. Gush excludes the journal, local Messages artwork and performance summary from backup. Gush makes no analytics uploads.
 - Run the fast [ticket streak checks](Scripts/check-ticket-streak.swift) using the command at the top of the file.
 - **Profile → Show test stickers** toggles sample stickers and archive dates without changing saved moments. Other screenshot fixtures are listed in [`RootView.swift`](Gush/RootView.swift).
 
 The primary icon is the jelly ring in `Gush/AppIcon.icon`, drawn by `python3 Scripts/render-logo.py` along with the launch screen's ring. The icon picker in Profile also offers the handwritten gush (`Scripts/Wordmark.icon`) in generated colorways. Edit their palette in `Scripts/generate-app-icons.js`, then run `node Scripts/generate-app-icons.js` to regenerate them and the previews. iOS applies the selected bundled icon when you tap "use this icon".
+
+## Trying Gush on iPhone Duo
+
+Use the [MacBook Air simulator](MACHINE.md) and Xcode 27.1 or later. Open the inner display in landscape to see the daily ticket beside the sticker sheet. Rotate to portrait to put the ticket above a four-column grid. The outer display and narrow Split View windows keep two columns. The tray moves with the space available for controls.
+
+Try `-screen life` to browse days beside their recordings, or `-screen talk` to preview the recorder without saving audio. Fold and rotate while a recording is paused or a moment is open. The same session should stay on screen. The layout checks in `AdaptiveLayoutUITests` run in the simulator’s current pose.
 
 ## Leaving Gush after recording
 

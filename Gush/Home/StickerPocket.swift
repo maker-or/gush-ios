@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The compact timer above the sticker panel. Tapping it opens the tray.
+/// The timer travels with the sticker sheet. Tapping it opens the tray.
 struct StickerPocket: View {
     let slots: [DaySlot]
     let isFront: Bool
@@ -10,6 +10,7 @@ struct StickerPocket: View {
     @State private var previewID: Int?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
@@ -75,29 +76,31 @@ struct StickerPocket: View {
 
     private func readout(countdown: String?, hasReady: Bool) -> some View {
         let showingPeel = countdown == nil && hasReady
-        return HStack(spacing: 0) {
-            Text(countdown ?? (hasReady ? "Peel" : "Making…"))
-                .monospacedDigit()
-                .foregroundStyle(showingPeel ? Gush.peelInk : Gush.ink)
-                .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
-                .accessibilityIdentifier("stickerQueueTime")
-                .padding(.horizontal, 12)
-                .frame(minWidth: 68, minHeight: 44)
-                .glassEffect(.regular.interactive(), in: .capsule)
-                .background {
-                    if showingPeel { Capsule().fill(Gush.glassViolet) }
-                }
+        return HStack(spacing: typeSize.isAccessibilitySize ? 6 : 0) {
+            ViewThatFits(in: .horizontal) {
+                Text(countdown ?? (hasReady ? "Peel" : "Making…"))
+                    .monospacedDigit()
+                    .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
+                    .accessibilityIdentifier("stickerQueueTime")
+                Image(systemName: showingPeel ? "rectangle.stack" : countdown == nil ? "sparkles" : "timer")
+            }
+            .foregroundStyle(showingPeel ? Gush.peelInk : Gush.ink)
+            .padding(.horizontal, 12)
+            .frame(minWidth: 68, minHeight: 44)
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .background {
+                if showingPeel { Capsule().fill(Gush.glassViolet) }
+            }
             if slots.count > 1 {
                 Text("+\(slots.count - 1)")
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .fixedSize()
                     .accessibilityIdentifier("stickerQueueExtra")
                     .padding(.horizontal, 3)
-                    .frame(width: 32, height: 32)
-                    .glassEffect(.regular.interactive(), in: .circle)
-                    .frame(width: 44, height: 44)
+                    .frame(minWidth: 32, minHeight: 32)
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                    .frame(minWidth: 44, minHeight: 44)
             }
         }
         .font(.subheadline.weight(.semibold))
