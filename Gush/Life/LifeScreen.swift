@@ -17,68 +17,126 @@ struct LifeScreen: View {
     @State private var open: LifeDay?
     @State private var pinchFired = false
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3)
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var lift
+    @State private var picked: Int?
+    @State private var tilt = Tilt()
 
     var body: some View {
-        ZStack {
-            lifePaper.ignoresSafeArea()
+        GeometryReader { geometry in
+            let panes = geometry.journalPanes(widthClass)
+            let bounds = CGRect(origin: .zero, size: geometry.size)
+            let calendar = panes?.first ?? bounds
+            let months = months
+            let displayed = open ?? (panes == nil ? nil : latestDay(in: months))
+            let browsing = panes != nil || open == nil
 
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    Text("your life")
-                        .font(.system(size: 44, weight: .bold))
-                        .tracking(-1.6)
-                        .foregroundStyle(Gush.ink)
-                        .padding(.top, 60)
-                        .accessibilityAddTraits(.isHeader)
+            ZStack {
+                calendarView(months, width: calendar.width, paired: panes != nil, selected: displayed?.id)
+                    .clipped()
+                    .journalFrame(calendar)
+                    .scaleEffect(browsing || reduceMotion ? 1 : 1.5)
+                    .opacity(browsing ? 1 : 0)
+                    .allowsHitTesting(browsing && picked == nil)
+                    .accessibilityHidden(!browsing || picked != nil)
 
-                    ForEach(months, id: \.start) { month in
-                        monthSection(month)
+                if let day = displayed {
+                    DayCanvas(day: day, paired: panes != nil, tilt: tilt, lift: lift, picked: picked,
+                              onClose: closeDay) { index in
+                        withAnimation(zoom) {
+                            open = day
+                            picked = index
+                        }
+                    }
+                    .id(day.id)
+                    .journalFrame(panes?.second ?? bounds)
+                    .transition(reduceMotion || panes != nil ? .opacity : .scale(scale: 0.35).combined(with: .opacity))
+                    .accessibilityHidden(picked != nil)
+                } else if let panes {
+                    ContentUnavailableView("your days", systemImage: "calendar",
+                                           description: Text("Your recorded moments will appear here."))
+                        .journalFrame(panes.second)
+                }
+
+                if let picked, let open, open.moments.indices.contains(picked) {
+                    MomentPresentation(moment: open.moments[picked], id: picked, lift: lift, tilt: tilt) {
+                        withAnimation(zoom) { self.picked = nil }
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 40)
             }
-            .scrollIndicators(.hidden)
-            .measureScroll(.archiveScroll)
-            .scaleEffect(open == nil ? 1 : 1.5)
-            .opacity(open == nil ? 1 : 0)
-            .allowsHitTesting(open == nil)
-            // pinch apart anywhere on the months to go back into today
+        }
+        .background(lifePaper.ignoresSafeArea())
+        .sensoryFeedback(.impact(weight: .light), trigger: open?.id)
+        .sensoryFeedback(.impact(weight: .light), trigger: picked)
+        .onAppear {
+            guard showMoment, let day = months.last?.days.first(where: { $0.moments.count >= 3 }) else { return }
+            open = day
+            picked = 0
+        }
+    }
+
+    private var zoom: Animation { reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.15) }
+
+    /// A suggestion fills the detail page without navigating on the user's behalf.
+    private func latestDay(in months: [Month]) -> LifeDay? {
+        for month in months {
+            if let day = month.days.last(where: { !$0.isToday && !$0.moments.isEmpty }) { return day }
+        }
+        return months.first?.days.last { !$0.moments.isEmpty }
+    }
+
+    private func closeDay() {
+        withAnimation(zoom) { open = nil }
+    }
+
+    private func calendarView(_ months: [Month], width: CGFloat, paired: Bool, selected: Date?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 14) {
+                BackButton(label: "Back to today", action: onToday)
+                if paired { calendarTitle }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+
+            ScrollViewReader { reader in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: paired ? [.sectionHeaders] : []) {
+                        if !paired { calendarTitle.padding(.top, 12) }
+                        ForEach(months, id: \.start) { month in
+                            monthSection(month, width: width, selected: selected)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 40)
+                }
+                .scrollIndicators(.hidden)
+                .accessibilityIdentifier("archiveCalendar")
+                .measureScroll(.archiveScroll)
+                .onChange(of: width, initial: true) { _, _ in
+                    // Keep the current day beside its detail when the calendar changes columns.
+                    if paired, let selected { reader.scrollTo(selected, anchor: .bottom) }
+                }
+            }
             .simultaneousGesture(
                 MagnifyGesture()
                     .onChanged { value in
-                        guard open == nil, !pinchFired, value.magnification > 1.3 else { return }
+                        guard !pinchFired, value.magnification > 1.3 else { return }
                         pinchFired = true
                         onToday()
                     }
                     .onEnded { _ in pinchFired = false }
             )
             .accessibilityAction(.escape, onToday)
-
-            // a visible way back, for anyone who can't pinch
-            if open == nil {
-                BackButton(label: "Back to today", action: onToday)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.leading, 16)
-                    .padding(.top, 4)
-                    .transition(.opacity)
-                    .zIndex(0.5)
-            }
-
-            if let open {
-                DayCanvas(day: open, startPicked: showMoment ? 0 : nil) {
-                    withAnimation(.spring(duration: 0.45, bounce: 0.15)) { self.open = nil }
-                }
-                .transition(.scale(scale: 0.35).combined(with: .opacity))
-                .zIndex(1)
-            }
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: open?.id)
-        .onAppear {
-            guard showMoment else { return }
-            open = months.last?.days.first { $0.moments.count >= 3 }
-        }
+    }
+
+    private var calendarTitle: some View {
+        Text("your life")
+            .font(.system(size: 44, weight: .bold))
+            .tracking(-1.6)
+            .foregroundStyle(Gush.ink)
+            .accessibilityAddTraits(.isHeader)
     }
 
     // MARK: - months
@@ -120,26 +178,32 @@ struct LifeScreen: View {
         }
     }
 
-    private func monthSection(_ month: Month) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+    private func monthSection(_ month: Month, width: CGFloat, selected: Date?) -> some View {
+        let count = width >= 580 ? 6 : width >= 420 ? 4 : width >= 316 ? 3 : 2
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: count)
+        return Section {
+            LazyVGrid(columns: columns, spacing: 18) {
+                ForEach(month.days) { day in
+                    DayPileCell(day: day, selected: day.id == selected) {
+                        if day.isToday {
+                            onToday()
+                        } else if !day.moments.isEmpty {
+                            withAnimation(zoom) { open = day }
+                        }
+                    }
+                    .id(day.id)
+                }
+            }
+        } header: {
             Text(Self.monthTitle(month.start))
                 .font(.system(size: 34, weight: .medium))
                 .tracking(-1.2)
                 .foregroundStyle(Gush.ink.opacity(0.4))
                 .padding(.top, 18)
+                .padding(.bottom, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(lifePaper)
                 .accessibilityAddTraits(.isHeader)
-
-            LazyVGrid(columns: columns, spacing: 18) {
-                ForEach(month.days) { day in
-                    DayPileCell(day: day) {
-                        if day.isToday {
-                            onToday()
-                        } else if !day.moments.isEmpty {
-                            withAnimation(.spring(duration: 0.5, bounce: 0.2)) { open = day }
-                        }
-                    }
-                }
-            }
         }
     }
 
@@ -209,6 +273,7 @@ private let pileSpots: [(dx: CGFloat, dy: CGFloat, rotation: Double, scale: CGFl
 
 private struct DayPileCell: View {
     let day: LifeDay
+    let selected: Bool
     let onOpen: () -> Void
 
     var body: some View {
@@ -230,6 +295,9 @@ private struct DayPileCell: View {
             .aspectRatio(1, contentMode: .fit)
 
             dateLabel
+                .padding(.vertical, 3)
+                .frame(maxWidth: .infinity)
+                .background(selected ? Gush.glassViolet.opacity(0.18) : Color.clear, in: Capsule())
         }
         .opacity(day.moments.isEmpty ? 0.55 : 1)
         .contentShape(.rect)
@@ -237,6 +305,7 @@ private struct DayPileCell: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(day.isToday || !day.moments.isEmpty ? .isButton : [])
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityHint(day.isToday ? "Goes back to today" : "")
     }
 
@@ -266,28 +335,83 @@ private struct DayPileCell: View {
 
 // MARK: - a day, spread out
 
-/**
- * One day opened up: its stickers fly out of the pile to their own places. Pinch them together
- * to stack them back and return to the months. Tap a sticker and it lifts onto a sheet rising
- * from the bottom, stuck across the sheet's top edge, over what was said and a play button.
- */
+/// Show a scrollable spread on a phone. Alongside the calendar there's room for
+/// a time and a few words to help find a recording before opening the player.
 private struct DayCanvas: View {
     let day: LifeDay
-    var startPicked: Int?
+    let paired: Bool
+    let tilt: Tilt
+    let lift: Namespace.ID
+    let picked: Int?
     let onClose: () -> Void
+    let onPick: (Int) -> Void
 
     @State private var spread = false
-    @State private var closing = false
-    @State private var tilt = Tilt()
-    /** the sticker lifted onto the sheet */
-    @State private var picked: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        GeometryReader { geo in
-            let size = geo.size
-            let width = min(size.width * 0.44, 220)
-            let sheetTop = size.height * 0.4
-            ZStack {
+        GeometryReader { geometry in
+            let side = min(210, max(1, (geometry.size.width - 32 - 8) / 2))
+            ScrollView {
+                VStack(spacing: 18) {
+                    heading
+                    if paired {
+                        LazyVStack(spacing: 16) {
+                            ForEach(day.moments.indices, id: \.self) { index in
+                                sticker(index, side: min(132, max(80, geometry.size.width * 0.32)))
+                            }
+                        }
+                        .frame(maxWidth: 520)
+                    } else {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 10) {
+                            ForEach(day.moments.indices, id: \.self) { index in
+                                sticker(index, side: side)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 24)
+            }
+            .scrollIndicators(.hidden)
+            .accessibilityIdentifier("archiveMoments")
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        // Keep scrolling rows inside the page, including at the system's bottom inset.
+        .background(paired ? Gush.glassViolet.opacity(0.09) : Color.clear)
+        .clipShape(.rect(cornerRadius: paired ? 34 : 0, style: .continuous))
+        .contentShape(.rect)
+        .simultaneousGesture(
+            MagnifyGesture()
+                .onChanged { value in
+                    guard picked == nil, value.magnification < 0.8 else { return }
+                    onClose()
+                }
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(.escape, onClose)
+        .overlay(alignment: .topLeading) {
+            if !paired {
+                BackButton(label: "Back to your life", action: onClose)
+                    .padding(.leading, 16)
+                    .padding(.top, 4)
+            }
+        }
+        .stickerLighting(tilt, active: day.moments.contains { $0.kind.usesMetal })
+        .onAppear { spread = true }
+    }
+
+    @ViewBuilder private var heading: some View {
+        Group {
+            if paired {
+                VStack(spacing: 4) {
+                    Text(day.date.formatted(.dateTime.day().month(.wide)).lowercased())
+                        .font(.system(size: 34, weight: .semibold)).tracking(-1.2)
+                    Text(day.moments.count == 1 ? "1 moment" : "\(day.moments.count) moments")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
+            } else {
                 VStack(spacing: -16) {
                     Text(Calendar.current.component(.day, from: day.date), format: .number)
                         .font(.system(size: 96, weight: .regular))
@@ -298,116 +422,49 @@ private struct DayCanvas: View {
                         .tracking(-2.5)
                 }
                 .foregroundStyle(Gush.ink.opacity(0.35))
-                .position(x: size.width / 2, y: size.height * 0.13)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(day.date.formatted(date: .complete, time: .omitted))
-                .accessibilityAddTraits(.isHeader)
-
-                // a visible way back to the months, for anyone who can't pinch
-                BackButton(label: "Back to your life", action: close)
-                    .position(x: 38, y: 26)
-                .opacity(picked == nil && !closing ? 1 : 0)
-                .animation(.smooth(duration: 0.2), value: picked)
-
-                // dims the day behind the sheet; tap it to put the sticker back
-                Color.black.opacity(picked == nil ? 0 : 0.18)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(picked != nil)
-                    .onTapGesture { put() }
-                    .zIndex(5)
-
-                if let picked {
-                    MomentSheet(moment: day.moments[picked], stickerOverlap: liftedHeight(picked, size) / 2, onClose: put)
-                        .frame(height: size.height - sheetTop + geo.safeAreaInsets.bottom)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                        .offset(y: geo.safeAreaInsets.bottom)
-                        .transition(.move(edge: .bottom))
-                        .zIndex(6)
-                }
-
-                ForEach(Array(day.moments.enumerated()), id: \.offset) { i, moment in
-                    let spot = pileSpots[i % pileSpots.count]
-                    let to = spreadPoint(i, count: day.moments.count, in: size)
-                    let from = CGPoint(x: size.width / 2 + spot.dx * width * 1.6, y: size.height * 0.55 + spot.dy * width * 1.6)
-                    let lifted = picked == i
-                    StickerView(kind: moment.kind, width: lifted ? liftedWidth(size) : width * spot.scale,
-                                lift: lifted ? 0.6 : 0, lighting: tilt)
-                        .rotationEffect(.degrees(lifted ? -3 : spread ? spot.rotation * 0.7 : spot.rotation))
-                        .position(lifted ? CGPoint(x: size.width / 2, y: sheetTop) : spread ? to : from)
-                        .opacity(picked == nil || lifted ? 1 : 0.35)
-                        .animation(.spring(duration: 0.55, bounce: 0.3).delay(picked == nil ? Double(i) * 0.04 : 0), value: spread)
-                        .animation(.spring(duration: 0.5, bounce: 0.25), value: picked)
-                        .zIndex(lifted ? 7 : 0)
-                        .onTapGesture { pick(i) }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(moment.time.isEmpty ? moment.kind.key : "\(moment.time), \(moment.kind.key)")
-                        .accessibilityAddTraits(.isButton)
-                }
-            }
-            .frame(width: size.width, height: size.height)
-        }
-        .background(lifePaper.ignoresSafeArea())
-        .contentShape(.rect)
-        .gesture(
-            MagnifyGesture()
-                .onChanged { value in
-                    guard !closing, picked == nil, value.magnification < 0.8 else { return }
-                    close()
-                }
-        )
-        .accessibilityAction(.escape) { picked == nil ? close() : put() }
-        .sensoryFeedback(.impact(weight: .medium), trigger: closing)
-        .sensoryFeedback(.impact(weight: .light), trigger: picked)
-        .stickerLighting(tilt, active: !closing && day.moments.contains { $0.kind.usesMetal })
-        .task {
-            do { try await Task.sleep(for: .seconds(0.12)) } catch { return }
-            guard !Task.isCancelled else { return }
-            spread = true
-            if let startPicked {
-                do { try await Task.sleep(for: .seconds(0.8)) } catch { return }
-                guard !Task.isCancelled else { return }
-                pick(startPicked)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(day.date.formatted(date: .complete, time: .omitted))
+        .accessibilityIdentifier("archiveDay")
+        .accessibilityAddTraits(.isHeader)
     }
 
-    private func pick(_ i: Int) {
-        guard spread, !closing, picked != i else { return }
-        withAnimation(.spring(duration: 0.5, bounce: 0.2)) { picked = i }
-    }
-
-    private func put() {
-        withAnimation(.spring(duration: 0.45, bounce: 0.15)) { picked = nil }
-    }
-
-    private func liftedWidth(_ size: CGSize) -> CGFloat { min(size.width * 0.56, 260) }
-
-    private func liftedHeight(_ i: Int, _ size: CGSize) -> CGFloat {
-        liftedWidth(size) / StickerArt.shared.aspect(day.moments[i].kind)
-    }
-
-    private func close() {
-        closing = true
-        spread = false
-        Task {
-            do { try await Task.sleep(for: .seconds(0.4)) } catch { return }
-            guard !Task.isCancelled else { return }
-            onClose()
+    private func sticker(_ index: Int, side: CGFloat) -> some View {
+        let moment = day.moments[index]
+        let spot = pileSpots[index % pileSpots.count]
+        return Button { onPick(index) } label: {
+            HStack(spacing: 12) {
+                ZStack {
+                    if picked != index {
+                        StickerThumbnail(kind: moment.kind, width: side * 0.84 * spot.scale, fitSquare: true, lighting: tilt)
+                            .matchedGeometryEffect(id: index, in: lift)
+                            .rotationEffect(.degrees(spot.rotation * 0.7))
+                    }
+                }
+                .frame(width: side, height: side)
+                if paired {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(moment.time)
+                            .font(.subheadline.weight(.medium))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                        Text(moment.said.isEmpty ? StickerName.words(moment.kind) : moment.said)
+                            .font(.body.weight(.medium))
+                            .lineLimit(3)
+                            .multilineTextAlignment(.leading)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.trailing, 8)
+                }
+            }
+            .contentShape(.rect)
         }
-    }
-
-    /** Loose two-column places down the page, nudged so it doesn't read as a grid. */
-    private func spreadPoint(_ i: Int, count: Int, in size: CGSize) -> CGPoint {
-        let rows = max(1, (count + 1) / 2)
-        let top = size.height * 0.34
-        let bottom = size.height * 0.9
-        let rowGap = rows == 1 ? 0 : (bottom - top) / CGFloat(rows - 1)
-        let row = i / 2
-        let lone = count % 2 == 1 && i == count - 1
-        let x: CGFloat = lone ? 0.5 : (i % 2 == 0 ? 0.29 : 0.71)
-        let jitter: CGFloat = [0.03, -0.02, 0.025, -0.03, 0.015, -0.01, 0.02][i % 7]
-        let y = rows == 1 ? (top + bottom) / 2 : top + rowGap * CGFloat(row)
-        return CGPoint(x: size.width * (x + jitter), y: y + (i % 2 == 0 ? -8 : 14))
+        .buttonStyle(.plain)
+        .scaleEffect(spread || reduceMotion ? 1 : 0.65)
+        .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.25).delay(Double(min(index, 5)) * 0.04), value: spread)
+        .accessibilityLabel(moment.time.isEmpty ? moment.kind.key : "\(moment.time), \(moment.kind.key)")
+        .accessibilityIdentifier("archiveMoment-\(index)")
     }
 }
 

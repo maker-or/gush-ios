@@ -173,85 +173,115 @@ struct TalkScreen: View {
 
     private var talking: some View {
         let paused = isPaused || scenePhase != .active || (!isPreview && capture.startedAt == nil)
-        return VStack(spacing: 0) {
-            TimelineView(.animation(minimumInterval: 1, paused: paused)) { timeline in
-                let t = elapsedTalkTime(at: timeline.date)
-                Text(isPaused ? "\(Self.clock(t)) · paused" : Self.clock(t))
-                    .font(.system(size: 20, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(talkInk.opacity(0.62))
-                    .padding(.top, 18)
+        return JournalPages {
+            VStack(spacing: 16) {
+                clock(paused: paused)
+                voiceField(paused: paused)
+                    .frame(maxHeight: .infinity)
+                    .padding(.bottom, 16)
             }
-
-            Spacer(minLength: 16)
-
-            // Sampling and drawing are local to the field. The question, glass buttons
-            // and clock don't need to be rebuilt for every microphone reading.
-            TimelineView(.animation(minimumInterval: conservePower ? 1 / 15 : 1 / 30, paused: paused)) { timeline in
-                let t = elapsedTalkTime(at: timeline.date)
-                VectorField(t: t, ripple: ripple, touchFocal: touchFocal, ink: talkInk)
-                    .frame(maxWidth: 340, maxHeight: 340)
-                    .padding(.horizontal, 20)
-                    .contentShape(.rect)
-                    .gesture(
-                        DragGesture(minimumDistance: 0)
-                            .onChanged { touchFocal = $0.location }
-                            .onEnded { _ in
-                                withAnimation(.spring(duration: 0.5, bounce: 0.3)) { touchFocal = nil }
-                            }
-                    )
-                    .onChange(of: timeline.date) {
-                        guard !paused else { return }
-                        ripple.step(raw: isPreview ? Self.voice(t) : capture.level(), at: t)
-                    }
+        } secondary: {
+            VStack(spacing: 16) {
+                JournalPage { question }
+                controls
             }
-
-            Spacer(minLength: 16)
-
-            Text(store.question)
-                .font(.system(size: 32, weight: .bold, design: .rounded))
-                .foregroundStyle(talkInk)
-                .multilineTextAlignment(.center)
-                .lineSpacing(-2)
-                .padding(.horizontal, 32)
-                .accessibilityAddTraits(.isHeader)
-
-            Spacer(minLength: 20)
-
-            HStack {
-                TalkCircleButton(systemImage: "xmark", label: "Close", size: 58, symbolColor: talkInk) {
-                    dismiss()
-                }
-                Spacer()
-                TalkCircleButton(
-                    systemImage: "checkmark",
-                    label: "Done",
-                    size: 66,
-                    symbolColor: Color(red: 0.04, green: 0.38, blue: 0.16),
-                    glassTint: Color(red: 0.30, green: 0.86, blue: 0.50).opacity(0.45)
-                ) {
-                    if isPreview {
-                        beginSettling()
-                    } else {
-                        finishCapture()
-                    }
-                }
-                .disabled(!isPreview && capture.startedAt == nil)
-                Spacer()
-                TalkCircleButton(
-                    systemImage: isPaused ? "play.fill" : "pause.fill",
-                    label: isPaused ? "Resume recording" : "Pause recording",
-                    size: 58,
-                    symbolColor: talkInk
-                ) {
-                    togglePause()
-                }
-                .disabled(!isPreview && capture.startedAt == nil)
+            .padding(.vertical, 20)
+        } compact: {
+            VStack(spacing: 0) {
+                clock(paused: paused)
+                Spacer(minLength: 16)
+                voiceField(paused: paused)
+                Spacer(minLength: 16)
+                question
+                Spacer(minLength: 20)
+                controls
             }
-            .padding(.horizontal, 44)
-            .padding(.bottom, 8)
         }
         .transition(.opacity)
+    }
+
+    private func clock(paused: Bool) -> some View {
+        TimelineView(.animation(minimumInterval: 1, paused: paused)) { timeline in
+            let t = elapsedTalkTime(at: timeline.date)
+            Text(isPaused ? "\(Self.clock(t)) · paused" : Self.clock(t))
+                .font(.system(size: 20, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(talkInk.opacity(0.62))
+                .padding(.top, 18)
+                .accessibilityIdentifier("recordingClock")
+        }
+    }
+
+    private func voiceField(paused: Bool) -> some View {
+        // Sampling and drawing are local to the field. The question, glass buttons
+        // and clock don't need to be rebuilt for every microphone reading.
+        TimelineView(.animation(minimumInterval: conservePower ? 1 / 15 : 1 / 30, paused: paused)) { timeline in
+            let t = elapsedTalkTime(at: timeline.date)
+            VectorField(t: t, ripple: ripple, touchFocal: touchFocal, ink: talkInk)
+                .aspectRatio(1, contentMode: .fit)
+                .frame(maxWidth: 340, maxHeight: 340)
+                .padding(.horizontal, 20)
+                .contentShape(.rect)
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { touchFocal = $0.location }
+                        .onEnded { _ in
+                            withAnimation(.spring(duration: 0.5, bounce: 0.3)) { touchFocal = nil }
+                        }
+                )
+                .onChange(of: timeline.date) {
+                    guard !paused else { return }
+                    ripple.step(raw: isPreview ? Self.voice(t) : capture.level(), at: t)
+                }
+        }
+        .onDisappear { touchFocal = nil }
+    }
+
+    private var question: some View {
+        Text(store.question)
+            .font(.system(size: 32, weight: .bold, design: .rounded))
+            .foregroundStyle(talkInk)
+            .multilineTextAlignment(.center)
+            .lineSpacing(-2)
+            .padding(.horizontal, 32)
+            .accessibilityAddTraits(.isHeader)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var controls: some View {
+        HStack {
+            TalkCircleButton(systemImage: "xmark", label: "Close", size: 58, symbolColor: talkInk) {
+                dismiss()
+            }
+            Spacer()
+            TalkCircleButton(
+                systemImage: "checkmark",
+                label: "Done",
+                size: 66,
+                symbolColor: Color(red: 0.04, green: 0.38, blue: 0.16),
+                glassTint: Color(red: 0.30, green: 0.86, blue: 0.50).opacity(0.45)
+            ) {
+                if isPreview {
+                    beginSettling()
+                } else {
+                    finishCapture()
+                }
+            }
+            .disabled(!isPreview && capture.startedAt == nil)
+            Spacer()
+            TalkCircleButton(
+                systemImage: isPaused ? "play.fill" : "pause.fill",
+                label: isPaused ? "Resume recording" : "Pause recording",
+                size: 58,
+                symbolColor: talkInk
+            ) {
+                togglePause()
+            }
+            .disabled(!isPreview && capture.startedAt == nil)
+        }
+        .frame(maxWidth: 320)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 8)
     }
 
     private func logCaptureError(_ error: Error) {
@@ -547,12 +577,44 @@ private struct WordsBack: View {
     @State private var shown = 0
 
     var body: some View {
+        JournalPages {
+            heading
+        } secondary: {
+            JournalPage { transcript.padding(.horizontal, 24) }
+        } compact: {
+            JournalPage {
+                VStack(alignment: .leading, spacing: 14) {
+                    heading
+                    transcript
+                }
+                .padding(.horizontal, 30)
+                .padding(.vertical, 60)
+            }
+        }
+        .task {
+            do {
+                for i in 0..<lines.count {
+                    try await Task.sleep(for: .seconds(i == 0 ? 0.35 : 0.55))
+                    withAnimation(.smooth(duration: 0.45)) { shown = i + 1 }
+                }
+                try await Task.sleep(for: .seconds(1.4))
+            } catch { return }
+            guard !Task.isCancelled else { return }
+            onDone()
+        }
+        .sensoryFeedback(.selection, trigger: shown)
+    }
+
+    private var heading: some View {
+        Text("you said")
+            .font(.system(size: 13, weight: .bold, design: .rounded))
+            .foregroundStyle(ink.opacity(0.65))
+            .textCase(.uppercase)
+            .tracking(1.5)
+    }
+
+    private var transcript: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("you said")
-                .font(.system(size: 13, weight: .bold, design: .rounded))
-                .foregroundStyle(ink.opacity(0.65))
-                .textCase(.uppercase)
-                .tracking(1.5)
             ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
                 Text(line)
                     .font(.system(size: 24, weight: i == lit ? .bold : .medium))
@@ -568,20 +630,6 @@ private struct WordsBack: View {
                     .offset(y: shown > i ? 0 : 10)
             }
         }
-        .padding(.horizontal, 30)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .task {
-            do {
-                for i in 0..<lines.count {
-                    try await Task.sleep(for: .seconds(i == 0 ? 0.35 : 0.55))
-                    withAnimation(.smooth(duration: 0.45)) { shown = i + 1 }
-                }
-                try await Task.sleep(for: .seconds(1.4))
-            } catch { return } // cancelled: the view is gone, don't advance its owner
-            guard !Task.isCancelled else { return }
-            onDone()
-        }
-        .sensoryFeedback(.selection, trigger: shown)
     }
 }
 
@@ -591,8 +639,25 @@ private struct MicOff: View {
     let onBack: () -> Void
 
     var body: some View {
+        JournalPages {
+            JournalPage { message.padding(.vertical, 56) }
+        } secondary: {
+            JournalPage { actions }
+        } compact: {
+            JournalPage {
+                VStack(spacing: 18) {
+                    Spacer(minLength: 0)
+                    message
+                    Spacer(minLength: 0)
+                    actions
+                }
+                .padding(.top, 56)
+            }
+        }
+    }
+
+    private var message: some View {
         VStack(spacing: 18) {
-            Spacer()
             Image(systemName: "mic.slash")
                 .font(.system(size: 56, weight: .medium))
                 .foregroundStyle(ink.opacity(0.8))
@@ -602,17 +667,23 @@ private struct MicOff: View {
                 .font(.system(size: 30, weight: .bold, design: .rounded))
                 .foregroundStyle(ink)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 20)
                 .accessibilityAddTraits(.isHeader)
             Text("the microphone is off for gush. turn it on in settings and you can say it out loud.")
                 .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(ink.opacity(0.8))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 36)
-            Spacer()
+        }
+    }
+
+    private var actions: some View {
+        VStack(spacing: 18) {
             TalkActionButton(title: "turn on the microphone", systemImage: "mic.fill", ink: ink) {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
-            .padding(.horizontal, 40)
+            .padding(.horizontal, 24)
             Button("back to my sheet", action: onBack)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(ink.opacity(0.65))

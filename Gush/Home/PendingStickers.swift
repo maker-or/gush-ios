@@ -28,44 +28,32 @@ struct PendingStickers: View {
                 let ready = slots.filter { ($0.until ?? .distantFuture) <= timeline.date }
                 let upcoming = slots.filter { ($0.until ?? .distantFuture) > timeline.date }
                 let nextTimer = upcoming.first { ($0.countdownDeadline ?? .distantPast) > timeline.date }?.id
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        if !ready.isEmpty {
-                            VStack(alignment: .leading, spacing: 10) {
-                                heading("Ready to peel", count: ready.count)
-                                if ready.count > 1 && !typeSize.isAccessibilitySize {
-                                    ScrollView(.horizontal) {
-                                        HStack(spacing: 12) {
-                                            ForEach(ready) { slot in
-                                                readyCard(slot)
-                                                    .containerRelativeFrame(.horizontal) { width, _ in max(160, (width - 42) / 2) }
-                                            }
-                                        }
-                                        .scrollTargetLayout()
-                                    }
-                                    .contentMargins(.horizontal, 20, for: .scrollContent)
-                                    .scrollTargetBehavior(.viewAligned)
-                                    .scrollIndicators(.hidden)
-                                } else {
-                                    ForEach(ready) { slot in
-                                        readyCard(slot).padding(.horizontal, 20)
+                GeometryReader { geometry in
+                    let paired = geometry.size.width >= 580 && !typeSize.isAccessibilitySize
+                        && !ready.isEmpty && !upcoming.isEmpty
+                    let groups = paired ? AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+                                        : AnyLayout(VStackLayout(alignment: .leading, spacing: 18))
+                    ScrollView {
+                        groups {
+                            if !ready.isEmpty {
+                                readyGroup(ready, paired: paired)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            if !upcoming.isEmpty {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    heading("Coming up", count: upcoming.count)
+                                    ForEach(upcoming) { slot in
+                                        waitingRow(slot, now: timeline.date, isNext: slot.id == nextTimer)
+                                            .padding(.horizontal, 20)
                                     }
                                 }
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
-                        if !upcoming.isEmpty {
-                            VStack(alignment: .leading, spacing: 4) {
-                                heading("Coming up", count: upcoming.count)
-                                ForEach(upcoming) { slot in
-                                    waitingRow(slot, now: timeline.date, isNext: slot.id == nextTimer)
-                                        .padding(.horizontal, 20)
-                                }
-                            }
-                        }
+                        .padding(.top, 6)
+                        .padding(.bottom, 24)
+                        .animation(reduceMotion ? nil : .snappy, value: ready.count)
                     }
-                    .padding(.top, 6)
-                    .padding(.bottom, 24)
-                    .animation(reduceMotion ? nil : .snappy, value: ready.count)
                 }
                 .onChange(of: ready.count) { before, after in
                     guard after > before, !opening else { return }
@@ -78,6 +66,30 @@ struct PendingStickers: View {
         .foregroundStyle(Gush.ink)
         .presentationBackground { HomeBackdrop().accessibilityHidden(true).opacity(0.68).background(.white) }
         .presentationDragIndicator(.visible)
+    }
+
+    private func readyGroup(_ ready: [DaySlot], paired: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            heading("Ready to peel", count: ready.count)
+            if ready.count > 1 && !paired && !typeSize.isAccessibilitySize {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 12) {
+                        ForEach(ready) { slot in
+                            readyCard(slot)
+                                .containerRelativeFrame(.horizontal) { width, _ in max(160, (width - 42) / 2) }
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .contentMargins(.horizontal, 20, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
+                .scrollIndicators(.hidden)
+            } else {
+                ForEach(ready) { slot in
+                    readyCard(slot).padding(.horizontal, 20)
+                }
+            }
+        }
     }
 
     private func heading(_ title: String, count: Int) -> some View {

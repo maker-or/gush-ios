@@ -8,52 +8,66 @@ struct GoldenTicketDemo: View {
     private let date = Date.now
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                header
-                GoldenTicketView(date: date, goal: goal, completed: completed, claimedAt: claimedAt)
-                .frame(maxWidth: 324)
-                .accessibilityIdentifier("goldenTicketDemoTicket")
-                .padding(.vertical, 55)
-
-                VStack(spacing: 14) {
-                    Stepper(value: goalSelection, in: 1...10) {
-                        Text(goal == 1 ? "Daily goal · 1 talk" : "Daily goal · \(goal) talks")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(.white.opacity(0.49), in: RoundedRectangle(cornerRadius: 19))
-
-                    Button(action: logTalk) {
-                        Label("Log a talk", systemImage: "waveform")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .foregroundStyle(.white)
-                            .background(TicketTokens.demoInk, in: Capsule())
-                            .opacity(completed == goal ? 0.46 : 1)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(completed == goal)
-
-                    Button("Reset ticket", action: reset)
-                        .font(.subheadline.weight(.semibold))
-                        .opacity(completed == goal ? 1 : 0)
-                        .disabled(completed < goal)
-                        .accessibilityHidden(completed < goal)
-                }
-                .frame(maxWidth: 324)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 24)
-            .padding(.top, 18)
-            .padding(.bottom, 28)
+        JournalPages {
+            ticket.padding(20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } secondary: {
+            JournalPage { options(showTicket: false) }
+        } compact: {
+            JournalPage { options(showTicket: true) }
         }
-        .scrollBounceBehavior(.basedOnSize)
         .foregroundStyle(TicketTokens.demoInk)
         .tint(TicketTokens.demoInk)
         .background { TicketDemoSky().ignoresSafeArea() }
+    }
+
+    private var ticket: some View {
+        GoldenTicketView(date: date, goal: goal, completed: completed, claimedAt: claimedAt)
+            .frame(maxWidth: 324)
+            .accessibilityIdentifier("goldenTicketDemoTicket")
+    }
+
+    private func options(showTicket: Bool) -> some View {
+        VStack(spacing: 20) {
+            header
+            if showTicket { ticket.padding(.vertical, 55) }
+            controls
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 24)
+        .padding(.top, 18)
+        .padding(.bottom, 28)
+    }
+
+    private var controls: some View {
+        VStack(spacing: 14) {
+            Stepper(value: goalSelection, in: 1...10) {
+                Text(goal == 1 ? "Daily goal · 1 talk" : "Daily goal · \(goal) talks")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(.white.opacity(0.49), in: RoundedRectangle(cornerRadius: 19))
+
+            Button(action: logTalk) {
+                Label("Log a talk", systemImage: "waveform")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .foregroundStyle(.white)
+                    .background(TicketTokens.demoInk, in: Capsule())
+                    .opacity(completed == goal ? 0.46 : 1)
+            }
+            .buttonStyle(.plain)
+            .disabled(completed == goal)
+
+            Button("Reset ticket", action: reset)
+                .font(.subheadline.weight(.semibold))
+                .opacity(completed == goal ? 1 : 0)
+                .disabled(completed < goal)
+                .accessibilityHidden(completed < goal)
+        }
+        .frame(maxWidth: 324)
     }
 
     private var header: some View {

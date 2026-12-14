@@ -1,5 +1,55 @@
 import SwiftUI
 
+/// Keep one player alive through a pose change. A larger window gives the artwork and
+/// transcript a page each, while a phone-sized sheet still lifts the sticker onto its edge.
+struct MomentPresentation: View {
+    let moment: LifeMoment
+    let id: Int
+    let lift: Namespace.ID
+    let tilt: Tilt
+    var allowsPlayback = true
+    let onClose: () -> Void
+    @Environment(\.horizontalSizeClass) private var widthClass
+
+    var body: some View {
+        GeometryReader { geo in
+            let bounds = CGRect(origin: .zero, size: geo.size)
+            let panes = geo.journalPanes(widthClass)
+            let artwork = panes?.first ?? bounds
+            let top = bounds.height * 0.4
+            let sheet = panes?.second.insetBy(dx: 12, dy: 12)
+                ?? CGRect(x: 0, y: top, width: bounds.width, height: bounds.height - top)
+            let aspect = StickerArt.shared.aspect(moment.kind)
+            let width = min(panes == nil ? min(artwork.width * 0.56, 260) : min(artwork.width * 0.78, 360),
+                            artwork.height * (panes == nil ? 0.44 : 0.74) * aspect)
+            ZStack {
+                Color.black.opacity(0.18)
+                    .background {
+                        // The lifted artwork gets a page of its own. Soften the sticker piles behind it.
+                        if panes != nil { Rectangle().fill(.thinMaterial) }
+                    }
+                    .ignoresSafeArea()
+                    .contentShape(.rect)
+                    .onTapGesture(perform: onClose)
+                    .accessibilityHidden(true)
+
+                MomentSheet(moment: moment, stickerOverlap: panes == nil ? width / aspect / 2 : 0,
+                            allowsPlayback: allowsPlayback, onClose: onClose)
+                    .journalFrame(sheet)
+                    .transition(.move(edge: panes?.axis == .horizontal ? .trailing : .bottom))
+
+                StickerView(kind: moment.kind, width: width, shadowed: false, lighting: tilt)
+                    .matchedGeometryEffect(id: id, in: lift)
+                    .rotationEffect(.degrees(-3))
+                    .position(x: artwork.midX, y: panes == nil ? top : artwork.midY)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityAction(.escape, onClose)
+    }
+}
+
 /**
  * One past moment, opened: a sheet rising from the bottom with the sticker stuck across its top
  * edge (the sticker itself is drawn by the day, so it can fly here from where it lay). Under it,
@@ -28,24 +78,33 @@ struct MomentSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !moment.time.isEmpty {
-                Text(moment.time)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Gush.ink.opacity(0.45))
-                    .frame(maxWidth: .infinity)
-                    .padding(.bottom, 14)
-            }
+            Text(moment.time.isEmpty ? "Voice note" : moment.time)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Gush.ink.opacity(0.55))
+                .frame(maxWidth: .infinity, minHeight: stickerOverlap == 0 ? 44 : 18)
+                .padding(.bottom, 14)
 
             ScrollView {
                 let words = moment.said.split(separator: " ")
-                let spoken = playhead == 0 && !isPlaying ? words.count : Int((progress * Double(words.count)).rounded(.up))
-                Text(transcript(words, spoken: spoken))
-                    .font(.system(size: 26, weight: .medium))
-                    .tracking(-0.6)
-                    .lineSpacing(4)
+                if words.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("On your sticker")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        Text(StickerName.words(moment.kind))
+                            .font(.title2.weight(.semibold))
+                    }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .animation(.easeOut(duration: 0.2), value: spoken)
-                    .accessibilityLabel(moment.said)
+                } else {
+                    let spoken = playhead == 0 && !isPlaying ? words.count : Int((progress * Double(words.count)).rounded(.up))
+                    Text(transcript(words, spoken: spoken))
+                        .font(.system(size: 26, weight: .medium))
+                        .tracking(-0.6)
+                        .lineSpacing(4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .animation(.easeOut(duration: 0.2), value: spoken)
+                        .accessibilityLabel(moment.said)
+                }
             }
             .scrollIndicators(.hidden)
 
@@ -57,10 +116,16 @@ struct MomentSheet: View {
         .padding(.bottom, 28)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
-            UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34, style: .continuous)
+            let radius: CGFloat = stickerOverlap == 0 ? 34 : 0
+            UnevenRoundedRectangle(topLeadingRadius: 34, bottomLeadingRadius: radius,
+                                   bottomTrailingRadius: radius, topTrailingRadius: 34, style: .continuous)
                 .fill(Gush.raised)
                 .shadow(color: .black.opacity(0.08), radius: 20, y: -4)
-                .ignoresSafeArea(edges: .bottom)
+                .ignoresSafeArea(edges: stickerOverlap == 0 ? [] : .bottom)
+        }
+        .overlay(alignment: .topTrailing) {
+            CloseButton(action: onClose)
+                .padding(16)
         }
         .offset(y: max(0, drag))
         .gesture(

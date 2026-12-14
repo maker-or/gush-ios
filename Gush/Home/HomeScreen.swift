@@ -1,9 +1,12 @@
 import SwiftUI
 
-/// The day's stickers in two tidy columns, inside one rounded panel under the top bar. Tap a
+/// The day's ticket and sticker sheet share a page or face each other across the fold. Tap a
 /// sticker to hear that moment; hold one and drag it to move it, and the rest make room; pinch the
 /// day together to zoom out to your life.
 struct HomeScreen: View {
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.hasVerticalToolbar) private var verticalToolbar
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(GushStore.self) private var store
     /** The open moment is shared with Root so an automatic presentation cannot interrupt it. */
     @Binding var picked: Int?
@@ -66,7 +69,7 @@ struct HomeScreen: View {
     @State private var movingGrip: CGPoint = .zero
     @State private var liveOrder: [Int]?
     /** the grid's cell size while moving, for where a sticker lands when it's let go */
-    @State private var movingCell: CGFloat = 0
+    @State private var movingGrid = StickerGridLayout(width: 0)
     /** when the moved sticker was let go: it lays down like a peeled one, far corner first */
     @State private var releasedAt: Date?
     @State private var touchdown = 0
@@ -77,9 +80,17 @@ struct HomeScreen: View {
     @State private var scroll = ScrollPosition(edge: .top)
     // Only the mask observes the fade. Keep the full offset for drag bounds without invalidating
     // Home, the ticket or the grid on every scroll tick.
+    private struct ScrollMetrics: Equatable {
+        var grid: StickerGridLayout
+        var height: CGFloat
+        var distance: CGFloat
+        var fadeDepth: CGFloat
+    }
+
     @Observable fileprivate final class GridViewport {
         @ObservationIgnored private var distance: CGFloat = 0
         @ObservationIgnored private var litCells: Set<Int> = []
+        @ObservationIgnored var focusedSticker: Int?
         private(set) var hasLight = false
         var scroll: PerformanceReport.Animation?
 
@@ -91,11 +102,11 @@ struct HomeScreen: View {
         private(set) var fadeDepth = HomeScreen.gridTopMargin
         var movingAt: CGPoint = .zero
 
-        var visibleTop: CGFloat { distance + fadeDepth - HomeScreen.gridTopMargin }
+        var visibleTop: CGFloat { max(0, distance + fadeDepth - HomeScreen.gridTopMargin) }
 
-        func scroll(to distance: CGFloat) {
+        func scroll(to distance: CGFloat, fadeDepth: CGFloat) {
             self.distance = distance
-            fadeDepth = min(HomeScreen.gridFadeMaximum, HomeScreen.gridTopMargin + (distance * 1.75).rounded(.down))
+            self.fadeDepth = fadeDepth
         }
     }
 
@@ -125,6 +136,8 @@ struct HomeScreen: View {
                 ], startPoint: .top, endPoint: .bottom)
                 .frame(height: viewport.fadeDepth)
                 Color.white
+                LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: StickerGridLayout.bottomMargin)
             }
         }
     }
@@ -134,10 +147,7 @@ struct HomeScreen: View {
         topLeadingRadius: 46, topTrailingRadius: 46,
         style: .continuous)
 
-    private static let gridPadding: CGFloat = 16
-    private static let gridSpacing: CGFloat = 8
-    private static let gridTopMargin: CGFloat = 20
-    private static let gridFadeMaximum: CGFloat = 96
+    private static let gridTopMargin = StickerGridLayout.topMargin
     private static let sheetBottomRadius: CGFloat = 78
     /** the footer ground: a step deeper than the sheet's tint, toward the sky's lavender */
     private static let footerBackground = Color(red: 0.905, green: 0.88, blue: 0.955)
@@ -147,72 +157,40 @@ struct HomeScreen: View {
     /** room around the ticket for its glow, and for it to swing up past its place */
     private static let ticketReach: CGFloat = 110
     private static let skyBlendDepth: CGFloat = 144
-    /** how much of its cell a sticker fills */
-    private static let stickerFill: CGFloat = 0.86
-
-    private static func cellWidth(in width: CGFloat) -> CGFloat {
-        max(0, (width - gridPadding * 2 - gridSpacing) / 2)
-    }
-
-    /**
-     * How wide a sticker of this shape is in a grid cell on a home screen this size: wide ones fill
-     * the cell's width, tall ones are held to the same height.
-     */
-    static func newStickerWidth(in canvas: CGSize, aspect: CGFloat) -> CGFloat {
-        let box = cellWidth(in: canvas.width) * stickerFill
-        return min(box, box * aspect)
-    }
 
     var body: some View {
         GeometryReader { geo in
-            let canvas = geo.size
-            let cell = Self.cellWidth(in: canvas.width)
-            let goal = store.commitment(on: .now, calendar: .current, fallback: configuredGoal)
-            let ticketScale = min(324, max(0, canvas.width - 48)) / TicketTokens.width
-            let gemHeight = TicketGemLayout(goal: goal).bottom * ticketScale + 44
-            let ticketSlotHeight = max(gemHeight, min(400, canvas.height * 0.46))
-            let sheetTop = canvas.height * 0.4
-
-            ZStack(alignment: .topLeading) {
-                VStack(spacing: 0) {
-                    homeContent(cell: cell, ticketSlotHeight: ticketSlotHeight)
-                        .background(alignment: .bottom) {
-                            Self.footerBackground.frame(height: Self.sheetBottomRadius)
-                        }
-                    talkFooter
-                }
-                .accessibilityHidden(picked != nil)
-
-                // a moment opened: the day dims, its sheet rises, the sticker sticks across its top
-                Color.black.opacity(picked == nil ? 0 : 0.18)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(picked != nil)
-                    .onTapGesture { put() }
-                    .zIndex(150)
-
+            let panes = geo.journalPanes(widthClass)
+            let layout = HomeLayout(size: geo.size, panes: panes,
+                                    goal: store.commitment(on: .now, calendar: .current, fallback: configuredGoal))
+            let inlineStatus = verticalToolbar || (panes != nil && (!layout.sideBySide || layout.fitsSheetHeader))
+                || (typeSize.isAccessibilitySize && !layout.sideBySide)
+            ZStack {
+                journal(layout, inlineStatus: inlineStatus)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityHidden(picked != nil)
                 if let picked, let slot = slot(picked) {
-                    let width = liftedWidth(canvas)
-                    MomentSheet(
-                        moment: slot.lifeMoment,
-                        stickerOverlap: width / art.aspect(slot.kind) / 2,
-                        allowsPlayback: isFront,
-                        onClose: put
-                    )
-                    .frame(height: canvas.height - sheetTop + geo.safeAreaInsets.bottom)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .offset(y: geo.safeAreaInsets.bottom)
-                    .transition(.move(edge: .bottom))
-                    .zIndex(160)
-
-                    StickerView(kind: slot.kind, width: width, shadowed: false, lighting: tilt)
-                        .matchedGeometryEffect(id: picked, in: lift)
-                        .rotationEffect(.degrees(-3))
-                        .position(x: canvas.width / 2, y: sheetTop)
-                        .allowsHitTesting(false)
-                        .zIndex(170)
+                    MomentPresentation(moment: slot.lifeMoment, id: picked, lift: lift, tilt: tilt,
+                                       allowsPlayback: isFront, onClose: put)
                 }
             }
-            .frame(width: canvas.width, height: canvas.height, alignment: .topLeading)
+            .toolbar {
+                if !inlineStatus {
+                    ToolbarItem(placement: .topBarLeading) {
+                        collectibleCount
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                    ToolbarItem(placement: .principal) {
+                        stickerQueue
+                    }
+                }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("Your life", systemImage: "calendar", action: onZoomOut)
+                        .tint(.secondary)
+                    Button("My profile", systemImage: "person.crop.circle", action: onProfile)
+                        .tint(.secondary)
+                }
+            }
             .overlayPreferenceValue(GemLandingAnchor.self) { target in
                 if let target {
                     GeometryReader { geometry in
@@ -256,23 +234,6 @@ struct HomeScreen: View {
             })
             .presentationDetents([.medium, .large])
         }
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                collectibleCount
-            }
-            .sharedBackgroundVisibility(.hidden)
-            // the peel pill lives in the bar now, centered between count and calendar/profile
-            ToolbarItem(placement: .principal) {
-                stickerQueue
-            }
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                // the same place pinching the day together goes, for anyone who can't pinch
-                Button("Your life", systemImage: "calendar", action: onZoomOut)
-                    .tint(.secondary)
-                Button("My profile", systemImage: "person.crop.circle", action: onProfile)
-                    .tint(.secondary)
-            }
-        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .sensoryFeedback(.impact(weight: .light), trigger: picked)
@@ -287,27 +248,27 @@ struct HomeScreen: View {
         .measureAnimation(isFront && moving != nil ? .rearrange : nil)
         // a sticker's being opened: bring the top of the grid, where its spot is, into view
         .onChange(of: store.opening) { _, opening in
-            if opening != nil { scroll.scrollTo(edge: .top) }
+            if opening != nil { showFirstRow() }
         }
         // the tour's sticker leads the grid, so bring the top into view for its spotlight
         .onChange(of: tourID) { _, id in
-            if id != nil { scroll.scrollTo(edge: .top) }
+            if id != nil { showFirstRow() }
         }
+    }
+
+    private func showFirstRow() {
+        viewport.focusedSticker = nil
+        scroll.scrollTo(edge: .top)
     }
 
     // MARK: - the pieces
 
-    /** wide stickers fill the cell's width; tall ones are held to the same height */
-    private func stickerWidth(_ slot: DaySlot, cell: CGFloat) -> CGFloat {
-        let box = cell * Self.stickerFill
-        return min(box, box * art.aspect(slot.kind))
-    }
-
-    private func cellView(_ slot: DaySlot, index: Int, cell: CGFloat) -> some View {
-        ZStack {
+    private func cellView(_ slot: DaySlot, index: Int, grid: StickerGridLayout) -> some View {
+        let cell = grid.cell
+        return ZStack {
             // while it's in your fingers its cell stays empty: that's where it'll go
             if picked != slot.id && moving != slot.id {
-                StickerThumbnail(kind: slot.kind, width: cell * Self.stickerFill, fitSquare: true, shadowed: false, lighting: tilt)
+                StickerThumbnail(kind: slot.kind, width: cell * StickerGridLayout.fill, fitSquare: true, shadowed: false, lighting: tilt)
                     .matchedGeometryEffect(id: slot.id, in: lift)
             }
         }
@@ -325,7 +286,7 @@ struct HomeScreen: View {
         .modifier(Cheer(trigger: cheers, delay: 1.0 + 0.07 * Double(index)))
         .contentShape(.rect)
         .onTapGesture { if moving == nil { open(slot.id) } }
-        .gesture(reorder(slot.id, cell: cell))
+        .gesture(reorder(slot.id, grid: grid))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(stickerLabel(slot))
         .accessibilityIdentifier("daySticker-\(slot.id)")
@@ -339,16 +300,17 @@ struct HomeScreen: View {
     // MARK: - moving stickers around the grid
 
     /** Hold a sticker, then drag it: it lifts, follows your finger, and the others make room. */
-    private func reorder(_ id: Int, cell: CGFloat) -> HoldToMove {
-        HoldToMove(space: .named(Self.gridSpace)) { finger in
+    private func reorder(_ id: Int, grid: StickerGridLayout) -> HoldToMove {
+        let cell = grid.cell
+        return HoldToMove(space: .named(Self.gridSpace)) { finger in
             guard picked == nil, store.opening == nil, releasedAt == nil else { return }
             // Reserve half a cell above the centre for the lifted sticker, even after scrolling.
             let minimumY = viewport.visibleTop + cell / 2
             if moving == nil {
                 let order = stickerOrder(opened)
                 liveOrder = order
-                movingCell = cell
-                movingFrom = center(of: order.firstIndex(of: id) ?? 0, cell: cell)
+                movingGrid = grid
+                movingFrom = grid.center(of: order.firstIndex(of: id) ?? 0)
                 viewport.movingAt = CGPoint(x: movingFrom.x, y: max(minimumY, movingFrom.y))
                 movingGrip = finger
                 withAnimation(.spring(duration: 0.25, bounce: 0.3)) { moving = id }
@@ -359,7 +321,7 @@ struct HomeScreen: View {
             viewport.movingAt = CGPoint(x: movingFrom.x + finger.x - movingGrip.x,
                                         y: max(minimumY, movingFrom.y + finger.y - movingGrip.y))
             // A finger above the sheet mustn't reorder into a row hidden behind the ticket.
-            let target = index(at: finger, cell: cell)
+            let target = grid.index(at: finger, visibleTop: viewport.visibleTop, count: liveOrder?.count ?? 0)
             if var order = liveOrder, let from = order.firstIndex(of: id), from != target {
                 order.remove(at: from)
                 order.insert(id, at: target)
@@ -369,22 +331,6 @@ struct HomeScreen: View {
         } onEnd: {
             if moving == id { putDown() }
         }
-    }
-
-    /** the middle of grid cell `index`, in the grid's space */
-    private func center(of index: Int, cell: CGFloat) -> CGPoint {
-        let step = cell + Self.gridSpacing
-        return CGPoint(x: CGFloat(index % 2) * step + cell / 2, y: CGFloat(index / 2) * step + cell / 2)
-    }
-
-    /** the grid cell under a point in the grid's space, kept within the stickers there are */
-    private func index(at point: CGPoint, cell: CGFloat) -> Int {
-        let step = cell + Self.gridSpacing
-        let column = point.x < step - Self.gridSpacing / 2 ? 0 : 1
-        // The entire landing cell must clear the same fade as the lifted sticker.
-        let firstRow = Int(ceil(viewport.visibleTop / step))
-        let row = max(firstRow, Int(point.y / step))
-        return min(max(0, row * 2 + column), max(0, (liveOrder?.count ?? 0) - 1))
     }
 
     /** Let go: it settles into its cell, and the new order is kept. */
@@ -398,7 +344,7 @@ struct HomeScreen: View {
         }
         store.gridOrder = order
         liveOrder = nil
-        let landing = center(of: order.firstIndex(of: id) ?? 0, cell: movingCell)
+        let landing = movingGrid.center(of: order.firstIndex(of: id) ?? 0)
         guard !reduceMotion else {
             viewport.movingAt = landing
             moving = nil
@@ -437,36 +383,40 @@ struct HomeScreen: View {
     private func spotView(cell: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: 28, style: .continuous)
             .strokeBorder(Gush.ink.opacity(0.22), style: StrokeStyle(lineWidth: 2, dash: [7, 7]))
-            .padding(cell * (1 - Self.stickerFill) / 2)
+            .padding(cell * (1 - StickerGridLayout.fill) / 2)
             .frame(width: cell, height: cell)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { store.landingSpot = $0 }
             .onDisappear { store.landingSpot = nil }
             .accessibilityHidden(true)
     }
 
-    private func dateTicket(sheetEdge: CGFloat) -> some View {
+    private func dailyTicket(full: Bool) -> some View {
         TimelineView(.everyMinute) { context in
             HomeDailyTicket(date: context.date, isVisible: isFront && picked == nil,
-                            pendingGem: pendingGem, previewGems: previewGems, impact: gemImpact)
-                .frame(height: 470, alignment: .top)
+                            showsSummary: full, pendingGem: pendingGem, previewGems: previewGems, impact: gemImpact)
         }
-        .mask(alignment: .top) {
-            VStack(spacing: 0) {
-                Color.white.frame(height: max(0, sheetEdge - Self.ticketFadeAboveSheet) + Self.ticketReach)
-                LinearGradient(stops: [
-                    .init(color: .white, location: 0),
-                    .init(color: .white.opacity(0.96), location: 0.14),
-                    .init(color: .white.opacity(0.79), location: 0.33),
-                    .init(color: .white.opacity(0.43), location: 0.57),
-                    .init(color: .white.opacity(0.13), location: 0.79),
-                    .init(color: .white.opacity(0.03), location: 0.92),
-                    .init(color: .clear, location: 1)
-                ], startPoint: .top, endPoint: .bottom)
-                .frame(height: Self.ticketFadeAboveSheet + Self.ticketFadeIntoSheet)
-                Spacer(minLength: 0)
+    }
+
+    private func dateTicket(sheetEdge: CGFloat) -> some View {
+        dailyTicket(full: false)
+            .frame(height: 470, alignment: .top)
+            .mask(alignment: .top) {
+                VStack(spacing: 0) {
+                    Color.white.frame(height: max(0, sheetEdge - Self.ticketFadeAboveSheet) + Self.ticketReach)
+                    LinearGradient(stops: [
+                        .init(color: .white, location: 0),
+                        .init(color: .white.opacity(0.96), location: 0.14),
+                        .init(color: .white.opacity(0.79), location: 0.33),
+                        .init(color: .white.opacity(0.43), location: 0.57),
+                        .init(color: .white.opacity(0.13), location: 0.79),
+                        .init(color: .white.opacity(0.03), location: 0.92),
+                        .init(color: .clear, location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Self.ticketFadeAboveSheet + Self.ticketFadeIntoSheet)
+                    Spacer(minLength: 0)
+                }
+                .padding([.horizontal, .top], -Self.ticketReach)
             }
-            .padding([.horizontal, .top], -Self.ticketReach)
-        }
     }
 
     private var configuredGoal: Int {
@@ -494,37 +444,114 @@ struct HomeScreen: View {
             .accessibilityValue(Text(count, format: .number))
     }
 
-    private func homeContent(cell: CGFloat, ticketSlotHeight: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            dateTicket(sheetEdge: ticketSlotHeight - Self.ticketOffset)
-                .padding(.horizontal, 24)
-                .frame(height: ticketSlotHeight, alignment: .top)
-                .onGeometryChange(for: CGRect?.self) { geo in
-                    guard tourID != nil else { return nil }
-                    let frame = geo.frame(in: .global)
-                    let width = min(324, frame.width - 48)
-                    return CGRect(x: frame.midX - width / 2, y: frame.minY, width: width,
-                                  height: frame.height - Self.ticketOffset)
-                } action: { if let rect = $0 { onTourTarget(.ticket, rect) } }
-                .offset(y: Self.ticketOffset)
-            stickerPanel(cell: cell)
+    private func journal(_ layout: HomeLayout, inlineStatus: Bool) -> some View {
+        ZStack {
+            Group {
+                if layout.sideBySide {
+                    VStack(spacing: 8) {
+                        if inlineStatus { collectibleCount }
+                        dailyTicket(full: true)
+                            .onGeometryChange(for: CGRect?.self) { geo in
+                                tourID == nil ? nil : geo.frame(in: .global)
+                            } action: { if let rect = $0 { onTourTarget(.ticket, rect) } }
+                            .frame(maxHeight: .infinity)
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                } else {
+                    dateTicket(sheetEdge: layout.ticket.height - Self.ticketOffset)
+                        .padding(.horizontal, 24)
+                        .frame(height: layout.ticket.height, alignment: .top)
+                        .offset(y: Self.ticketOffset)
+                        .overlay(alignment: .topLeading) {
+                            if typeSize.isAccessibilitySize {
+                                collectibleCount.padding(.leading, 12)
+                            }
+                        }
+                }
+            }
+            .onGeometryChange(for: CGRect?.self) { geo in
+                guard tourID != nil, !layout.sideBySide else { return nil }
+                let frame = geo.frame(in: .global)
+                let width = min(324, max(0, frame.width - 48))
+                return CGRect(x: frame.midX - width / 2, y: frame.minY, width: width, height: frame.height)
+            } action: { if let rect = $0 { onTourTarget(.ticket, rect) } }
+            .journalFrame(layout.ticket)
+
+            VStack(spacing: 0) {
+                if layout.sideBySide && inlineStatus {
+                    HStack(spacing: 8) {
+                        if !typeSize.isAccessibilitySize || store.waiting.isEmpty {
+                            ViewThatFits(in: .horizontal) {
+                                Text("today’s stickers")
+                                Text("stickers")
+                            }
+                            .font(.system(.title2, design: .rounded, weight: .bold))
+                            .foregroundStyle(Gush.ink)
+                            .accessibilityAddTraits(.isHeader)
+                            Spacer(minLength: 0)
+                        }
+                        stickerQueue.layoutPriority(1)
+                    }
+                    .frame(minHeight: 44)
+                    .padding(.horizontal, 20)
+                    .padding(.top, HomeLayout.sheetHeaderHeight - 44)
+                }
+                stickerPanel(grid: layout.grid, separate: layout.sideBySide)
+                    .background(alignment: .bottom) {
+                        Self.footerBackground.frame(height: Self.sheetBottomRadius)
+                    }
+                talkFooter(separate: layout.sideBySide, height: layout.footerHeight(inlineStatus: inlineStatus))
+                    .overlay {
+                        if inlineStatus && !layout.sideBySide && !typeSize.isAccessibilitySize {
+                            HStack {
+                                collectibleCount
+                                Spacer()
+                                stickerQueue
+                            }
+                            .padding(.horizontal, 16)
+                        }
+                    }
+            }
+            .background {
+                if layout.sideBySide {
+                    Color(red: 0.94, green: 0.93, blue: 0.97)
+                        .clipShape(.rect(cornerRadius: 38))
+                }
+            }
+            .journalFrame(layout.sheet)
+        }
+        .background(alignment: .bottom) {
+            if inlineStatus && !layout.sideBySide {
+                LinearGradient(colors: [.clear, Self.footerBackground, Self.footerBackground],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 250)
+                    .ignoresSafeArea(edges: [.horizontal, .bottom])
+            }
+        }
+        .onChange(of: layout.grid) { _, _ in
+            // A resize can cancel the recognizer without a final location in the new grid.
+            releasedAt = nil
+            liveOrder = nil
+            moving = nil
         }
     }
 
-    private func stickerPanel(cell: CGFloat) -> some View {
+    private func stickerPanel(grid: StickerGridLayout, separate: Bool) -> some View {
+        let cell = grid.cell
         // Build the lookup and order once for the sheet, never from a lazy cell builder.
         let slots = opened
         let byID = Dictionary(uniqueKeysWithValues: slots.map { ($0.id, $0) })
         let order = liveOrder ?? stickerOrder(slots)
         let gridIDs = store.opening == nil ? order : [Self.spotID] + order
         return ScrollView {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gridSpacing), count: 2),
-                      spacing: Self.gridSpacing) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: StickerGridLayout.spacing), count: grid.columns),
+                      spacing: StickerGridLayout.spacing) {
                 ForEach(gridIDs.enumerated(), id: \.element) { index, id in
                     if id == Self.spotID {
                         spotView(cell: cell)
                     } else if let slot = byID[id] {
-                        cellView(slot, index: index, cell: cell)
+                        cellView(slot, index: index, grid: grid)
                     }
                 }
             }
@@ -532,13 +559,14 @@ struct HomeScreen: View {
             // the sticker in your fingers, lifted over the grid
             .overlay(alignment: .topLeading) {
                 if let moving, let slot = byID[moving] {
-                    LiftedSticker(kind: slot.kind, width: stickerWidth(slot, cell: cell), tilt: tilt, viewport: viewport,
+                    let width = StickerGridLayout.stickerWidth(cell: cell, aspect: art.aspect(slot.kind))
+                    LiftedSticker(kind: slot.kind, width: width, tilt: tilt, viewport: viewport,
                                   releasedAt: releasedAt, plain: reduceMotion)
                         .allowsHitTesting(false)
                         .transition(.identity)
                 }
             }
-            .padding(.horizontal, Self.gridPadding)
+            .padding(.horizontal, StickerGridLayout.padding)
             .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.2), value: store.opening)
         }
         .onChange(of: slots.map(\.id)) { _, ids in
@@ -546,20 +574,43 @@ struct HomeScreen: View {
             if let moving, !ids.contains(moving) { putDown() }
         }
         .scrollPosition($scroll)
-        .onScrollPhaseChange { _, phase in
+        .onScrollPhaseChange { previous, phase, context in
             viewport.scroll = phase.isScrolling ? (slots.count >= 12 ? .homeScrollWith12OrMore : .homeScroll) : nil
+            // Only a user's scroll picks a new anchor. Repeated folds mustn't drift by a row.
+            if phase == .idle, previous == .interacting || previous == .decelerating {
+                let geometry = context.geometry
+                let index = grid.focusIndex(distance: geometry.contentOffset.y + geometry.contentInsets.top,
+                                            height: geometry.containerSize.height, count: gridIDs.count)
+                viewport.focusedSticker = index.map { gridIDs[$0] }
+            }
         }
         .scrollDisabled(moving != nil)
         .contentMargins(.top, Self.gridTopMargin, for: .scrollContent)
-        .contentMargins(.bottom, 12, for: .scrollContent)
+        .contentMargins(.bottom, StickerGridLayout.bottomMargin, for: .scrollContent)
         .scrollIndicators(.hidden)
-        .onScrollGeometryChange(for: CGFloat.self) { geometry in
-            max(0, geometry.contentOffset.y + geometry.contentInsets.top)
-        } action: { _, distance in
-            viewport.scroll(to: distance)
+        .onScrollGeometryChange(for: ScrollMetrics.self) { geometry in
+            let distance = max(0, geometry.contentOffset.y + geometry.contentInsets.top)
+            let fade = grid.topFade(distance: distance, height: geometry.containerSize.height)
+            return ScrollMetrics(grid: grid, height: geometry.containerSize.height, distance: distance, fadeDepth: fade)
+        } action: { old, metrics in
+            viewport.scroll(to: metrics.distance, fadeDepth: metrics.fadeDepth)
+            if old.grid != metrics.grid || old.height != metrics.height,
+               let id = picked ?? viewport.focusedSticker, let index = gridIDs.firstIndex(of: id) {
+                scroll.scrollTo(y: metrics.grid.offset(centering: index, height: metrics.height))
+            }
         }
         .frame(maxHeight: .infinity)
         .mask { GridMask(viewport: viewport) }
+        .overlay {
+            if gridIDs.isEmpty {
+                Text(store.waiting.isEmpty ? "hold the mic to record a moment" : "your stickers will go here")
+                    .font(.system(.body, design: .rounded, weight: .medium))
+                    .foregroundStyle(Gush.text.opacity(0.65))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+                    .allowsHitTesting(false)
+            }
+        }
         .background {
             sheetBackground
                 .mask(alignment: .top) {
@@ -571,7 +622,7 @@ struct HomeScreen: View {
                             .init(color: .white.opacity(0.78), location: 0.78),
                             .init(color: .white, location: 1)
                         ], startPoint: .top, endPoint: .bottom)
-                        .frame(height: Self.skyBlendDepth)
+                        .frame(height: separate ? 0 : Self.skyBlendDepth)
                         Color.white
                     }
                 }
@@ -580,15 +631,28 @@ struct HomeScreen: View {
         .zIndex(1)
     }
 
-    private var talkFooter: some View {
-        TalkPill(pressing: $talking, onTalk: onTalk)
-            .onGeometryChange(for: CGRect?.self) { geo in
-                tourID == nil ? nil : geo.frame(in: .global)
-            } action: { if let rect = $0 { onTourTarget(.mic, rect) } }
-            .offset(y: 6) // tight in the footer: the sheet gets the space instead
-            .frame(maxWidth: .infinity)
-            .frame(height: 76)
-            .background { Self.footerBackground.ignoresSafeArea(edges: .bottom) }
+    private func talkFooter(separate: Bool, height: CGFloat) -> some View {
+        HStack(spacing: 24) {
+            TalkPill(pressing: $talking, onTalk: onTalk)
+                .onGeometryChange(for: CGRect?.self) { geo in
+                    tourID == nil ? nil : geo.frame(in: .global)
+                } action: { if let rect = $0 { onTourTarget(.mic, rect) } }
+                .offset(y: separate ? 0 : 6) // tight in the footer: the sheet gets the space instead
+            if !separate && typeSize.isAccessibilitySize && !store.waiting.isEmpty {
+                stickerQueue
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .background {
+            if separate {
+                Self.footerBackground
+                    .clipShape(.rect(bottomLeadingRadius: 38, bottomTrailingRadius: 38))
+            } else {
+                Self.footerBackground.ignoresSafeArea(edges: [.bottom, .horizontal])
+            }
+        }
     }
 
     private var sheetBackground: some View {
@@ -627,8 +691,6 @@ struct HomeScreen: View {
     private func put() {
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.15)) { picked = nil }
     }
-
-    private func liftedWidth(_ canvas: CGSize) -> CGFloat { min(canvas.width * 0.56, 260) }
 }
 
 /** A sticker's hop for a finished day: it crouches, jumps and lands soft. */

@@ -19,15 +19,24 @@ final class StickerPerformanceUITests: XCTestCase {
         let day = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", ", 8 moments")).firstMatch
         XCTAssertTrue(day.waitForExistence(timeout: 6))
         day.tap()
+        let detail = app.scrollViews["archiveMoments"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        // Only the visible part of a long day is loaded. Visit every row in either layout.
+        let moments = detail.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "12:00, "))
+        var seen = Set(moments.allElementsBoundByIndex.map(\.identifier))
+        for _ in 0..<5 where seen.count < 8 {
+            detail.swipeUp(velocity: .slow)
+            seen.formUnion(moments.allElementsBoundByIndex.map(\.identifier))
+        }
+        XCTAssertEqual(seen, Set((0..<8).map { "archiveMoment-\($0)" }))
+        let calendar = app.scrollViews["archiveCalendar"]
         let back = app.buttons["Back to your life"]
-        XCTAssertTrue(back.waitForExistence(timeout: 5))
-        let moments = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "12:00, "))
-        XCTAssertEqual(moments.count, 8)
-        back.tap()
+        if back.exists { back.tap() }
+        XCTAssertTrue(calendar.waitForExistence(timeout: 5))
         let today = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", ", 60 moments")).firstMatch
         XCTAssertTrue(app.buttons["Back to today"].waitForExistence(timeout: 5))
         // Late in the month, the lazy calendar hasn't created today's cell yet.
-        for _ in 0..<4 where !today.exists { app.swipeUp(velocity: .slow) }
+        for _ in 0..<5 where !today.exists { calendar.swipeUp(velocity: .slow) }
         XCTAssertTrue(today.waitForExistence(timeout: 3))
         today.tap()
         XCTAssertTrue(app.buttons["daySticker-1419"].waitForExistence(timeout: 5))

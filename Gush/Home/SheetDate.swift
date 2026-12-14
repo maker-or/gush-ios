@@ -4,6 +4,7 @@ import SwiftUI
 struct HomeDailyTicket: View {
     let date: Date
     let isVisible: Bool
+    var showsSummary = false
     var pendingGem: GemReward?
     var previewGems: PreviewGems?
     var impact: GemImpact?
@@ -69,12 +70,38 @@ struct HomeDailyTicket: View {
                     face
                 }
                 gemRow(gems, recoil: recoil, size: geometry.size, scale: scale)
+                if showsSummary {
+                    ticketSummary(gems, scale: scale)
+                        .position(x: geometry.size.width / 2, y: 316 * scale)
+                }
             }
             .scaleEffect(recoil.swell)
             .rotationEffect(.degrees(lean * 0.45))
             .rotation3DEffect(.degrees(recoil.dip * 0.5), axis: (x: -1, y: 0, z: 0), perspective: 0.5)
             .offset(y: recoil.dip)
         }
+    }
+
+    /// The exposed stub gives the goal a readable count, including when it takes two rows.
+    private func ticketSummary(_ gems: TicketGems, scale: CGFloat) -> some View {
+        let earned = gems.completed == gems.goal
+        return VStack(spacing: 8 * scale) {
+            Text(earned ? "TICKET EARNED" : "DAILY GOAL")
+                .font(TicketFont.finePrint(size: max(11, 12 * scale)))
+                .tracking(2 * scale)
+            Group {
+                if gems.extra > 0 {
+                    Text("\(gems.total) Gems today")
+                } else {
+                    Text("\(gems.total) of \(gems.goal) Gems")
+                }
+            }
+            .font(TicketFont.hero(size: max(16, 20 * scale)))
+            .monospacedDigit()
+        }
+        .foregroundStyle(earned ? TicketTokens.goldInk : TicketTokens.paperInk)
+        .blendMode(.multiply)
+        .accessibilityHidden(true)
     }
 
     /** The ticket itself. A day that's just been finished is still paper, with the foil spreading over it. */
