@@ -12,6 +12,8 @@ struct TalkPill: View {
 
     @Binding var pressing: Bool
     var accessibilityID = "holdToTalk"
+    /** Home's candy orb instead of the glass pill (the welcome keeps the pill) */
+    var orb = false
     var onTalk: () -> Void = {}
     @State private var progress: CGFloat = 0
     @State private var finished = 0
@@ -44,7 +46,7 @@ struct TalkPill: View {
                 CubicKeyframe(0, duration: 0.12)
             }
         }
-        .contentShape(Capsule())
+        .contentShape(orb ? AnyShape(Circle()) : AnyShape(Capsule()))
         .onLongPressGesture(minimumDuration: Self.holdSeconds, maximumDistance: 60) {
             completeHold()
         } onPressingChanged: { down in
@@ -78,7 +80,15 @@ struct TalkPill: View {
         .accessibilityAction { completeHold() }
     }
 
-    private var face: some View {
+    @ViewBuilder private var face: some View {
+        if orb {
+            MicOrb(progress: progress)
+        } else {
+            pillFace
+        }
+    }
+
+    private var pillFace: some View {
         micGlass
             .background { Capsule().fill(Gush.glassViolet) }
             .overlay {

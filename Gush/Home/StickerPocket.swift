@@ -77,30 +77,42 @@ struct StickerPocket: View {
         let showingPeel = countdown == nil && hasReady
         return HStack(spacing: 0) {
             Text(countdown ?? (hasReady ? "Peel" : "Making…"))
+                .font(Puffy.chunky(countdown == nil && !hasReady ? 19 : 24))
                 .monospacedDigit()
-                .foregroundStyle(showingPeel ? Gush.peelInk : Gush.ink)
+                .foregroundStyle(showingPeel ? .white : Gush.ink)
+                .shadow(color: showingPeel ? Puffy.orbDeep.opacity(0.6) : .clear, radius: 1, y: 1)
                 .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
                 .accessibilityIdentifier("stickerQueueTime")
-                .padding(.horizontal, 12)
-                .frame(minWidth: 68, minHeight: 44)
-                .glassEffect(.regular.interactive(), in: .capsule)
+                .padding(.horizontal, 16)
+                .frame(minWidth: 76, minHeight: 44)
                 .background {
-                    if showingPeel { Capsule().fill(Gush.glassViolet) }
+                    if showingPeel {
+                        Capsule()
+                            .fill(LinearGradient(colors: [Puffy.orbTop, Puffy.orbMid, Puffy.orbDeep],
+                                                 startPoint: .top, endPoint: .bottom))
+                            .overlay(alignment: .top) {
+                                Capsule().fill(.white.opacity(0.45)).frame(height: 7)
+                                    .padding(.horizontal, 12).padding(.top, 4)
+                            }
+                            .shadow(color: Puffy.orbDeep.opacity(0.35), radius: 6, y: 4)
+                    } else {
+                        PuffySurface(shape: Capsule())
+                    }
                 }
             if slots.count > 1 {
                 Text("+\(slots.count - 1)")
-                    .font(.caption.weight(.semibold))
+                    .font(Puffy.chunky(17))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .accessibilityIdentifier("stickerQueueExtra")
                     .padding(.horizontal, 3)
-                    .frame(width: 32, height: 32)
-                    .glassEffect(.regular.interactive(), in: .circle)
+                    .frame(width: 34, height: 34)
+                    .background { PuffySurface(shape: Circle()) }
                     .frame(width: 44, height: 44)
+                    .padding(.leading, 4)
             }
         }
-        .font(.subheadline.weight(.semibold))
         .foregroundStyle(Gush.ink)
         .contentShape(Rectangle())
     }

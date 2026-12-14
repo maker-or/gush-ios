@@ -138,9 +138,8 @@ struct HomeScreen: View {
     private static let gridSpacing: CGFloat = 8
     private static let gridTopMargin: CGFloat = 20
     private static let gridFadeMaximum: CGFloat = 96
-    private static let sheetBottomRadius: CGFloat = 78
-    /** the footer ground: a step deeper than the sheet's tint, toward the sky's lavender */
-    private static let footerBackground = Color(red: 0.905, green: 0.88, blue: 0.955)
+    /** space under the last row of stickers, so it scrolls up clear of the mic */
+    private static let micClearance: CGFloat = MicOrb.diameter + 24
     nonisolated private static let ticketOffset: CGFloat = 15
     private static let ticketFadeAboveSheet: CGFloat = 36
     private static let ticketFadeIntoSheet: CGFloat = 90
@@ -149,6 +148,11 @@ struct HomeScreen: View {
     private static let skyBlendDepth: CGFloat = 144
     /** how much of its cell a sticker fills */
     private static let stickerFill: CGFloat = 0.86
+
+    /** rows of stickers Home always shows whole, under the ticket */
+    private static let rowsShown: CGFloat = 3
+    /** the gap kept between the lowest gem engraving and the top of the sheet */
+    private static let gemClearance: CGFloat = 24
 
     private static func cellWidth(in width: CGFloat) -> CGFloat {
         max(0, (width - gridPadding * 2 - gridSpacing) / 2)
@@ -166,22 +170,31 @@ struct HomeScreen: View {
     var body: some View {
         GeometryReader { geo in
             let canvas = geo.size
-            let cell = Self.cellWidth(in: canvas.width)
             let goal = store.commitment(on: .now, calendar: .current, fallback: configuredGoal)
             let ticketScale = min(324, max(0, canvas.width - 48)) / TicketTokens.width
-            let gemHeight = TicketGemLayout(goal: goal).bottom * ticketScale + 44
-            let ticketSlotHeight = max(gemHeight, min(400, canvas.height * 0.46))
+            // the sheet can rise to just under the gem engravings, never over them
+            let gemHeight = TicketGemLayout(goal: goal).bottom * ticketScale + Self.gemClearance
+            // Stickers keep their size. To show three whole rows, the sheet rises over the ticket's
+            // empty lower part, as far as the gems.
+            let cell = Self.cellWidth(in: canvas.width)
+            let sheetFloor = canvas.height + geo.safeAreaInsets.bottom
+            let rowsNeed = Self.rowsShown * cell + (Self.rowsShown - 1) * Self.gridSpacing + Self.gridTopMargin
+            let ticketSlotHeight = max(gemHeight, min(400, canvas.height * 0.46, sheetFloor - rowsNeed))
             let sheetTop = canvas.height * 0.4
 
             ZStack(alignment: .topLeading) {
-                VStack(spacing: 0) {
-                    homeContent(cell: cell, ticketSlotHeight: ticketSlotHeight)
-                        .background(alignment: .bottom) {
-                            Self.footerBackground.frame(height: Self.sheetBottomRadius)
-                        }
-                    talkFooter
-                }
-                .accessibilityHidden(picked != nil)
+                // the sheet runs all the way down, so the stickers keep going past the fold
+                homeContent(cell: cell, ticketSlotHeight: ticketSlotHeight)
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .accessibilityHidden(picked != nil)
+
+                // the mic floats over the sheet in the bottom corner
+                talkButton
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(.trailing, 20)
+                    .padding(.bottom, 6)
+                    .accessibilityHidden(picked != nil)
+                    .zIndex(2)
 
                 // a moment opened: the day dims, its sheet rises, the sticker sticks across its top
                 Color.black.opacity(picked == nil ? 0 : 0.18)
@@ -265,13 +278,24 @@ struct HomeScreen: View {
             ToolbarItem(placement: .principal) {
                 stickerQueue
             }
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                // the same place pinching the day together goes, for anyone who can't pinch
-                Button("Your life", systemImage: "calendar", action: onZoomOut)
-                    .tint(.secondary)
-                Button("My profile", systemImage: "person.crop.circle", action: onProfile)
-                    .tint(.secondary)
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 6) {
+                    // the same place pinching the day together goes, for anyone who can't pinch
+                    PuffyCircleButton(label: "Your life", action: onZoomOut) {
+                        HomeIconView(icon: .stickers, size: 24, color: Gush.ink)
+                    }
+                    PuffyCircleButton(label: "My profile", action: onProfile) {
+                        if let initial = store.name.trimmingCharacters(in: .whitespaces).first {
+                            Text(String(initial).uppercased())
+                                .font(Puffy.chunky(24))
+                                .foregroundStyle(Gush.ink)
+                        } else {
+                            HomeIconView(icon: .me, size: 24, color: Gush.ink)
+                        }
+                    }
+                }
             }
+            .sharedBackgroundVisibility(.hidden)
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
@@ -481,14 +505,8 @@ struct HomeScreen: View {
     }
 
     private func streakBadge(_ count: Int) -> some View {
-        return Text("\(Image(systemName: "ticket"))  \(count.formatted())")
-            .font(.subheadline.weight(.semibold))
-            .monospacedDigit()
-            .foregroundStyle(Gush.ink)
-            .fixedSize()
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .glassEffect(.regular, in: .capsule)
+        TicketStub(count: count)
+            .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("collectibleCount")
             .accessibilityLabel("Current ticket streak")
             .accessibilityValue(Text(count, format: .number))
@@ -551,7 +569,8 @@ struct HomeScreen: View {
         }
         .scrollDisabled(moving != nil)
         .contentMargins(.top, Self.gridTopMargin, for: .scrollContent)
-        .contentMargins(.bottom, 12, for: .scrollContent)
+        // room under the last row so it can scroll clear of the mic
+        .contentMargins(.bottom, Self.micClearance, for: .scrollContent)
         .scrollIndicators(.hidden)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             max(0, geometry.contentOffset.y + geometry.contentInsets.top)
@@ -576,19 +595,14 @@ struct HomeScreen: View {
                     }
                 }
         }
-        .clipShape(.rect(bottomLeadingRadius: Self.sheetBottomRadius, bottomTrailingRadius: Self.sheetBottomRadius))
         .zIndex(1)
     }
 
-    private var talkFooter: some View {
-        TalkPill(pressing: $talking, onTalk: onTalk)
+    private var talkButton: some View {
+        TalkPill(pressing: $talking, orb: true, onTalk: onTalk)
             .onGeometryChange(for: CGRect?.self) { geo in
                 tourID == nil ? nil : geo.frame(in: .global)
             } action: { if let rect = $0 { onTourTarget(.mic, rect) } }
-            .offset(y: 6) // tight in the footer: the sheet gets the space instead
-            .frame(maxWidth: .infinity)
-            .frame(height: 76)
-            .background { Self.footerBackground.ignoresSafeArea(edges: .bottom) }
     }
 
     private var sheetBackground: some View {
