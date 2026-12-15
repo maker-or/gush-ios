@@ -9,7 +9,7 @@ final class StickerQueueUITests: XCTestCase {
 
         let pocket = app.buttons["pendingStickerQueue"]
         XCTAssertTrue(pocket.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["todaysSpots"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["collectibleCount"].exists)
         let initialValue = pocket.value as? String
         XCTAssertNotNil(initialValue)
         let ticks = NSPredicate { _, _ in (pocket.value as? String) != initialValue }

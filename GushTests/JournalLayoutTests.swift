@@ -16,21 +16,19 @@ struct JournalLayoutTests {
         #expect(JournalPanes(size: size, regularWidth: true, division: sliver) == nil)
     }
 
-    @Test(arguments: [2, 3, 4, 5])
-    func splitViewFitsTheTopRowWithoutChangingStickerSize(goal: Int) {
+    @Test func splitViewFitsTheTopRowWithoutChangingStickerSize() {
         let size = CGSize(width: 385, height: 611)
-        let layout = HomeLayout(size: size, panes: nil, goal: goal)
+        let layout = HomeLayout(size: size, panes: nil)
         let viewport = layout.sheet.height - HomeLayout.barHeight
         #expect(layout.grid.columns == 2)
         #expect(layout.grid.cell == 172.5)
         #expect(viewport >= StickerGridLayout.topMargin + layout.grid.row + StickerGridLayout.bottomMargin)
-        // the status row and every pebble, with the bonus pebble's room, stay above the stickers
-        #expect(layout.ticket.height >= HomeLayout.statusHeight + DayPebbles.height(goal: goal))
+        #expect(layout.ticket.height == HomeLayout.statusHeight)
     }
 
     @Test func aTinyWindowStillKeepsTheStatusAndARow() {
         let size = CGSize(width: 320, height: 420)
-        let layout = HomeLayout(size: size, panes: nil, goal: 5)
+        let layout = HomeLayout(size: size, panes: nil)
         #expect(layout.ticket.height >= HomeLayout.statusHeight)
         #expect(layout.sheet.height - HomeLayout.barHeight
                 >= StickerGridLayout.topMargin + layout.grid.row + StickerGridLayout.bottomMargin)
@@ -41,7 +39,7 @@ struct JournalLayoutTests {
         for x in [372.0, 456.0] {
             let divider = CGRect(x: x, y: -20, width: 40, height: 680)
             let panes = try #require(JournalPanes(size: size, regularWidth: true, division: divider))
-            let layout = HomeLayout(size: size, panes: panes, goal: 5)
+            let layout = HomeLayout(size: size, panes: panes)
             #expect(layout.sideBySide)
             #expect(layout.ticket.maxX == divider.minX)
             #expect(layout.sheet.minX == divider.maxX)
@@ -55,7 +53,7 @@ struct JournalLayoutTests {
         let size = CGSize(width: 669, height: 835)
         let fold = CGRect(x: -10, y: 373, width: 690, height: 40)
         let panes = try #require(JournalPanes(size: size, regularWidth: true, division: fold))
-        let layout = HomeLayout(size: size, panes: panes, goal: 5)
+        let layout = HomeLayout(size: size, panes: panes)
         #expect(!layout.sideBySide)
         #expect(layout.ticket.maxY == fold.minY)
         #expect(layout.sheet.minY == fold.maxY)
@@ -90,7 +88,7 @@ struct JournalLayoutTests {
     @Test func shortLandscapeKeepsARowAboveTheTabBar() throws {
         let size = CGSize(width: 750, height: 304)
         let panes = try #require(JournalPanes(size: size, regularWidth: false, division: nil))
-        let layout = HomeLayout(size: size, panes: panes, goal: 5)
+        let layout = HomeLayout(size: size, panes: panes)
         let viewport = layout.sheet.height - HomeLayout.barHeight
         #expect(viewport >= StickerGridLayout.topMargin + layout.grid.row + StickerGridLayout.bottomMargin)
     }

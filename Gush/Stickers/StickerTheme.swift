@@ -49,6 +49,15 @@ struct StickerTheme {
     let disc: (paper: SIMD3<Float>, ink: SIMD3<Float>)
     /** the die-cut sticker: its cut border, its letters and its heart */
     let diecut: (border: SIMD3<Float>, letters: SIMD3<Float>, heart: SIMD3<Float>)
+    /** the pastel sticker: the paper, the letters' black, and the doodles' colours in turn */
+    let pastel: (paper: SIMD3<Float>, ink: SIMD3<Float>, doodles: [SIMD3<Float>])
+    /** the crayon sticker: the paper, and the waxes its letters take in turn */
+    let crayon: (paper: SIMD3<Float>, waxes: [SIMD3<Float>])
+    /**
+     * the knitted sticker: the letters' wool and the swatch's. Read while the sticker is knitted off
+     * the main thread, so it's a plain constant rather than part of `current`.
+     */
+    nonisolated static let knit: (yarn: SIMD3<Float>, ground: SIMD3<Float>) = (yarn: [0.94, 0.62, 0.78], ground: [0.2, 0.42, 0.22])
     /** each material's own shadow, nil for the theme's one shadow (the gummy has none either way) */
     var shadows: [String: (SIMD3<Float>, Double)] = [:]
 
@@ -81,6 +90,14 @@ struct StickerTheme {
         badge: (ground: [0.89, 0.25, 0.27], grid: [0.99, 0.86, 0.1], ink: [0.2, 0.2, 0.21], letters: [1.0, 1.0, 1.0]),
         disc: (paper: [0.97, 0.87, 0.15], ink: [0.17, 0.14, 0.07]),
         diecut: (border: [1.0, 1.0, 1.0], letters: [0.07, 0.07, 0.08], heart: [0.9, 0.08, 0.13]),
+        // black pastel, and orange, pink, blue, yellow, lilac and mint doodles
+        pastel: (paper: [1.0, 1.0, 1.0], ink: [0.07, 0.07, 0.08],
+                 doodles: [[1.0, 0.5, 0.18], [0.98, 0.36, 0.7], [0.1, 0.66, 0.95], [0.97, 0.84, 0.25],
+                           [0.66, 0.55, 0.98], [0.12, 0.76, 0.55]]),
+        // a box of crayons: red, lime, yellow, pink, blue, orange, green
+        crayon: (paper: [1.0, 0.995, 0.98],
+                 waxes: [[0.9, 0.14, 0.22], [0.6, 0.84, 0.08], [1.0, 0.85, 0.1], [0.96, 0.45, 0.7],
+                         [0.1, 0.58, 0.86], [1.0, 0.5, 0.14], [0.12, 0.62, 0.3]]),
         shadows: [
             "candy": ([90 / 255, 8 / 255, 16 / 255], 0.34),
             "chrome": ([10 / 255, 20 / 255, 40 / 255], 0.4),
@@ -126,6 +143,13 @@ extension StickerTheme {
             return [texts.mine, texts.mine, texts.mine, texts.theirs, texts.border, texts.mine].map(c)
         case .arcade:
             return [arcade.top, arcade.bottom, arcade.bottom, arcade.stripeA, arcade.outline, arcade.top].map(c)
+        case .crayon:
+            return crayon.waxes.map(c)
+        case .pastel:
+            return ([pastel.ink] + pastel.doodles).map(c)
+        case .knit:
+            let wool = Self.knit
+            return [wool.yarn, wool.yarn, wool.yarn * 0.8, wool.ground, wool.yarn].map(c)
         }
     }
 }

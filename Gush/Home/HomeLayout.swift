@@ -65,11 +65,11 @@ nonisolated struct StickerGridLayout: Equatable {
     }
 }
 
-/// Home: the day's status and pebbles at the top, the stickers under them, and the tab bar and mic at
-/// the bottom. On one screen they stack; on a book (or a tabletop fold) the status and pebbles get the
+/// Home: the day's status at the top, the stickers under it, and the tab bar and mic at
+/// the bottom. On one screen they stack; on a book (or a tabletop fold) the status gets the
 /// first page and the stickers the second.
 struct HomeLayout {
-    /** the streak and countdown row */
+    /** the streak and chest row */
     static let statusHeight: CGFloat = 56
     /** the tabs and the mic, at the foot of the sticker page */
     static let barHeight: CGFloat = 88
@@ -79,19 +79,14 @@ struct HomeLayout {
     let grid: StickerGridLayout
     let sideBySide: Bool
 
-    /** `pebbles` false leaves out the cluster's room, so the stickers start right under the status row */
-    init(size: CGSize, panes: JournalPanes?, goal: Int, pebbles: Bool = true) {
+    init(size: CGSize, panes: JournalPanes?) {
         sideBySide = panes?.axis == .horizontal
         grid = StickerGridLayout(width: panes?.second.width ?? size.width)
         if let panes {
             ticket = panes.first
             sheet = panes.second
         } else {
-            // The pebbles' room is kept for the bonus pebble too, so earning it doesn't move the stickers.
-            let top = Self.statusHeight + (pebbles ? DayPebbles.height(goal: goal) + 16 : 0)
-            // Always leave a whole row of stickers above the bar.
-            let firstRow = StickerGridLayout.topMargin + grid.row + StickerGridLayout.bottomMargin
-            let height = min(top, max(Self.statusHeight, size.height - Self.barHeight - firstRow))
+            let height = Self.statusHeight
             ticket = CGRect(x: 0, y: 0, width: size.width, height: height)
             sheet = CGRect(x: 0, y: height, width: size.width, height: max(0, size.height - height))
         }

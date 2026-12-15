@@ -93,7 +93,6 @@ enum MessagesStickerPublisher {
 
     private static func render(_ kind: StickerKind) async -> Data? {
         let theme = StickerTheme.current
-        // the toy look draws candy and chrome without Metal, so they render like the rest
         if kind.usesMetal {
             let chrome: Bool = if case .chrome = kind { true } else { false }
             let tilt = kind.restingTilt

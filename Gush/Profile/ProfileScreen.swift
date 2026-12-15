@@ -8,7 +8,6 @@ import SwiftUI
 struct ProfileScreen: View {
     @Environment(GushStore.self) private var store
     var onReplayOnboarding: () -> Void = {}
-    var onStates: () -> Void = {}
 
     @State private var nudges: Set<String> = ["morning", "lunch", "evening"]
     @State private var personal = true
@@ -115,7 +114,6 @@ struct ProfileScreen: View {
             Toggle("Show test stickers", isOn: $store.showTestData)
                 .accessibilityIdentifier("showTestStickers")
             Button("watch the welcome again", action: onReplayOnboarding)
-            Button("every screen and state", action: onStates)
         } header: {
             Text("for looking around")
         } footer: {
