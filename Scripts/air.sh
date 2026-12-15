@@ -2,10 +2,12 @@
 # Runs Gush on the MacBook Air's simulator without stepping on other worktrees.
 #
 # Each worktree gets its own checkout and build cache on the Air, named after the
-# worktree folder (`~/code2/gush-ios-<name>`, `~/Library/Caches/gush-ios-build-<name>`).
-# The main checkout keeps the original `~/code2/gush-ios` paths. Builds, installs,
-# screenshots and tests take one lock on the Air, so only one worktree uses the
-# Air at a time. The others wait and print who holds it.
+# worktree folder plus a short hash of its path, so two worktrees with the same
+# folder name don't share one (`~/code2/gush-ios-<name>-<hash>`,
+# `~/Library/Caches/gush-ios-build-<name>-<hash>`). The main checkout keeps the
+# original `~/code2/gush-ios` paths. Builds, installs, screenshots and tests take
+# one lock on the Air, so only one command uses the Air at a time. The others wait
+# and print who holds it.
 #
 #   Scripts/air.sh status                 who holds the lock, booted simulators, this worktree's paths
 #   Scripts/air.sh sync                   copy this checkout to its own folder on the Air
@@ -36,12 +38,13 @@ SSH=(ssh -o BatchMode=yes -o ConnectTimeout=15)
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 folder=$(basename "$root")
-if [ "$folder" = gush-ios ]; then
+# the main checkout is the one that owns the repository, not a linked worktree
+if [ "$folder" = gush-ios ] && [ "$(git rev-parse --absolute-git-dir)" = "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)" ]; then
   name=main
   remote_dir=code2/gush-ios
   remote_cache='$HOME/Library/Caches/gush-ios-build'
 else
-  name=$(printf '%s' "$folder" | tr -c 'A-Za-z0-9._-' '-')
+  name=$(printf '%s' "$folder" | tr -c 'A-Za-z0-9._-' '-')-$(printf '%s' "$root" | shasum | cut -c1-6)
   remote_dir=code2/gush-ios-$name
   remote_cache="\$HOME/Library/Caches/gush-ios-build-$name"
 fi
@@ -62,8 +65,9 @@ RSYNC_EXCLUDES=(--exclude build/ --exclude .git/ --exclude .DS_Store --exclude x
   --exclude .swiftpm/ --exclude project.xcworkspace/)
 
 # Shell functions shared by every remote command. The lock is a directory, so
-# creating it either succeeds for one caller or fails for everyone else.
-# A lock untouched for 30 minutes counts as abandoned.
+# creating it either succeeds for one caller or fails for everyone else. A running
+# command touches it every minute; a lock untouched for 30 minutes counts as
+# abandoned. Only an explicit `lock` session lets this worktree's commands share it.
 remote_prelude() {
   cat <<PRELUDE
 set -euo pipefail
@@ -75,18 +79,34 @@ wait_minutes=${AIR_WAIT:-20}
 PRELUDE
   cat <<'PRELUDE'
 lock="$HOME/.gush-air-lock"
+reclaim="$HOME/.gush-air-lock.reclaim"
 acquired=0
+beat=""
 holder() { cat "$lock/owner" 2>/dev/null || echo unknown; }
+stale() { [ -n "$(find "$lock" -maxdepth 1 -name owner -mmin +30 2>/dev/null)" ]; }
+# keeps the lock fresh however long a build or test runs, and stops once this shell is gone
+heartbeat() {
+  ( while sleep 60 && kill -0 $$ 2>/dev/null; do touch "$lock/owner" 2>/dev/null || exit 0; done ) \
+    </dev/null >/dev/null 2>&1 &
+  beat=$!
+}
 acquire() {
   local waited=0
   while true; do
     if mkdir "$lock" 2>/dev/null; then
-      printf '%s\n' "$owner" > "$lock/owner"; acquired=1; return
+      printf '%s\n' "$owner" > "$lock/owner"; acquired=1; heartbeat; return
     fi
-    if [ "$(holder)" = "$owner" ]; then touch "$lock/owner"; return; fi
-    if [ -n "$(find "$lock" -maxdepth 1 -name owner -mmin +30 2>/dev/null)" ]; then
-      echo "Lock held by $(holder) looks abandoned (30+ min untouched). Taking it." >&2
-      rm -rf "$lock"; continue
+    if [ "$(holder)" = "$owner" ] && [ -e "$lock/session" ]; then touch "$lock/owner"; heartbeat; return; fi
+    # One waiter at a time clears an abandoned lock, and checks again first, so it can't
+    # remove a lock another waiter has just taken. A reclaim left behind by a killed
+    # waiter expires after a minute.
+    [ -n "$(find "$reclaim" -maxdepth 0 -mmin +1 2>/dev/null)" ] && rmdir "$reclaim" 2>/dev/null
+    if stale && mkdir "$reclaim" 2>/dev/null; then
+      if stale; then
+        echo "Lock held by $(holder) looks abandoned (30+ min untouched). Taking it." >&2
+        rm -rf "$lock"
+      fi
+      rmdir "$reclaim"; continue
     fi
     if [ "$waited" -ge $((wait_minutes * 60)) ]; then
       echo "Gave up after $wait_minutes min waiting for the Air. Held by: $(holder)" >&2; exit 75
@@ -95,7 +115,10 @@ acquire() {
     sleep 5; waited=$((waited + 5))
   done
 }
-release() { if [ "$acquired" = 1 ] && [ "$(holder)" = "$owner" ]; then rm -rf "$lock"; fi; }
+release() {
+  if [ -n "$beat" ]; then kill "$beat" 2>/dev/null || true; fi
+  if [ "$acquired" = 1 ] && [ "$(holder)" = "$owner" ]; then rm -rf "$lock"; fi
+}
 trap release EXIT
 trap 'exit 130' INT HUP TERM
 booted() { xcrun simctl list devices booted | grep -q "$device" || { echo "Simulator $device isn't booted on the Air. Check it before going on." >&2; exit 1; }; }
@@ -159,12 +182,19 @@ REMOTE
     ;;
   screenshot)
     out=${1:-/tmp/gush-air-$name.png}
-    shot="/tmp/gush-$name.png"
+    # its own file on the Air, so another capture can't replace it before it's copied
+    shot="/tmp/gush-$name-$$-$RANDOM.png"
     on_air <<REMOTE
 acquire; booted
-xcrun simctl io "\$device" screenshot --mask=black $display_flag $shot 2>&1 | grep -iv -e "detected file type" -e "no display specified" -e "wrote screenshot" || true
+if ! log=\$(xcrun simctl io "\$device" screenshot --mask=black $display_flag $shot 2>&1); then
+  printf '%s\n' "\$log" >&2; rm -f $shot; exit 1
+fi
+printf '%s\n' "\$log" | grep -iv -e "detected file type" -e "no display specified" -e "wrote screenshot" || true
 REMOTE
-    scp -q -o BatchMode=yes "${AIR}:${shot}" "$out"
+    copied=0
+    scp -q -o BatchMode=yes "${AIR}:${shot}" "$out" && copied=1
+    "${SSH[@]}" "$AIR" "rm -f $shot" || true
+    [ "$copied" = 1 ] || { echo "Couldn't copy the screenshot from the Air." >&2; exit 1; }
     echo "Saved $out"
     ;;
   test)
@@ -179,7 +209,7 @@ REMOTE
     ;;
   lock)
     on_air <<'REMOTE'
-acquire; acquired=0
+acquire; acquired=0; touch "$lock/session"
 echo "Lock held by $owner until Scripts/air.sh unlock (or 30 min idle)."
 REMOTE
     ;;

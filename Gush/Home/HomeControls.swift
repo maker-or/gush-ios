@@ -305,7 +305,9 @@ struct GreenMic: View {
                 .blendMode(.multiply)
             }
             .compositingGroup()
-            .frame(width: Self.size.width, height: Self.size.height)
+            // a narrow page (a book's, or Display Zoom) squeezes it, never below a round button
+            .frame(minWidth: Self.size.height, maxWidth: Self.size.width)
+            .frame(height: Self.size.height)
     }
 }
 
@@ -317,19 +319,22 @@ struct HomeTabBar<Mic: View>: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            // wide gaps between the tabs, so a thumb doesn't land on the wrong one
-            HStack(spacing: 16) {
-                tab("Today", symbol: "house.fill", current: true) {}
-                tab("Your life", symbol: "calendar", current: false, action: onLife)
-                tab("My profile", symbol: "person.fill", current: false, action: onProfile)
-            }
-            Spacer(minLength: 12)
-            mic
+            // wide gaps between the tabs, so a thumb doesn't land on the wrong one. On a narrow
+            // page the gaps close first, then the mic narrows, so it all stays on the page.
+            tab("Today", symbol: "house.fill", current: true) {}
+            gap
+            tab("Your life", symbol: "calendar", current: false, action: onLife)
+            gap
+            tab("My profile", symbol: "person.fill", current: false, action: onProfile)
+            Spacer(minLength: 8)
+            mic.layoutPriority(1)
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 4)
         .frame(height: HomeLayout.barHeight)
     }
+
+    private var gap: some View { Spacer(minLength: 0).frame(maxWidth: 16) }
 
     private func tab(_ label: String, symbol: String, current: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {

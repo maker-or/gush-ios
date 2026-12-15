@@ -75,7 +75,10 @@ struct LifeScreen: View {
         .sensoryFeedback(.impact(weight: .light), trigger: open?.id)
         .sensoryFeedback(.impact(weight: .light), trigger: picked)
         .onAppear {
-            guard showMoment, let day = months.last?.days.first(where: { $0.moments.count >= 3 }) else { return }
+            guard showMoment, let month = months.last,
+                  let day = month.days.first(where: { $0.moments.count >= 3 }) else { return }
+            // show the day's month too, so a book's calendar page can mark it
+            monthStart = month.start
             open = day
             picked = 0
         }

@@ -93,19 +93,18 @@ enum MessagesStickerPublisher {
 
     private static func render(_ kind: StickerKind) async -> Data? {
         let theme = StickerTheme.current
-        switch kind {
-        case .candy, .chrome:
+        // the toy look draws candy and chrome without Metal, so they render like the rest
+        if kind.usesMetal {
             let chrome: Bool = if case .chrome = kind { true } else { false }
             let tilt = kind.restingTilt
             let first = chrome ? theme.foil : theme.candy.deep
             let second = chrome ? theme.ink : theme.candy.bright
             guard let map = await StickerArt.shared.load(kind), !Task.isCancelled else { return nil }
             return await Self.encodeMetal(map, chrome: chrome, tilt: tilt, first: first, second: second)
-        default:
+        } else {
             await StickerArt.shared.prepare(kind)
             guard !Task.isCancelled else { return nil }
-            let frame = kind.frame
-            let width = MessagesPNG.artSize * min(1, frame.width / max(1, frame.height))
+            let width = MessagesPNG.artSize * min(1, StickerArt.shared.aspect(kind))
             let side = CGFloat(MessagesPNG.side)
             let renderer = ImageRenderer(content: StickerView(kind: kind, width: width, shadowed: false)
                 .frame(width: side, height: side))

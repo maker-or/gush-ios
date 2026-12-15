@@ -59,8 +59,8 @@ final class WelcomeRevealUITests: XCTestCase {
         app.buttons["Close"].tap()
         XCTAssertTrue(sticker.waitForExistence(timeout: 5))
         let ticket = app.descendants(matching: .any)["todaysSpots"]
-        XCTAssertTrue(ticket.label.hasSuffix("1 of 2 Gems."), ticket.label)
-        XCTAssertEqual(ticket.value as? String, "1 Gem")
+        XCTAssertTrue(ticket.label.hasSuffix("1 of 2 spots."), ticket.label)
+        XCTAssertEqual(ticket.value as? String, "1 spot")
         XCTAssertFalse(plans.exists)
 
         sticker.tap()

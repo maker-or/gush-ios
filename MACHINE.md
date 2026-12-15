@@ -5,14 +5,14 @@
 | Setting | Value |
 | --- | --- |
 | SSH | `puji@psris-MacBook-Air.local` over Bonjour with a passwordless key on port 22 |
-| Checkout on the Air | `~/code2/gush-ios` (main), `~/code2/gush-ios-<worktree>` (others) |
-| Build cache on the Air | `~/Library/Caches/gush-ios-build`, `-<worktree>` suffix for others |
+| Checkout on the Air | `~/code2/gush-ios` (main), `~/code2/gush-ios-<worktree>-<hash>` (others) |
+| Build cache on the Air | `~/Library/Caches/gush-ios-build`, `-<worktree>-<hash>` suffix for others |
 | Simulator | iPhone 18 Pro, iOS 27.2 |
 | UDID | `E2F427B2-696F-411A-ABDC-D1A56BABFB38` |
 | Second simulator | iPhone Duo, iOS 27.2, UDID `F454C1CD-3312-452B-B618-955F63E09406` |
 | App bundle ID | `dev.pipper.gush` |
 
-Several worktrees share this one Air, so go through [`Scripts/air.sh`](Scripts/air.sh) rather than the raw commands. It gives each worktree its own checkout and build cache on the Air, named after the worktree folder (`~/code2/gush-ios-<name>`, `~/Library/Caches/gush-ios-build-<name>`). The main checkout keeps `~/code2/gush-ios`. Builds, installs, screenshots and tests take one lock on the Air (`~/.gush-air-lock`), so one worktree uses it at a time and the others wait. That also keeps the Air responsive.
+Several worktrees share this one Air, so go through [`Scripts/air.sh`](Scripts/air.sh) rather than the raw commands. It gives each worktree its own checkout and build cache on the Air, named after the worktree folder plus a short hash of its path (`~/code2/gush-ios-<name>-<hash>`, `~/Library/Caches/gush-ios-build-<name>-<hash>`). The main checkout keeps `~/code2/gush-ios`. Builds, installs, screenshots and tests take one lock on the Air (`~/.gush-air-lock`), so one worktree uses it at a time and the others wait. That also keeps the Air responsive.
 
 ## Update the app
 
@@ -24,7 +24,7 @@ Scripts/air.sh run home        # sync + build + install + launch
 Scripts/air.sh verify          # lists files that differ from the Air, or says it matches
 ```
 
-Every worktree installs the same bundle ID, `dev.pipper.gush`, so the simulator shows whichever build ran last. Relaunch with `run` or `launch` before judging a screen. For several steps in a row (launch, interact, capture), hold the lock with `Scripts/air.sh lock` and release it with `Scripts/air.sh unlock` when done. A lock untouched for 30 minutes counts as abandoned. Never `unlock --force` a lock another worktree holds unless `status` shows it's stale.
+Every worktree installs the same bundle ID, `dev.pipper.gush`, so the simulator shows whichever build ran last. Relaunch with `run` or `launch` before judging a screen. For several steps in a row (launch, interact, capture), hold the lock with `Scripts/air.sh lock` and release it with `Scripts/air.sh unlock` when done. Running commands keep the lock fresh; a lock untouched for 30 minutes counts as abandoned. Never `unlock --force` a lock another worktree holds unless `status` shows it's stale.
 
 Set `AIR_DEVICE=duo` to target the iPhone Duo instead.
 
