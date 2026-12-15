@@ -77,7 +77,7 @@ struct PerformanceScreen: View {
         let device = report.environment
         return Section {
             ShareLink(item: report, preview: SharePreview("Gush performance report")) {
-                Label("share report", systemImage: "square.and.arrow.up")
+                Label("share report", systemImage: "square.and.arrow.up.fill")
             }
             .accessibilityIdentifier("sharePerformanceReport")
             NavigationLink {

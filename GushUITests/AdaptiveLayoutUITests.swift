@@ -36,7 +36,7 @@ final class AdaptiveLayoutUITests: XCTestCase {
         XCTAssertFalse(talk.frame.intersects(first.frame))
         let window = app.windows.firstMatch.frame
         if window.width > window.height {
-            let ticket = app.descendants(matching: .any)["sheetDate"].firstMatch
+            let ticket = app.descendants(matching: .any)["todaysSpots"].firstMatch
             XCTAssertLessThan(ticket.frame.maxX, first.frame.minX)
         } else if window.width >= 600 {
             let fourth = app.buttons["daySticker-2"]
@@ -89,9 +89,8 @@ final class AdaptiveLayoutUITests: XCTestCase {
         XCTAssertFalse(talk.frame.intersects(tray.frame))
         XCTAssertFalse(talk.frame.intersects(streak.frame))
         XCTAssertFalse(tray.frame.intersects(streak.frame))
-        let peel = tray.staticTexts["stickerQueueTime"]
-        XCTAssertEqual(peel.label, "Peel")
-        XCTAssertLessThan(peel.frame.height, peel.frame.width, "The action should fit on one line")
+        XCTAssertTrue((tray.value as? String)?.contains("ready to peel") == true)
+        XCTAssertLessThan(tray.frame.height, tray.frame.width, "The action should fit on one line")
     }
 
     func testArchivedMomentReturnsToItsDay() {

@@ -64,7 +64,7 @@ struct PendingStickers: View {
             }
         }
         .foregroundStyle(Gush.ink)
-        .presentationBackground { HomeBackdrop().accessibilityHidden(true).opacity(0.68).background(.white) }
+        .presentationBackground(.white)
         .presentationDragIndicator(.visible)
     }
 
@@ -245,5 +245,41 @@ struct PendingStickers: View {
         }
         .frame(height: 20)
         .accessibilityHidden(true)
+    }
+}
+
+
+struct StickerWaitState {
+    private let remaining: TimeInterval?
+    private let total: TimeInterval
+
+    init(slot: DaySlot, now: Date) {
+        let deadline = slot.countdownDeadline
+        remaining = slot.isGenerating && (deadline ?? .distantPast) <= now ? nil : deadline?.timeIntervalSince(now)
+        if let until = deadline, let kept = slot.keptAt {
+            total = max(1, until.timeIntervalSince(kept))
+        } else {
+            total = GushStore.prototypeWait
+        }
+    }
+
+    var isReady: Bool { remaining.map { $0 <= 0 } ?? false }
+    var progress: CGFloat? { remaining.map { CGFloat(1 - min(max($0 / total, 0), 1)) } }
+
+    var dialTime: String? {
+        guard let remaining, remaining > 0 else { return nil }
+        let seconds = Int(remaining.rounded(.up))
+        if seconds >= 3600 { return "\((seconds + 3599) / 3600)h" }
+        if seconds >= 300 { return "\((seconds + 59) / 60)m" }
+        return VoiceRecording.clock(TimeInterval(seconds))
+    }
+
+    var status: String {
+        if isReady { return "ready to peel" }
+        guard let remaining else { return "making your sticker…" }
+        let seconds = max(1, Int(remaining.rounded(.up)))
+        if seconds >= 3600 { return "\(seconds / 3600)h \(seconds % 3600 / 60)m left" }
+        if seconds >= 60 { return "\(seconds / 60)m \(seconds % 60)s left" }
+        return "\(seconds)s left"
     }
 }

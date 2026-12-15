@@ -20,11 +20,20 @@ struct JournalLayoutTests {
     func splitViewFitsTheTopRowWithoutChangingStickerSize(goal: Int) {
         let size = CGSize(width: 385, height: 611)
         let layout = HomeLayout(size: size, panes: nil, goal: goal)
-        let viewport = layout.sheet.height - HomeLayout.compactFooterHeight
+        let viewport = layout.sheet.height - HomeLayout.barHeight
         #expect(layout.grid.columns == 2)
         #expect(layout.grid.cell == 172.5)
-        #expect(viewport >= StickerGridLayout.topMargin + layout.grid.cell + StickerGridLayout.bottomMargin)
-        #expect(layout.ticket.height >= TicketGemLayout(goal: goal).bottom * 324 / TicketTokens.width + 15)
+        #expect(viewport >= StickerGridLayout.topMargin + layout.grid.row + StickerGridLayout.bottomMargin)
+        // the status row and every pebble, with the bonus pebble's room, stay above the stickers
+        #expect(layout.ticket.height >= HomeLayout.statusHeight + DayPebbles.height(goal: goal))
+    }
+
+    @Test func aTinyWindowStillKeepsTheStatusAndARow() {
+        let size = CGSize(width: 320, height: 420)
+        let layout = HomeLayout(size: size, panes: nil, goal: 5)
+        #expect(layout.ticket.height >= HomeLayout.statusHeight)
+        #expect(layout.sheet.height - HomeLayout.barHeight
+                >= StickerGridLayout.topMargin + layout.grid.row + StickerGridLayout.bottomMargin)
     }
 
     @Test func sideToolbarsCanMoveTheFoldOffCenter() throws {
@@ -76,16 +85,14 @@ struct JournalLayoutTests {
         #expect(panes.first.width == size.width / 2)
         #expect(panes.second.maxX == size.width)
         #expect(panes.second.height == size.height)
-        #expect(HomeLayout(size: size, panes: panes, goal: 2).fitsSheetHeader)
     }
 
-    @Test func shortLandscapeMovesTheTrayToTheToolbar() throws {
+    @Test func shortLandscapeKeepsARowAboveTheTabBar() throws {
         let size = CGSize(width: 750, height: 304)
         let panes = try #require(JournalPanes(size: size, regularWidth: false, division: nil))
         let layout = HomeLayout(size: size, panes: panes, goal: 5)
-        #expect(!layout.fitsSheetHeader)
-        let viewport = layout.sheet.height - layout.footerHeight(inlineStatus: false)
-        #expect(viewport >= StickerGridLayout.topMargin + layout.grid.cell + StickerGridLayout.bottomMargin)
+        let viewport = layout.sheet.height - HomeLayout.barHeight
+        #expect(viewport >= StickerGridLayout.topMargin + layout.grid.row + StickerGridLayout.bottomMargin)
     }
 
     @Test(arguments: [297, 382, 455, 669])
@@ -106,20 +113,20 @@ struct JournalLayoutTests {
     @Test func aShortGridFadesOnlyTheSpaceAboveTheLastSticker() {
         let grid = StickerGridLayout(width: 375)
         #expect(grid.topFade(distance: 0, height: 208) == 20)
-        #expect(grid.topFade(distance: 600, height: 208) == 28)
+        #expect(grid.topFade(distance: 600, height: 208) == 75)
         #expect(grid.topFade(distance: 600, height: 370) == 96)
     }
 
     @Test func aLongDayKeepsTheSameStickerClearOfTheFadeAcrossFolds() throws {
         let book = StickerGridLayout(width: 371)
         let focus = try #require(book.focusIndex(distance: 1750, height: 451, count: 60))
-        #expect(focus == 22)
+        #expect(focus == 30)
         for (width, height) in [(669.0, 345.0), (297, 248), (382, 245), (371, 451)] {
             let grid = StickerGridLayout(width: width)
             let distance = grid.offset(centering: focus, height: height)
             let center = StickerGridLayout.topMargin + grid.center(of: focus).y - distance
-            #expect(center - grid.cell / 2 >= grid.topFade(distance: distance, height: height))
-            #expect(center + grid.cell / 2 <= height - StickerGridLayout.bottomMargin)
+            #expect(center - grid.row / 2 >= grid.topFade(distance: distance, height: height))
+            #expect(center + grid.row / 2 <= height - StickerGridLayout.bottomMargin)
             let first = try #require(grid.focusIndex(distance: distance, height: height, count: 60))
             #expect((first..<(first + grid.columns)).contains(focus))
         }

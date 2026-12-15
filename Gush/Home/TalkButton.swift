@@ -12,9 +12,10 @@ struct TalkPill: View {
 
     @Binding var pressing: Bool
     var accessibilityID = "holdToTalk"
-    /** Home's candy orb instead of the glass pill (the welcome keeps the pill) */
-    var orb = false
     var onTalk: () -> Void = {}
+    /** draws the button instead of the glass or candy pill, from how far the hold has filled (0…1).
+        It comes after `onTalk` so a trailing closure still means `onTalk`. */
+    var customFace: ((CGFloat) -> AnyView)? = nil
     @State private var progress: CGFloat = 0
     @State private var finished = 0
     /** bumped on a tap too short to count: wobbles the pill */
@@ -46,7 +47,7 @@ struct TalkPill: View {
                 CubicKeyframe(0, duration: 0.12)
             }
         }
-        .contentShape(orb ? AnyShape(Circle()) : AnyShape(Capsule()))
+        .contentShape(Capsule())
         .onLongPressGesture(minimumDuration: Self.holdSeconds, maximumDistance: 60) {
             completeHold()
         } onPressingChanged: { down in
@@ -81,8 +82,8 @@ struct TalkPill: View {
     }
 
     @ViewBuilder private var face: some View {
-        if orb {
-            MicOrb(progress: progress)
+        if let customFace {
+            customFace(progress)
         } else {
             pillFace
         }

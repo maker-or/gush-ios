@@ -71,7 +71,7 @@ final class StickerMoveUITests: XCTestCase {
 
         let grid = app.scrollViews.firstMatch
         let talk = app.buttons["holdToTalk"]
-        let ticket = app.descendants(matching: .any)["sheetDate"]
+        let ticket = app.descendants(matching: .any)["todaysSpots"]
         XCTAssertTrue(talk.waitForExistence(timeout: 5))
         XCTAssertTrue(ticket.exists)
         let talkFrame = talk.frame

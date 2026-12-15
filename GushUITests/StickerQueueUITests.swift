@@ -2,40 +2,18 @@ import XCTest
 
 @MainActor
 final class StickerQueueUITests: XCTestCase {
-    func testPocketCountsDownWithoutReplacingTheDate() {
+    func testCountdownTicksBesideTheGems() {
         let app = XCUIApplication()
         app.launchArguments = ["-test-journal", "-screen", "waiting"]
         app.launch()
 
         let pocket = app.buttons["pendingStickerQueue"]
         XCTAssertTrue(pocket.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["sheetDate"].exists)
-        XCTAssertEqual(pocket.staticTexts["stickerQueueExtra"].label, "+1")
+        XCTAssertTrue(app.descendants(matching: .any)["todaysSpots"].exists)
         let initialValue = pocket.value as? String
         XCTAssertNotNil(initialValue)
         let ticks = NSPredicate { _, _ in (pocket.value as? String) != initialValue }
         wait(for: [XCTNSPredicateExpectation(predicate: ticks, object: nil)], timeout: 5)
-    }
-
-    func testSwipePreviewsNextCountdownThenRestoresPrimary() {
-        for screen in ["waiting", "queue"] {
-            let app = XCUIApplication()
-            app.launchArguments = ["-test-journal", "-screen", screen]
-            app.launch()
-            let pocket = app.buttons["pendingStickerQueue"]
-            XCTAssertTrue(pocket.waitForExistence(timeout: 5))
-            let pill = pocket.staticTexts["stickerQueueTime"]
-            let original = pill.label
-            let start = pill.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -36)))
-            XCTAssertFalse(app.staticTexts["sticker tray"].exists)
-            XCTAssertGreaterThan(pill.label, "1:35")
-            XCTAssertTrue(pill.label.contains(":"))
-            XCTAssertNotEqual(pill.label, original)
-            let restored = NSPredicate { _, _ in screen == "queue" ? pill.label == "Peel" : pill.label < "1:30" }
-            wait(for: [XCTNSPredicateExpectation(predicate: restored, object: pill)], timeout: 5)
-            app.terminate()
-        }
     }
 
     func testShortPeelReturnsToPaperThenFullDragPlacesSticker() {
@@ -81,7 +59,6 @@ final class StickerQueueUITests: XCTestCase {
         let pocket = app.buttons["pendingStickerQueue"]
         XCTAssertTrue(pocket.waitForExistence(timeout: 5))
         XCTAssertEqual(pocket.value as? String, "1 sticker, 1 ready to peel")
-        XCTAssertFalse(pocket.staticTexts["stickerQueueExtra"].exists)
         pocket.tap()
         let ready = app.buttons["readyStickerRow"]
         XCTAssertTrue(ready.waitForExistence(timeout: 5))
@@ -110,8 +87,6 @@ final class StickerQueueUITests: XCTestCase {
 
         let queue = app.buttons["pendingStickerQueue"]
         XCTAssertTrue(queue.waitForExistence(timeout: 5))
-        XCTAssertEqual(queue.staticTexts["stickerQueueTime"].label, "Peel")
-        XCTAssertEqual(queue.staticTexts["stickerQueueExtra"].label, "+1")
         XCTAssertTrue((queue.value as? String)?.contains("ready to peel") == true)
         queue.tap()
         XCTAssertTrue(app.staticTexts["sticker tray"].waitForExistence(timeout: 5))

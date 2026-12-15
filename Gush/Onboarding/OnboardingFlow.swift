@@ -1029,9 +1029,10 @@ private struct NudgeFrequency: View {
                 withAnimation(.snappy) { times[routine.id] = selected ? nil : routine.suggestedHour * 60 }
             } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle.fill")
                         .font(.system(size: 22, weight: .medium))
-                        .foregroundStyle(Gush.ink.opacity(selected ? 1 : 0.3))
+                        // unchosen: a faint filled dot, an empty place for the check
+                        .foregroundStyle(Gush.ink.opacity(selected ? 1 : 0.14))
                         .contentTransition(.symbolEffect(.replace))
                     Text(routine.title)
                         .font(.body.weight(.medium))
@@ -1332,8 +1333,9 @@ struct Paywall: View {
             selected = plan
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isSelected ? Gush.ink : Gush.ink.opacity(0.52))
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle.fill")
+                    // unchosen: a faint filled dot, an empty place for the check
+                    .foregroundStyle(isSelected ? Gush.ink : Gush.ink.opacity(0.18))
                     .accessibilityHidden(true)
                 Text(plan.title)
                     .fontWeight(.semibold)
@@ -1408,7 +1410,7 @@ private struct YoureIn: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
             ShareLink(item: "I'm early on gush, the voice journal that's fun to use") {
-                Label("share my sticker", systemImage: "square.and.arrow.up")
+                Label("share my sticker", systemImage: "square.and.arrow.up.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)

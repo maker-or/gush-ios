@@ -42,7 +42,7 @@ final class WelcomeRevealUITests: XCTestCase {
         XCTAssertFalse(plans.exists, "Give the user a moment to see the sticker on Home")
         let reward = app.descendants(matching: .any)["welcomeGemReveal"]
         XCTAssertTrue(reward.waitForExistence(timeout: 6))
-        XCTAssertEqual(reward.label, "your first Gem")
+        XCTAssertEqual(reward.label, "your first Spot")
         XCTAssertFalse(plans.exists)
         // once the Gem lands, the coach marks walk the ticket, the sticker and the mic before plans
         let next = app.buttons["next"]
@@ -58,7 +58,7 @@ final class WelcomeRevealUITests: XCTestCase {
         XCTAssertTrue(plans.waitForExistence(timeout: 5), "Plans follow the tour")
         app.buttons["Close"].tap()
         XCTAssertTrue(sticker.waitForExistence(timeout: 5))
-        let ticket = app.descendants(matching: .any)["sheetDate"]
+        let ticket = app.descendants(matching: .any)["todaysSpots"]
         XCTAssertTrue(ticket.label.hasSuffix("1 of 2 Gems."), ticket.label)
         XCTAssertEqual(ticket.value as? String, "1 Gem")
         XCTAssertFalse(plans.exists)

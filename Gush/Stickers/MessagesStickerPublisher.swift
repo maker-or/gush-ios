@@ -25,7 +25,7 @@ enum MessagesStickerPublisher {
     /// Only the small SwiftUI image render needs to hop back to the main actor.
     @concurrent private static func write(_ stickers: [MessagesStickerSource], to directory: URL?) async {
         guard let directory, !stickers.isEmpty, !Task.isCancelled else { return }
-        let marker = directory.appending(path: ".lavender-haze")
+        let marker = directory.appending(path: ".original-colours-no-violet")
         let existing: Set<UUID>
         var refresh: Set<UUID>
         do {

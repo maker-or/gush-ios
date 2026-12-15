@@ -1,9 +1,10 @@
 import SwiftUI
 
 /**
- * "your life": Home zoomed out. Every day you've had is a small pile of its stickers, month by
- * month, newest first. Pinch Home together to get here; tap or pinch open a pile to spread that
- * day out; pinch the day together to stack it back. Today's pile is Home, so tapping it goes back.
+ * "your life": Home zoomed out. One month at a time, newest first, each day showing its latest
+ * sticker; a dropdown picks another month. Keeping to one month and one sticker a day keeps the
+ * Metal stickers on screen few, so it scrolls smoothly. Pinch Home together to get here; tap a day
+ * to spread it out; pinch the day together to put it back. Today is Home, so tapping it goes back.
  * In an opened day, tap a sticker to hear that moment again: it lifts onto a sheet with what was said.
  *
  * Past days use the saved journal. Sample history is visible only in test-data and preview modes.
@@ -15,6 +16,8 @@ struct LifeScreen: View {
     var showMoment = false
 
     @State private var open: LifeDay?
+    /** the month on show: nil is the newest */
+    @State private var monthStart: Date?
     @State private var pinchFired = false
 
     @Environment(\.horizontalSizeClass) private var widthClass
@@ -29,12 +32,13 @@ struct LifeScreen: View {
             let bounds = CGRect(origin: .zero, size: geometry.size)
             let calendar = panes?.first ?? bounds
             let months = months
-            let displayed = open ?? (panes == nil ? nil : latestDay(in: months))
+            let month = months.first { $0.start == monthStart } ?? months.first
+            let displayed = open ?? (panes == nil ? nil : month.flatMap { latestDay(in: [$0]) })
             let browsing = panes != nil || open == nil
 
             ZStack {
-                calendarView(months, width: calendar.width, paired: panes != nil, selected: displayed?.id,
-                             suggested: open == nil)
+                calendarView(months, showing: month, width: calendar.width, paired: panes != nil,
+                             selected: displayed?.id, suggested: open == nil)
                     .clipped()
                     .journalFrame(calendar)
                     .scaleEffect(browsing || reduceMotion ? 1 : 1.5)
@@ -67,7 +71,7 @@ struct LifeScreen: View {
                 }
             }
         }
-        .background(lifePaper.ignoresSafeArea())
+        .background { Color.white.ignoresSafeArea() }
         .sensoryFeedback(.impact(weight: .light), trigger: open?.id)
         .sensoryFeedback(.impact(weight: .light), trigger: picked)
         .onAppear {
@@ -92,25 +96,30 @@ struct LifeScreen: View {
     }
 
     /// `suggested`: the detail shows the latest day rather than one the user picked.
-    private func calendarView(_ months: [Month], width: CGFloat, paired: Bool, selected: Date?,
-                              suggested: Bool) -> some View {
+    private func calendarView(_ months: [Month], showing month: Month?, width: CGFloat, paired: Bool,
+                              selected: Date?, suggested: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 14) {
                 BackButton(label: "Back to today", action: onToday)
                 if paired { calendarTitle }
+                Spacer(minLength: 0)
+                if let month { monthPicker(months, showing: month) }
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
 
             ScrollViewReader { reader in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: paired ? [.sectionHeaders] : []) {
-                        if !paired { calendarTitle.padding(.top, 12) }
-                        ForEach(months, id: \.start) { month in
-                            monthSection(month, width: width, selected: selected)
+                    VStack(alignment: .leading, spacing: 0) {
+                        if !paired { calendarTitle.padding(.top, 12).padding(.bottom, 18) }
+                        if let month {
+                            monthGrid(month, width: width, selected: selected)
+                                .id(month.start)
+                                .transition(.opacity)
                         }
                     }
                     .padding(.horizontal, 16)
+                    .padding(.top, paired ? 18 : 0)
                     .padding(.bottom, 40)
                 }
                 .scrollIndicators(.hidden)
@@ -136,6 +145,38 @@ struct LifeScreen: View {
             )
             .accessibilityAction(.escape, onToday)
         }
+    }
+
+    /** "dec ’26 ⌄": a glass dropdown of every month that has days in it */
+    private func monthPicker(_ months: [Month], showing month: Month) -> some View {
+        Menu {
+            Picker("Month", selection: Binding(
+                get: { month.start },
+                set: { start in
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                        monthStart = start
+                        open = nil
+                    }
+                })) {
+                ForEach(months, id: \.start) { month in
+                    Text(Self.monthTitle(month.start)).tag(month.start)
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(Self.monthTitle(month.start))
+                    .font(.system(size: 17, weight: .semibold))
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 12, weight: .bold))
+            }
+            .foregroundStyle(Gush.ink)
+            .padding(.horizontal, 16)
+            .frame(height: 44)
+            .glassEffect(.regular.interactive(), in: .capsule)
+        }
+        .accessibilityLabel("Month")
+        .accessibilityValue(month.start.formatted(.dateTime.month(.wide).year()))
+        .accessibilityIdentifier("archiveMonth")
     }
 
     private var calendarTitle: some View {
@@ -185,32 +226,20 @@ struct LifeScreen: View {
         }
     }
 
-    private func monthSection(_ month: Month, width: CGFloat, selected: Date?) -> some View {
+    private func monthGrid(_ month: Month, width: CGFloat, selected: Date?) -> some View {
         let count = width >= 580 ? 6 : width >= 420 ? 4 : width >= 316 ? 3 : 2
         let columns = Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: count)
-        return Section {
-            LazyVGrid(columns: columns, spacing: 18) {
-                ForEach(month.days) { day in
-                    DayPileCell(day: day, selected: day.id == selected) {
-                        if day.isToday {
-                            onToday()
-                        } else if !day.moments.isEmpty {
-                            withAnimation(zoom) { open = day }
-                        }
+        return LazyVGrid(columns: columns, spacing: 18) {
+            ForEach(month.days) { day in
+                DayCell(day: day, selected: day.id == selected) {
+                    if day.isToday {
+                        onToday()
+                    } else if !day.moments.isEmpty {
+                        withAnimation(zoom) { open = day }
                     }
-                    .id(day.id)
                 }
+                .id(day.id)
             }
-        } header: {
-            Text(Self.monthTitle(month.start))
-                .font(.system(size: 34, weight: .medium))
-                .tracking(-1.2)
-                .foregroundStyle(Gush.ink.opacity(0.4))
-                .padding(.top, 18)
-                .padding(.bottom, 14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(lifePaper)
-                .accessibilityAddTraits(.isHeader)
         }
     }
 
@@ -243,9 +272,6 @@ struct BackButton: View {
     }
 }
 
-/** Plain paper, so the piles are all you see. */
-private let lifePaper = OnboardingPaper.color
-
 /** One day in your life. */
 struct LifeDay: Identifiable, Equatable {
     var id: Date { date }
@@ -265,36 +291,40 @@ struct LifeMoment: Equatable {
     var duration: TimeInterval { recording?.duration ?? max(4, Double(said.split(separator: " ").count) * 0.42 + 2) }
 }
 
-// MARK: - a day's pile, small
+// MARK: - a day, small
 
-/** Where each sticker sits in a pile, as fractions of the pile's width; also its turn and size. */
-private let pileSpots: [(dx: CGFloat, dy: CGFloat, rotation: Double, scale: CGFloat)] = [
-    (-0.12, -0.11, -10, 1.0),
-    (0.13, -0.08, 12, 0.92),
-    (0.00, 0.03, 3, 1.04),
-    (-0.13, 0.13, -7, 0.94),
-    (0.12, 0.14, 9, 0.9),
-    (0.02, -0.16, -3, 0.88),
-    (-0.02, 0.21, 6, 0.9),
+/** Where each sticker sits when a day is spread out: its turn and size. */
+private let pileSpots: [(rotation: Double, scale: CGFloat)] = [
+    (-10, 1.0), (12, 0.92), (3, 1.04), (-7, 0.94), (9, 0.9), (-3, 0.88), (6, 0.9),
 ]
 
-private struct DayPileCell: View {
+/**
+ * A day in the month: its stickers stacked one on another, the latest on top and straight, the
+ * earlier ones peeking out at an angle underneath. A day keeps five at most, so that's the stack.
+ */
+private struct DayCell: View {
     let day: LifeDay
     let selected: Bool
     let onOpen: () -> Void
+
+    /** a day's most stickers */
+    private static let stackDepth = 5
+    /** how far each sticker under the top one is turned: the top one sits straight */
+    private static let turns: [Double] = [0, -9, 8, -5, 11]
 
     var body: some View {
         VStack(spacing: 6) {
             GeometryReader { geo in
                 let side = geo.size.width
+                let stack = Array(day.moments.suffix(Self.stackDepth).enumerated())
                 ZStack {
-                    // Pile positions repeat. Only draw the top sticker in each position.
-                    // Opening the day still shows every moment.
-                    ForEach(day.moments.indices.suffix(pileSpots.count), id: \.self) { i in
-                        let spot = pileSpots[i % pileSpots.count]
-                        StickerThumbnail(kind: day.moments[i].kind, width: side * 0.6 * spot.scale)
-                            .rotationEffect(.degrees(spot.rotation))
-                            .offset(x: spot.dx * side, y: spot.dy * side)
+                    ForEach(stack, id: \.offset) { depth, moment in
+                        // counted from the top: 0 is the latest
+                        let under = stack.count - 1 - depth
+                        let turn = Self.turns[under % Self.turns.count]
+                        StickerThumbnail(kind: moment.kind, width: side * 0.74, fitSquare: true)
+                            .rotationEffect(.degrees(turn))
+                            .offset(x: turn * side * 0.006, y: -CGFloat(under) * side * 0.035)
                     }
                 }
                 .frame(width: side, height: side)

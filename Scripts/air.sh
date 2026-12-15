@@ -10,8 +10,9 @@
 #   Scripts/air.sh status                 who holds the lock, booted simulators, this worktree's paths
 #   Scripts/air.sh sync                   copy this checkout to its own folder on the Air
 #   Scripts/air.sh verify                 list files that differ between this checkout and the Air
-#   Scripts/air.sh run [screen]           sync, build, install and launch (screen defaults to home)
-#   Scripts/air.sh launch [screen]        relaunch the last build without rebuilding
+#   Scripts/air.sh run [screen] [args]    sync, build, install and launch (screen defaults to home;
+#                                         extra args go to the app, e.g. run home -homeLayout whip)
+#   Scripts/air.sh launch [screen] [args] relaunch the last build without rebuilding
 #   Scripts/air.sh screenshot [file]      copy a screenshot to this Mac (default: /tmp/gush-air-<name>.png)
 #   Scripts/air.sh test [xcodebuild args] sync and run tests, e.g. -only-testing:GushTests/StickerReturnTests
 #   Scripts/air.sh lock                   keep the lock across several commands (e.g. launch, tap, screenshot)
@@ -104,7 +105,7 @@ build() {
 }
 launch() {
   xcrun simctl install "$device" "$cache/Build/Products/Debug-iphonesimulator/Gush.app"
-  xcrun simctl launch --terminate-running-process "$device" dev.pipper.gush -screen "$1" >/dev/null
+  xcrun simctl launch --terminate-running-process "$device" dev.pipper.gush -screen "$@" >/dev/null
   sleep 5  # let the first screen settle before anyone captures it
   echo "Launched $1 on $device from $dir"
 }
@@ -139,19 +140,21 @@ REMOTE
     fi
     ;;
   run)
-    screen=${1:-home}
+    screen=${1:-home}; shift || true
+    app_args=""; for a in "$@"; do app_args+=" $(printf '%q' "$a")"; done
     sync_checkout
     on_air <<REMOTE
 acquire; booted; cd "\$dir"
 build
-launch $(printf '%q' "$screen")
+launch $(printf '%q' "$screen")$app_args
 REMOTE
     ;;
   launch)
-    screen=${1:-home}
+    screen=${1:-home}; shift || true
+    app_args=""; for a in "$@"; do app_args+=" $(printf '%q' "$a")"; done
     on_air <<REMOTE
 acquire; booted; cd "\$dir"
-launch $(printf '%q' "$screen")
+launch $(printf '%q' "$screen")$app_args
 REMOTE
     ;;
   screenshot)

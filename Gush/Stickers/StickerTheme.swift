@@ -52,62 +52,44 @@ struct StickerTheme {
     /** each material's own shadow, nil for the theme's one shadow (the gummy has none either way) */
     var shadows: [String: (SIMD3<Float>, Double)] = [:]
 
-    static let current = lavenderHaze
+    static let current = original
 
-    /** Home's lavender paper, with warm highlights and plum ink across the collection. */
-    static let lavenderHaze: StickerTheme = {
-        let plum: SIMD3<Float> = [0.20, 0.13, 0.32]
-        let cream: SIMD3<Float> = [1, 0.98, 0.92]
-        let butter: SIMD3<Float> = [1, 0.88, 0.55]
-        let mint: SIMD3<Float> = [0.59, 0.94, 0.82]
-        let iris: SIMD3<Float> = [0.37, 0.29, 0.73]
-        return StickerTheme(
-            tones: Tones.from([0.94, 0.93, 0.97], hue: iris, night: plum),
-            candy: Pair(deep: [0.29, 0.12, 0.61], bright: [0.91, 0.67, 1]),
-            foil: [0.91, 0.88, 1], ink: [0.13, 0.08, 0.23],
-            shadow: [0.20, 0.14, 0.37],
-            label: (backing: [1, 0.72, 0.55], outline: [0.64, 0.19, 0.34], letters: cream),
-            pixel: (fill: mint, ink: plum, border: [0.55, 0.47, 0.90]),
-            arcade: (top: butter, bottom: [1, 0.54, 0.60], outline: plum, stripeA: [0.57, 0.36, 0.75]),
-            texts: (theirs: [0.88, 0.85, 0.98], theirsText: plum, mine: iris, mineText: [1, 1, 1], border: [1, 0.99, 1]),
-            // The letter index advances by three, so even scraps get light ink and odd scraps get dark.
-            collage: (
-                scraps: [[0.65, 0.18, 0.39], mint, iris, butter, [0.16, 0.39, 0.43],
-                         [1, 0.75, 0.80], plum, [0.81, 0.75, 1], [0.29, 0.32, 0.66], [1, 0.76, 0.58]],
-                letters: [plum, cream, [0.29, 0.14, 0.37], [1, 0.94, 0.73]],
-                paper: cream, edge: plum
-            ),
-            badge: (ground: [0.28, 0.60, 0.65], grid: [0.79, 1, 0.90], ink: [0.16, 0.17, 0.37], letters: cream),
-            disc: (paper: butter, ink: [0.33, 0.16, 0.32]),
-            diecut: (border: cream, letters: plum, heart: [0.91, 0.21, 0.39]),
-            shadows: [
-                "candy": ([0.30, 0.12, 0.53], 0.34),
-                "chrome": ([0.16, 0.13, 0.31], 0.4),
-            ]
-        )
-    }()
+    /**
+     * Original: each material in its own colours, the way the stickers were first made: cherry
+     * candy, silver chrome with black ink, a yellow and tangerine label, and a black and red die-cut
+     * on white. No violet: that's the app's own colour, so the stickers stay clear of it.
+     */
+    static let original = StickerTheme(
+        tones: baseTones,
+        candy: Pair(deep: [0.55, 0.02, 0.08], bright: [1.0, 0.45, 0.42]),
+        foil: [0.94, 0.95, 0.98],
+        ink: [0.035, 0.035, 0.035],
+        shadow: [0.04, 0.08, 0.16],
+        label: (backing: [1.0, 0.86, 0.12], outline: [1.0, 0.42, 0.08], letters: [1.0, 1.0, 1.0]),
+        pixel: (fill: [0.86, 0.89, 0.0], ink: [0.02, 0.02, 0.02], border: [0.05, 0.63, 0.57]),
+        arcade: (top: [1.0, 0.84, 0.3], bottom: [0.96, 0.47, 0.16], outline: [0.13, 0.14, 0.27], stripeA: [0.88, 0.38, 0.14]),
+        texts: (theirs: [0.9, 0.9, 0.92], theirsText: [0.0, 0.0, 0.0], mine: [0.04, 0.5, 1.0], mineText: [1.0, 1.0, 1.0], border: [1.0, 1.0, 1.0]),
+        collage: (
+            scraps: [[0.93, 0.16, 0.48], [0.13, 0.45, 0.78], [0.98, 0.78, 0.13], [0.24, 0.72, 0.29],
+                     [0.98, 0.6, 0.7], [0.89, 0.15, 0.13], [0.1, 0.55, 0.45], [0.04, 0.74, 0.86],
+                     [0.98, 0.45, 0.1], [0.83, 0.9, 0.12]],
+            letters: [[0.99, 0.86, 0.12], [0.36, 0.83, 0.92], [0.06, 0.06, 0.07], [1.0, 1.0, 1.0],
+                      [0.98, 0.58, 0.13], [0.62, 0.9, 0.24], [0.93, 0.2, 0.47]],
+            paper: [0.98, 0.95, 0.86],
+            edge: [0.07, 0.07, 0.08]
+        ),
+        badge: (ground: [0.89, 0.25, 0.27], grid: [0.99, 0.86, 0.1], ink: [0.2, 0.2, 0.21], letters: [1.0, 1.0, 1.0]),
+        disc: (paper: [0.97, 0.87, 0.15], ink: [0.17, 0.14, 0.07]),
+        diecut: (border: [1.0, 1.0, 1.0], letters: [0.07, 0.07, 0.08], heart: [0.9, 0.08, 0.13]),
+        shadows: [
+            "candy": ([90 / 255, 8 / 255, 16 / 255], 0.34),
+            "chrome": ([10 / 255, 20 / 255, 40 / 255], 0.4),
+        ]
+    )
 
-    /** Dusk: the page's bluish white (#EAF2FA), its blue, and a night navy for depth. */
-    static let duskTones = Tones.from([0.918, 0.949, 0.98], hue: [0.36, 0.5, 0.68], night: [0.05, 0.13, 0.25])
+    /** the stickers' base tones: a bluish white (#EAF2FA), its blue, and a night navy for depth */
+    static let baseTones = Tones.from([0.918, 0.949, 0.98], hue: [0.36, 0.5, 0.68], night: [0.05, 0.13, 0.25])
 
-    static let dusk: StickerTheme = {
-        let t = duskTones
-        return StickerTheme(
-            tones: t,
-            candy: Pair(deep: t.dark, bright: t.light),
-            foil: t.light,
-            ink: t.dark,
-            shadow: t.dark,
-            label: (backing: t.base, outline: t.dark, letters: t.base),
-            pixel: (fill: t.light, ink: t.dark, border: t.mid),
-            arcade: (top: t.light, bottom: t.base, outline: t.dark, stripeA: t.mid),
-            texts: (theirs: t.base, theirsText: t.dark, mine: t.mid, mineText: t.light, border: t.light),
-            collage: (scraps: [t.mid, t.base, t.dark, t.light], letters: [t.dark, t.light, t.mid], paper: t.light, edge: t.dark),
-            badge: (ground: t.mid, grid: t.light, ink: t.dark, letters: t.light),
-            disc: (paper: t.light, ink: t.dark),
-            diecut: (border: t.light, letters: t.dark, heart: t.mid)
-        )
-    }()
 
     func shadowColor(_ opacity: Double) -> Color {
         Color(red: Double(shadow.x), green: Double(shadow.y), blue: Double(shadow.z)).opacity(opacity)

@@ -134,7 +134,7 @@ struct RevealScreen: View {
 
                 VStack(spacing: 20) {
                     if panes != nil {
-                        Image(systemName: stage == .back ? "hand.draw" : "hand.pinch")
+                        Image(systemName: stage == .back ? "hand.draw.fill" : "hand.pinch.fill")
                             .font(.system(size: 48, weight: .light))
                             .accessibilityHidden(true)
                     }

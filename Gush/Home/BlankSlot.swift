@@ -14,27 +14,6 @@ struct BlankPalette {
     /** the plain grey blank, for anywhere that isn't a sheet (the reveal's card back) */
     static let plain = BlankPalette(light: Color(white: 0.965), cell: Color(white: 0.89),
                                     edge: Color(white: 0.79), shade: Color(white: 0.3))
-
-    /** On the sky: solid paper, never glass. */
-    enum Sky: String, CaseIterable {
-        case cloud, blue, peach
-
-        var palette: BlankPalette {
-            let shade = Color(red: 30 / 255, green: 70 / 255, blue: 110 / 255)
-            switch self {
-            case .cloud: return BlankPalette(light: .white, cell: Self.hex(0xDCEBF7), edge: Self.hex(0xF2F8FD), shade: shade)
-            case .blue: return BlankPalette(light: Self.hex(0xE6F1FB), cell: Self.hex(0xB5D4F4), edge: .white, shade: shade)
-            case .peach: return BlankPalette(light: Self.hex(0xFFF4EA), cell: Self.hex(0xFFDCC2), edge: .white, shade: shade)
-            }
-        }
-
-        var next: Sky { Self.allCases[(Self.allCases.firstIndex(of: self)! + 1) % Self.allCases.count] }
-
-        private static func hex(_ rgb: Int) -> Color {
-            Color(.sRGB, red: Double((rgb >> 16) & 255) / 255, green: Double((rgb >> 8) & 255) / 255,
-                  blue: Double(rgb & 255) / 255)
-        }
-    }
 }
 
 /**

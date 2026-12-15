@@ -40,7 +40,6 @@ struct RootView: View {
     @State private var publishedFixtureID: UUID?
     #endif
     @State private var states = false
-    @State private var goldenTicketDemo = false
     @State private var life = false
     /** the very first welcome: drawn over home from the first frame, not slid up as a sheet */
     @State private var firstRun: Bool
@@ -220,9 +219,6 @@ struct RootView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(OnboardingPaper.color)
         }
-        .fullScreenCover(isPresented: $goldenTicketDemo) {
-            GoldenTicketDemo()
-        }
         .fullScreenCover(isPresented: $states) {
             StatesGallery(
                 onPick: { pick in
@@ -336,7 +332,7 @@ struct RootView: View {
     }
 
     private var isHomeInFront: Bool {
-        talk == nil && revealing == nil && onboarding == nil && !states && !goldenTicketDemo && !life && !firstRun && !trayVisible && !paywall && tourID == nil && path.isEmpty
+        talk == nil && revealing == nil && onboarding == nil && !states && !life && !firstRun && !trayVisible && !paywall && tourID == nil && path.isEmpty
     }
 
     private var welcomeAction: WelcomeAction? {
@@ -448,7 +444,6 @@ struct RootView: View {
         case "icon": path = [.profile, .appIcon]
         case "life", "life-moment": life = true
         case "states": states = true
-        case "golden-ticket": goldenTicketDemo = true
         case "onboarding": break // shown as the first-run welcome
         case "nudge-times": onboarding = .nudges
         case "paywall", "timeline", "trial": paywall = true
