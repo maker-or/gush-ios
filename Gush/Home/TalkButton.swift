@@ -13,6 +13,9 @@ struct TalkPill: View {
     @Binding var pressing: Bool
     var accessibilityID = "holdToTalk"
     var onTalk: () -> Void = {}
+    /** draws the button instead of the glass or candy pill, from how far the hold has filled (0…1).
+        It comes after `onTalk` so a trailing closure still means `onTalk`. */
+    var customFace: ((CGFloat) -> AnyView)? = nil
     @State private var progress: CGFloat = 0
     @State private var finished = 0
     /** bumped on a tap too short to count: wobbles the pill */
@@ -78,7 +81,15 @@ struct TalkPill: View {
         .accessibilityAction { completeHold() }
     }
 
-    private var face: some View {
+    @ViewBuilder private var face: some View {
+        if let customFace {
+            customFace(progress)
+        } else {
+            pillFace
+        }
+    }
+
+    private var pillFace: some View {
         micGlass
             .background { Capsule().fill(Gush.glassViolet) }
             .overlay {

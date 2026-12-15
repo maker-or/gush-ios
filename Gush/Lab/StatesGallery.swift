@@ -15,13 +15,12 @@ struct StatesGallery: View {
             ("talking", "mic.fill", "talk"),
             ("keeping it (after talking)", "hand.draw.fill", "keep"),
             ("opening a sticker", "sparkles", "reveal"),
-            ("golden ticket", "ticket", "golden-ticket"),
         ]),
         ("you", [
             ("your life (pinch home together)", "square.grid.3x3.fill", "life"),
             ("profile", "person.crop.circle.fill", "profile"),
-            ("app icon", "app.badge", "icon"),
-            ("the plans sheet", "creditcard", "paywall"),
+            ("app icon", "app.badge.fill", "icon"),
+            ("the plans sheet", "creditcard.fill", "paywall"),
         ]),
         ("when things aren't there yet", [
             ("microphone off", "mic.slash.fill", "micoff"),

@@ -58,7 +58,8 @@ nonisolated enum StickerKind: Hashable, Codable, Sendable {
     /// A cache miss can involve thousands of Core Graphics path operations.
     /// Lazy grids can show their fixed cell while that work runs off the main actor.
     var layoutIsReady: Bool {
-        switch self {
+        if StickerLook.toy { return true } // the toy look lays out as it draws
+        return switch self {
         case .candy, .chrome: true
         case let .label(words): LabelArt.cache[words] != nil
         case let .diecut(words): DieCutArt.cache[words] != nil
@@ -93,7 +94,8 @@ nonisolated enum StickerKind: Hashable, Codable, Sendable {
     }
 
     var usesMetal: Bool {
-        switch self {
+        if StickerLook.toy { return false }
+        return switch self {
         case .candy, .chrome: true
         default: false
         }
@@ -164,6 +166,7 @@ final class StickerArt {
     }
 
     func aspect(_ kind: StickerKind, blank: Bool = false) -> CGFloat {
+        if StickerLook.toy { return ToyArt.aspect(kind, blank: blank) }
         if let entry = entry(kind, blank: blank) { return entry.aspect }
         let frame = kind.frame
         return frame.width / frame.height
@@ -229,7 +232,16 @@ struct StickerView: View {
     var lighting: Tilt?
 
     var body: some View {
-        if let entry = StickerArt.shared.entry(kind, blank: blank != nil) {
+        if StickerLook.toy {
+            let height = width / ToyArt.aspect(kind, blank: blank != nil)
+            ToySticker(kind: kind, width: width, lean: lighting?.lean ?? tilt, blank: blank)
+                .shadow(
+                    color: shade(.black.opacity(0.16 + Double(lift) * 0.12)),
+                    radius: height * (0.03 + 0.06 * lift),
+                    y: height * (0.05 + 0.08 * lift)
+                )
+                .frame(width: width, height: height)
+        } else if let entry = StickerArt.shared.entry(kind, blank: blank != nil) {
             litSticker(entry)
         } else if blank == nil {
             let height = width / StickerArt.shared.aspect(kind)

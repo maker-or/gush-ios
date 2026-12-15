@@ -658,7 +658,7 @@ private struct MicOff: View {
 
     private var message: some View {
         VStack(spacing: 18) {
-            Image(systemName: "mic.slash")
+            Image(systemName: "mic.slash.fill")
                 .font(.system(size: 56, weight: .medium))
                 .foregroundStyle(ink.opacity(0.8))
                 .frame(height: 100)

@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// The day's ticket and sticker sheet share a page or face each other across the fold. Tap a
-/// sticker to hear that moment; hold one and drag it to move it, and the rest make room; pinch the
-/// day together to zoom out to your life.
+/// Today on a white page: the streak flame and the next sticker's countdown up top, the day's
+/// pebbles flowering as you talk, the stickers under them, and the tabs and mic at the foot. On a
+/// book the status and pebbles face the stickers across the fold. Tap a sticker to hear that
+/// moment; hold one and drag it to move it, and the rest make room; pinch the day together to zoom
+/// out to your life.
 struct HomeScreen: View {
     @Environment(\.horizontalSizeClass) private var widthClass
-    @Environment(\.hasVerticalToolbar) private var verticalToolbar
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(GushStore.self) private var store
     /** The open moment is shared with Root so an automatic presentation cannot interrupt it. */
     @Binding var picked: Int?
@@ -117,7 +117,8 @@ struct HomeScreen: View {
 
         func body(content: Content) -> some View {
             content
-                .stickerLighting(tilt, active: isFront && viewport.scroll == nil && viewport.hasLight)
+                // the ticket's recess is always lit by the tilt, not only the shiny stickers
+                .stickerLighting(tilt, active: isFront && viewport.scroll == nil)
                 .measureAnimation(isFront ? viewport.scroll : nil)
         }
     }
@@ -142,53 +143,27 @@ struct HomeScreen: View {
         }
     }
 
-    /** The sheet's top corners; its bottom ones are rounded where it meets the talk footer. */
-    private static let panelShape = UnevenRoundedRectangle(
-        topLeadingRadius: 46, topTrailingRadius: 46,
-        style: .continuous)
-
     private static let gridTopMargin = StickerGridLayout.topMargin
-    private static let sheetBottomRadius: CGFloat = 78
-    /** the footer ground: a step deeper than the sheet's tint, toward the sky's lavender */
-    private static let footerBackground = Color(red: 0.905, green: 0.88, blue: 0.955)
-    nonisolated private static let ticketOffset: CGFloat = 15
-    private static let ticketFadeAboveSheet: CGFloat = 36
-    private static let ticketFadeIntoSheet: CGFloat = 90
-    /** room around the ticket for its glow, and for it to swing up past its place */
-    private static let ticketReach: CGFloat = 110
-    private static let skyBlendDepth: CGFloat = 144
+    /** the pebble cluster under the status row: each kept recording flowers one stone */
+    static let showsPebbles = true
+    /** today's stickers, in the middle between the status row and the tabs */
+    static let showsStickers = true
+    /** the page: a light grey */
+    static let page = Color(white: 0.894)
 
     var body: some View {
         GeometryReader { geo in
             let panes = geo.journalPanes(widthClass)
             let layout = HomeLayout(size: geo.size, panes: panes,
-                                    goal: store.commitment(on: .now, calendar: .current, fallback: configuredGoal))
-            let inlineStatus = verticalToolbar || (panes != nil && (!layout.sideBySide || layout.fitsSheetHeader))
-                || (typeSize.isAccessibilitySize && !layout.sideBySide)
+                                    goal: store.commitment(on: .now, calendar: .current, fallback: configuredGoal),
+                                    pebbles: Self.showsPebbles)
             ZStack {
-                journal(layout, inlineStatus: inlineStatus)
+                journal(layout)
                     .accessibilityElement(children: .contain)
                     .accessibilityHidden(picked != nil)
                 if let picked, let slot = slot(picked) {
                     MomentPresentation(moment: slot.lifeMoment, id: picked, lift: lift, tilt: tilt,
                                        allowsPlayback: isFront, onClose: put)
-                }
-            }
-            .toolbar {
-                if !inlineStatus {
-                    ToolbarItem(placement: .topBarLeading) {
-                        collectibleCount
-                    }
-                    .sharedBackgroundVisibility(.hidden)
-                    ToolbarItem(placement: .principal) {
-                        stickerQueue
-                    }
-                }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button("Your life", systemImage: "calendar", action: onZoomOut)
-                        .tint(.secondary)
-                    Button("My profile", systemImage: "person.crop.circle", action: onProfile)
-                        .tint(.secondary)
                 }
             }
             .overlayPreferenceValue(GemLandingAnchor.self) { target in
@@ -219,10 +194,7 @@ struct HomeScreen: View {
         .onChange(of: gemImpact) { _, impact in
             if impact?.completesGoal == true, !reduceMotion { cheers += 1 }
         }
-        .background {
-            HomeBackdrop()
-                .ignoresSafeArea()
-        }
+        .background { Self.page.ignoresSafeArea() }
         .sheet(isPresented: $queuePresented, onDismiss: {
             if let slot = queuedReveal { onOpen(slot) }
             queuedReveal = nil
@@ -234,8 +206,8 @@ struct HomeScreen: View {
             })
             .presentationDetents([.medium, .large])
         }
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+        // the status row and the tab bar do the navigation bar's work
+        .toolbarVisibility(.hidden, for: .navigationBar)
         .sensoryFeedback(.impact(weight: .light), trigger: picked)
         .sensoryFeedback(.impact(weight: .medium), trigger: moving) { _, now in now != nil }
         .sensoryFeedback(.selection, trigger: shuffled)
@@ -272,7 +244,7 @@ struct HomeScreen: View {
                     .matchedGeometryEffect(id: slot.id, in: lift)
             }
         }
-        .frame(width: cell, height: cell)
+        .frame(width: cell, height: grid.row)
         .background {
             if slot.kind.usesMetal {
                 Color.clear
@@ -380,154 +352,67 @@ struct HomeScreen: View {
     }
 
     /** The place kept free at the top for the sticker in your fingers: it lands right here. */
-    private func spotView(cell: CGFloat) -> some View {
+    private func spotView(grid: StickerGridLayout) -> some View {
         RoundedRectangle(cornerRadius: 28, style: .continuous)
-            .strokeBorder(Gush.ink.opacity(0.22), style: StrokeStyle(lineWidth: 2, dash: [7, 7]))
-            .padding(cell * (1 - StickerGridLayout.fill) / 2)
-            .frame(width: cell, height: cell)
+            .strokeBorder(Color(white: 0.75), style: StrokeStyle(lineWidth: 2, dash: [7, 7]))
+            .padding(.horizontal, grid.cell * (1 - StickerGridLayout.fill) / 2)
+            .padding(.vertical, 6)
+            .frame(width: grid.cell, height: grid.row)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { store.landingSpot = $0 }
             .onDisappear { store.landingSpot = nil }
             .accessibilityHidden(true)
-    }
-
-    private func dailyTicket(full: Bool) -> some View {
-        TimelineView(.everyMinute) { context in
-            HomeDailyTicket(date: context.date, isVisible: isFront && picked == nil,
-                            showsSummary: full, pendingGem: pendingGem, previewGems: previewGems, impact: gemImpact)
-        }
-    }
-
-    private func dateTicket(sheetEdge: CGFloat) -> some View {
-        dailyTicket(full: false)
-            .frame(height: 470, alignment: .top)
-            .mask(alignment: .top) {
-                VStack(spacing: 0) {
-                    Color.white.frame(height: max(0, sheetEdge - Self.ticketFadeAboveSheet) + Self.ticketReach)
-                    LinearGradient(stops: [
-                        .init(color: .white, location: 0),
-                        .init(color: .white.opacity(0.96), location: 0.14),
-                        .init(color: .white.opacity(0.79), location: 0.33),
-                        .init(color: .white.opacity(0.43), location: 0.57),
-                        .init(color: .white.opacity(0.13), location: 0.79),
-                        .init(color: .white.opacity(0.03), location: 0.92),
-                        .init(color: .clear, location: 1)
-                    ], startPoint: .top, endPoint: .bottom)
-                    .frame(height: Self.ticketFadeAboveSheet + Self.ticketFadeIntoSheet)
-                    Spacer(minLength: 0)
-                }
-                .padding([.horizontal, .top], -Self.ticketReach)
-            }
     }
 
     private var configuredGoal: Int {
         GushStore.dailyTalkGoal(saved: savedGoal, legacyReminders: legacyReminders)
     }
 
-    private var collectibleCount: some View {
-        TimelineView(.everyMinute) { context in
-            streakBadge(store.ticketStreak(asOf: context.date, calendar: .current,
-                                           fallbackGoal: configuredGoal, excluding: pendingGem?.slotID))
-        }
-    }
-
-    private func streakBadge(_ count: Int) -> some View {
-        return Text("\(Image(systemName: "ticket"))  \(count.formatted())")
-            .font(.subheadline.weight(.semibold))
-            .monospacedDigit()
-            .foregroundStyle(Gush.ink)
-            .fixedSize()
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .glassEffect(.regular, in: .capsule)
-            .accessibilityIdentifier("collectibleCount")
-            .accessibilityLabel("Current ticket streak")
-            .accessibilityValue(Text(count, format: .number))
-    }
-
-    private func journal(_ layout: HomeLayout, inlineStatus: Bool) -> some View {
-        ZStack {
-            Group {
-                if layout.sideBySide {
-                    VStack(spacing: 8) {
-                        if inlineStatus { collectibleCount }
-                        dailyTicket(full: true)
-                            .onGeometryChange(for: CGRect?.self) { geo in
-                                tourID == nil ? nil : geo.frame(in: .global)
-                            } action: { if let rect = $0 { onTourTarget(.ticket, rect) } }
-                            .frame(maxHeight: .infinity)
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
-                } else {
-                    dateTicket(sheetEdge: layout.ticket.height - Self.ticketOffset)
-                        .padding(.horizontal, 24)
-                        .frame(height: layout.ticket.height, alignment: .top)
-                        .offset(y: Self.ticketOffset)
-                        .overlay(alignment: .topLeading) {
-                            if typeSize.isAccessibilitySize {
-                                collectibleCount.padding(.leading, 12)
-                            }
-                        }
-                }
+    /** the streak flame on the left, the next sticker's countdown on the right */
+    private var statusRow: some View {
+        HStack(alignment: .center) {
+            TimelineView(.everyMinute) { context in
+                StreakFlame(count: store.ticketStreak(asOf: context.date, calendar: .current,
+                                                       fallbackGoal: configuredGoal, excluding: pendingGem?.slotID))
             }
-            .onGeometryChange(for: CGRect?.self) { geo in
-                guard tourID != nil, !layout.sideBySide else { return nil }
-                let frame = geo.frame(in: .global)
-                let width = min(324, max(0, frame.width - 48))
-                return CGRect(x: frame.midX - width / 2, y: frame.minY, width: width, height: frame.height)
-            } action: { if let rect = $0 { onTourTarget(.ticket, rect) } }
+            Spacer(minLength: 12)
+            stickerQueue
+        }
+        .frame(height: HomeLayout.statusHeight)
+        .padding(.horizontal, 20)
+    }
+
+    private var pebbles: some View {
+        TimelineView(.everyMinute) { context in
+            DayPebbles(date: context.date, pendingGem: pendingGem, previewGems: previewGems, impact: gemImpact)
+        }
+        .onGeometryChange(for: CGRect?.self) { geo in
+            tourID == nil ? nil : geo.frame(in: .global)
+        } action: { if let rect = $0 { onTourTarget(.ticket, rect) } }
+    }
+
+    private func journal(_ layout: HomeLayout) -> some View {
+        ZStack {
+            VStack(spacing: 12) {
+                statusRow
+                if Self.showsPebbles {
+                    // on a book the pebbles sit in the middle of their page
+                    if layout.sideBySide { Spacer(minLength: 0) }
+                    pebbles
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.top, 4)
             .journalFrame(layout.ticket)
 
             VStack(spacing: 0) {
-                if layout.sideBySide && inlineStatus {
-                    HStack(spacing: 8) {
-                        if !typeSize.isAccessibilitySize || store.waiting.isEmpty {
-                            ViewThatFits(in: .horizontal) {
-                                Text("today’s stickers")
-                                Text("stickers")
-                            }
-                            .font(.system(.title2, design: .rounded, weight: .bold))
-                            .foregroundStyle(Gush.ink)
-                            .accessibilityAddTraits(.isHeader)
-                            Spacer(minLength: 0)
-                        }
-                        stickerQueue.layoutPriority(1)
-                    }
-                    .frame(minHeight: 44)
-                    .padding(.horizontal, 20)
-                    .padding(.top, HomeLayout.sheetHeaderHeight - 44)
+                if Self.showsStickers {
+                    stickerPanel(grid: layout.grid)
+                } else {
+                    Spacer(minLength: 0)
                 }
-                stickerPanel(grid: layout.grid, separate: layout.sideBySide)
-                    .background(alignment: .bottom) {
-                        Self.footerBackground.frame(height: Self.sheetBottomRadius)
-                    }
-                talkFooter(separate: layout.sideBySide, height: layout.footerHeight(inlineStatus: inlineStatus))
-                    .overlay {
-                        if inlineStatus && !layout.sideBySide && !typeSize.isAccessibilitySize {
-                            HStack {
-                                collectibleCount
-                                Spacer()
-                                stickerQueue
-                            }
-                            .padding(.horizontal, 16)
-                        }
-                    }
-            }
-            .background {
-                if layout.sideBySide {
-                    Color(red: 0.94, green: 0.93, blue: 0.97)
-                        .clipShape(.rect(cornerRadius: 38))
-                }
+                HomeTabBar(onLife: onZoomOut, onProfile: onProfile) { talkButton }
             }
             .journalFrame(layout.sheet)
-        }
-        .background(alignment: .bottom) {
-            if inlineStatus && !layout.sideBySide {
-                LinearGradient(colors: [.clear, Self.footerBackground, Self.footerBackground],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: 250)
-                    .ignoresSafeArea(edges: [.horizontal, .bottom])
-            }
         }
         .onChange(of: layout.grid) { _, _ in
             // A resize can cancel the recognizer without a final location in the new grid.
@@ -537,7 +422,7 @@ struct HomeScreen: View {
         }
     }
 
-    private func stickerPanel(grid: StickerGridLayout, separate: Bool) -> some View {
+    private func stickerPanel(grid: StickerGridLayout) -> some View {
         let cell = grid.cell
         // Build the lookup and order once for the sheet, never from a lazy cell builder.
         let slots = opened
@@ -549,7 +434,7 @@ struct HomeScreen: View {
                       spacing: StickerGridLayout.spacing) {
                 ForEach(gridIDs.enumerated(), id: \.element) { index, id in
                     if id == Self.spotID {
-                        spotView(cell: cell)
+                        spotView(grid: grid)
                     } else if let slot = byID[id] {
                         cellView(slot, index: index, grid: grid)
                     }
@@ -606,70 +491,30 @@ struct HomeScreen: View {
         .overlay {
             if gridIDs.isEmpty {
                 Text(store.waiting.isEmpty ? "hold the mic to record a moment" : "your stickers will go here")
-                    .font(.system(.body, design: .rounded, weight: .medium))
-                    .foregroundStyle(Gush.text.opacity(0.65))
+                    .font(.system(.body, weight: .medium))
+                    .foregroundStyle(Color(white: 0.5))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
                     .allowsHitTesting(false)
             }
         }
-        .background {
-            sheetBackground
-                .mask(alignment: .top) {
-                    VStack(spacing: 0) {
-                        LinearGradient(stops: [
-                            .init(color: .clear, location: 0),
-                            .init(color: .white.opacity(0.08), location: 0.16),
-                            .init(color: .white.opacity(0.32), location: 0.45),
-                            .init(color: .white.opacity(0.78), location: 0.78),
-                            .init(color: .white, location: 1)
-                        ], startPoint: .top, endPoint: .bottom)
-                        .frame(height: separate ? 0 : Self.skyBlendDepth)
-                        Color.white
-                    }
-                }
-        }
-        .clipShape(.rect(bottomLeadingRadius: Self.sheetBottomRadius, bottomTrailingRadius: Self.sheetBottomRadius))
         .zIndex(1)
     }
 
-    private func talkFooter(separate: Bool, height: CGFloat) -> some View {
-        HStack(spacing: 24) {
-            TalkPill(pressing: $talking, onTalk: onTalk)
-                .onGeometryChange(for: CGRect?.self) { geo in
-                    tourID == nil ? nil : geo.frame(in: .global)
-                } action: { if let rect = $0 { onTourTarget(.mic, rect) } }
-                .offset(y: separate ? 0 : 6) // tight in the footer: the sheet gets the space instead
-            if !separate && typeSize.isAccessibilitySize && !store.waiting.isEmpty {
-                stickerQueue
-            }
-        }
-        .padding(.horizontal, 16)
-        .frame(maxWidth: .infinity)
-        .frame(height: height)
-        .background {
-            if separate {
-                Self.footerBackground
-                    .clipShape(.rect(bottomLeadingRadius: 38, bottomTrailingRadius: 38))
-            } else {
-                Self.footerBackground.ignoresSafeArea(edges: [.bottom, .horizontal])
-            }
-        }
-    }
-
-    private var sheetBackground: some View {
-        Self.panelShape.fill(Color(red: 0.94, green: 0.93, blue: 0.97))
+    /** the mic: the green pill in the tab bar's corner */
+    private var talkButton: some View {
+        TalkPill(pressing: $talking, onTalk: onTalk, customFace: { AnyView(GreenMic(progress: $0)) })
+            .onGeometryChange(for: CGRect?.self) { geo in
+                tourID == nil ? nil : geo.frame(in: .global)
+            } action: { if let rect = $0 { onTourTarget(.mic, rect) } }
     }
 
     private var stickerQueue: some View {
         let waiting = store.waiting
         return ZStack {
-            if !waiting.isEmpty {
-                StickerPocket(slots: waiting, isFront: isFront && !queuePresented && picked == nil) {
-                    onTrayVisibility(true)
-                    queuePresented = true
-                }
-                .transition(.opacity)
+            TreasureChest(slots: waiting, tilt: tilt) {
+                onTrayVisibility(true)
+                queuePresented = true
             }
         }
         .onGeometryChange(for: CGPoint.self) { geometry in

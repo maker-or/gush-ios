@@ -1,6 +1,25 @@
 import SwiftUI
 
 /**
+ * Gush's one violet, lightest to deepest: the ticket's holographic foil. Every violet in the app is
+ * one of these, so the ticket, the buttons and the pills read as the same colour.
+ */
+nonisolated enum Violet {
+    static let ramp = [0xF0E1F9, 0xD4B7F1, 0xBDB2E9, 0xA698E7, 0x9082DF, 0x7E6FD0].map(hex)
+    static let lightest = ramp[0]
+    static let light = ramp[1]
+    static let mid = ramp[3]
+    static let deep = ramp[5]
+    /** words and outlines on violet */
+    static let ink = hex(0x3A2F63)
+
+    static func hex(_ value: Int) -> Color {
+        Color(.sRGB, red: Double((value >> 16) & 255) / 255, green: Double((value >> 8) & 255) / 255,
+              blue: Double(value & 255) / 255)
+    }
+}
+
+/**
  * The look: native iOS, always light (Info.plist's UIUserInterfaceStyle keeps it so). SF Rounded for headlines, the system font for everything
  * else, Liquid Glass for controls, the date's blue for the one thing to press. The shiny Metal stickers
  * bring the colour.
@@ -14,8 +33,8 @@ enum Gush {
     static let raised = Color.white
     /** words on screens with their own palette (Talk, Reveal) */
     static let text = Color(red: 0x04 / 255, green: 0x1A / 255, blue: 0x2E / 255)
-    static let glassViolet = Color(red: 0x7E / 255, green: 0x6F / 255, blue: 0xD0 / 255)
-    static let peelInk = Color(red: 0.25, green: 0.13, blue: 0.46)
+    static let glassViolet = Violet.deep
+    static let peelInk = Violet.ink
     static let yellow = Color(red: 1, green: 0.949, blue: 0)
     /** the accent: the date's blue, for the one thing to press, toggles and links */
     static let accent = Color(red: 0x14 / 255, green: 0x86 / 255, blue: 0xC8 / 255)

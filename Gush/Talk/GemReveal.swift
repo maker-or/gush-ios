@@ -45,9 +45,9 @@ struct GemLoadingScreen: View {
 }
 
 /**
- * Home's own sky with the loader floating in it, as one soft surface. When loading ends the surface
+ * Home's white page with the loader floating in it, as one soft surface. When loading ends the surface
  * gives under the ring and gulps it down, words and all, closes over, swells, and lets the gem go
- * with a pop that runs out through the whole sky. `time` is seconds since loading ended.
+ * with a pop that runs out through the whole page. `time` is seconds since loading ended.
  */
 private struct GemSurface: View {
     @Environment(\.horizontalSizeClass) private var widthClass
@@ -64,7 +64,8 @@ private struct GemSurface: View {
             let press = GemPress(time: time)
             ZStack {
                 OnboardingPaper.color
-                HomeBackdrop().opacity(GemMotion.smooth(GemMotion.ramp(elapsed, 0, 0.45)))
+                // the paper turns into Home's white page as the loader settles in
+                Color.white.opacity(GemMotion.smooth(GemMotion.ramp(elapsed, 0, 0.45)))
                 if time < GemMotion.swallowed {
                     ring(press).position(center)
                     caption.position(x: panes?.second.midX ?? center.x,
@@ -193,7 +194,7 @@ struct GemSequence: View {
         }
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(reward.isWelcome ? Text("your first Gem") : revealStarted == nil ? Text("taking that in") : spokenTitle)
+        .accessibilityLabel(reward.isWelcome ? Text("your first Spot") : revealStarted == nil ? Text("taking that in") : spokenTitle)
         .accessibilityIdentifier(reward.isWelcome ? "welcomeGemReveal" : "gemReveal")
         .accessibilityHidden(contact)
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.5), trigger: swallowed)
@@ -270,7 +271,7 @@ struct GemSequence: View {
         return ZStack {
             OnboardingPaper.color.opacity(enter * (1 - fade))
             if reduceMotion {
-                RewardGem(cut: landing.cut, color: landing.color)
+                RewardBloom(color: landing.color)
                     .frame(width: motion.width, height: motion.width * GemMotion.aspect)
                     .position(x: motion.center.x, y: motion.center.y - motion.lift)
                     .opacity(enter * (1 - fade))
@@ -279,7 +280,7 @@ struct GemSequence: View {
                 if !contact, time >= GemMotion.pop { gem(landing, motion: motion, time: time) }
                 GemStardust(motion: motion, color: landing.color, time: time)
             }
-            Text("your first Gem")
+            Text("your first Spot")
                 .font(.largeTitle.weight(.semibold))
                 .tracking(-1)
                 .foregroundStyle(Gush.ink)
@@ -298,7 +299,7 @@ struct GemSequence: View {
                 GemSurface(elapsed: elapsed, time: 0, still: true)
             } else {
                 GemSurface(elapsed: .infinity, time: GemMotion.swallowed, still: true)
-                RewardGem(cut: landing.cut, color: landing.color)
+                RewardBloom(color: landing.color)
                     .frame(width: motion.width, height: motion.width * GemMotion.aspect)
                     .position(x: motion.center.x, y: motion.center.y - motion.lift)
                 title.position(motion.titleCenter)
@@ -309,15 +310,15 @@ struct GemSequence: View {
 
     private func sequence(motion: GemMotion, landing: GemLanding, time: Double, elapsed: Double) -> some View {
         let homeArrives = GemMotion.homeArrives
-        let sky = 1 - GemMotion.smooth(GemMotion.ramp(time, homeArrives, homeArrives + 0.34))
+        let surface = 1 - GemMotion.smooth(GemMotion.ramp(time, homeArrives, homeArrives + 0.34))
         let titleIn = GemMotion.spring(time - GemMotion.pop - 0.07, damping: 8, frequency: 15)
         let titleOut = GemMotion.smooth(GemMotion.ramp(time, homeArrives - 0.04, homeArrives + 0.14))
         return ZStack {
-            if sky > 0 {
+            if surface > 0 {
                 GemSurface(elapsed: elapsed, time: time, still: false)
-                    // the pop's wave pulls the surface in from the edges; there's more sky behind it
-                    .background { HomeBackdrop().background(OnboardingPaper.color) }
-                    .opacity(sky)
+                    // the pop's wave pulls the surface in from the edges; there's more page behind it
+                    .background { Color.white }
+                    .opacity(surface)
             }
             GemSparks(motion: motion, landing: landing, time: time, landed: contact)
             if !contact, time > GemMotion.pop { gem(landing, motion: motion, time: time) }
@@ -336,7 +337,7 @@ struct GemSequence: View {
         let pose = motion.pose(at: time)
         let taken = motion.taken(at: time)
         if taken < 1 {
-            RewardGem(cut: landing.cut, color: landing.color)
+            RewardBloom(color: landing.color)
                 .frame(width: pose.width, height: pose.width * pose.aspect)
                 // it comes apart from the top, along a soft edge the shards hide
                 .mask {
@@ -350,7 +351,7 @@ struct GemSequence: View {
         }
         if case let rebuilt = motion.rebuilt(at: time), rebuilt > 0 {
             let size = motion.target.width
-            RewardGem(cut: landing.cut, color: landing.color)
+            RewardBloom(color: landing.color)
                 .frame(width: size, height: size)
                 .brightness(0.18 * (1 - rebuilt))
                 .mask(alignment: .bottom) { Rectangle().frame(height: size * rebuilt) }
@@ -360,7 +361,7 @@ struct GemSequence: View {
 
     private var title: some View {
         VStack(spacing: 6) {
-            Text("+1 Gem")
+            Text("+1 Spot")
                 .font(.system(size: 46, weight: .black, design: .rounded))
                 .tracking(-2)
             if let peelAt = reward.peelAt, peelAt > .now {
@@ -374,8 +375,8 @@ struct GemSequence: View {
     }
 
     private var spokenTitle: Text {
-        guard let peelAt = reward.peelAt, peelAt > .now else { return Text("+1 Gem") }
-        return Text("+1 Gem. sticker ready at \(peelAt, style: .time)")
+        guard let peelAt = reward.peelAt, peelAt > .now else { return Text("+1 Spot") }
+        return Text("+1 Spot. sticker ready at \(peelAt, style: .time)")
     }
 }
 
@@ -505,7 +506,8 @@ struct GemMotion {
     static let tail = 1.0
     // from contact
     static let cheer = 0.46
-    static let goalTail = GemRecoil.goalLength
+    /** a finished day's gems hop for this long after the last one lands */
+    static let goalTail = 2.6
     static let stillContact = 0.95
 
     static let aspect: CGFloat = 0.86
@@ -549,74 +551,3 @@ struct GemMotion {
     }
 }
 
-/**
- * How the ticket takes the hit, as functions of the seconds since: it's knocked down and swings back,
- * the gem squashes into its socket, its neighbours hop, and a finished day turns to foil outward from
- * the last gem. Everything is at rest by `length`.
- */
-struct GemRecoil {
-    static let arrivalStretch = 0.24
-    static let length = 1.1
-    static let goalLength = 2.6
-
-    /** seconds since contact; nil at rest */
-    let time: Double?
-    let completesGoal: Bool
-    var force = 1.0
-
-    var dip: CGFloat {
-        guard let time else { return 0 }
-        return force * (completesGoal ? 21 : 15) * exp(-5.2 * time) * sin(14.5 * time) * settle
-    }
-
-    /** A finished day's ticket swells as the foil reaches its edges. */
-    var swell: CGFloat {
-        guard let time, completesGoal else { return 1 }
-        let t = time - 0.34
-        return t <= 0 ? 1 : 1 + 0.07 * exp(-5 * t) * sin(13 * t) * settle
-    }
-
-    /** 0 to 1: how far the foil has spread */
-    var foil: CGFloat {
-        guard let time, completesGoal else { return 1 }
-        let t = GemMotion.ramp(time, 0.10, 0.72)
-        return t * t * (2 - t)
-    }
-
-    /** seconds for the paper's ripple, while there's one */
-    var ripple: Double? { time.flatMap { $0 < Self.length ? $0 : nil } }
-
-    func gem(at index: Int, landed: Int) -> (lift: CGFloat, stretch: CGFloat) {
-        guard let time else { return (0, 1) }
-        var lift = 0.0
-        var stretch = 1.0
-        if index == landed {
-            stretch += min(1.2, force) * (Self.arrivalStretch * exp(-34 * time) - 0.50 * exp(-6.5 * time) * sin(16 * time)) * settle
-        } else {
-            (lift, stretch) = hop(time - 0.04 - 0.05 * Double(abs(index - landed)), height: 9, length: 0.30)
-        }
-        if completesGoal {
-            // the whole row cheers, one after another
-            let cheer = hop(time - 0.78 - 0.09 * Double(index), height: 24, length: 0.46)
-            lift += cheer.lift
-            stretch *= cheer.stretch
-        }
-        return (lift, stretch)
-    }
-
-    private func hop(_ time: Double, height: Double, length: Double) -> (lift: Double, stretch: Double) {
-        guard time > 0 else { return (0, 1) }
-        if time < length {
-            let air = time / length
-            return (height * 4 * air * (1 - air), 1 + 0.12 * abs(1 - 2 * air) * min(1, air * 8))
-        }
-        let after = time - length
-        return (0, 1 + (0.12 * exp(-40 * after) - 0.24 * exp(-11 * after) * sin(20 * after)))
-    }
-
-    /** brings the last of a swing to exactly nothing, so going to rest can't show */
-    private var settle: Double {
-        let end = completesGoal ? Self.goalLength : Self.length
-        return 1 - GemMotion.smooth(GemMotion.ramp(time ?? end, end - 0.3, end))
-    }
-}

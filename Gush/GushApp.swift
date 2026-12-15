@@ -11,6 +11,8 @@ struct GushApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                // every SF Symbol is drawn filled wherever it has a filled version
+                .symbolVariant(.fill)
         }
     }
 }

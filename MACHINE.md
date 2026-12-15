@@ -1,84 +1,44 @@
 # MacBook Air simulator
 
-“Update the server” means sync this checkout to the MacBook Air, build there, then install and launch the app on its simulator.
+“Update the server” means `Scripts/air.sh run`: sync this checkout to the MacBook Air, build there, then install and launch the app on its simulator.
 
 | Setting | Value |
 | --- | --- |
 | SSH | `puji@psris-MacBook-Air.local` over Bonjour with a passwordless key on port 22 |
-| Checkout on the Air | `~/code2/gush-ios` |
-| Build cache on the Air | `~/Library/Caches/gush-ios-build` |
+| Checkout on the Air | `~/code2/gush-ios` (main), `~/code2/gush-ios-<worktree>-<hash>` (others) |
+| Build cache on the Air | `~/Library/Caches/gush-ios-build`, `-<worktree>-<hash>` suffix for others |
 | Simulator | iPhone 18 Pro, iOS 27.2 |
 | UDID | `E2F427B2-696F-411A-ABDC-D1A56BABFB38` |
 | Second simulator | iPhone Duo, iOS 27.2, UDID `F454C1CD-3312-452B-B618-955F63E09406` |
 | App bundle ID | `dev.pipper.gush` |
 
-To target the iPhone Duo, set `device` to its UDID in the commands below. The Duo has two displays, so `simctl io screenshot` fails unless it names one: `--display=1` is the small outer screen (1398×2034) and `--display=3` is the large inner screen (2007×2853). Only the screen lit for the current posture shows the app; the other is black.
-
-Use the designated simulator and check that it is already booted. Keep the Air responsive by running builds and tests one at a time and reusing the build for subsequent screen checks. The simulator UI is DeviceHub, located at `/Applications/Xcode.app/Contents/Applications/DeviceHub.app`.
+Several worktrees share this one Air, so go through [`Scripts/air.sh`](Scripts/air.sh) rather than the raw commands. It gives each worktree its own checkout and build cache on the Air, named after the worktree folder plus a short hash of its path (`~/code2/gush-ios-<name>-<hash>`, `~/Library/Caches/gush-ios-build-<name>-<hash>`). The main checkout keeps `~/code2/gush-ios`. Builds, installs, screenshots and tests take one lock on the Air (`~/.gush-air-lock`), so one worktree uses it at a time and the others wait. That also keeps the Air responsive.
 
 ## Update the app
 
-From the main Mac, confirm the designated iPhone appears in the booted list.
+Run these from your checkout's root. `run` syncs, builds, installs and launches, then waits five seconds for the first screen. [RootView.swift](Gush/RootView.swift) defines the screen names.
 
 ```sh
-ssh -o BatchMode=yes puji@psris-MacBook-Air.local 'xcrun simctl list devices booted'
+Scripts/air.sh status          # lock holder and booted simulators
+Scripts/air.sh run home        # sync + build + install + launch
+Scripts/air.sh verify          # lists files that differ from the Air, or says it matches
 ```
 
-Sync from the repository root. The exclusions keep Git metadata and local build output out of the transfer. `--delete` removes files the main Mac no longer has, so a file deleted here can't keep compiling into the Air's builds. `--checksum` compares contents, so a changed file with the same size and date still goes across.
+Every worktree installs the same bundle ID, `dev.pipper.gush`, so the simulator shows whichever build ran last. Relaunch with `run` or `launch` before judging a screen. For several steps in a row (launch, interact, capture), hold the lock with `Scripts/air.sh lock` and release it with `Scripts/air.sh unlock` when done. Running commands keep the lock fresh; a lock untouched for 30 minutes counts as abandoned. Never `unlock --force` a lock another worktree holds unless `status` shows it's stale.
+
+Set `AIR_DEVICE=duo` to target the iPhone Duo instead.
+
+## Capture the screen and run tests
 
 ```sh
-rsync -az --checksum --delete -e 'ssh -o BatchMode=yes' \
-  --exclude build/ --exclude .git/ --exclude .DS_Store --exclude xcuserdata/ \
-  --exclude .build/ --exclude __pycache__/ --exclude Experiments/StickerLab/Results/ \
-  ./ puji@psris-MacBook-Air.local:code2/gush-ios/
+Scripts/air.sh screenshot shot.png                      # default: /tmp/gush-air-<name>.png
+Scripts/air.sh test -only-testing:GushTests/StickerReturnTests
+Scripts/air.sh exec 'xcrun simctl io "$device" recordVideo --codec=h264 --force /tmp/gush.mov & sleep 10; kill -INT $!; wait'
 ```
 
-To confirm the Air builds exactly this checkout, do a dry run. It lists any files that differ, and says so if the comparison itself failed:
+`exec` runs a command on the Air in this worktree's folder under the lock, with `$device` and `$cache` set. The Duo has two displays: `screenshot` uses `--display=1`, the small outer screen (1398×2034). Set `AIR_DISPLAY=3` for the large inner screen (2007×2853). Only the screen lit for the current posture shows the app; the other is black. Stop a video recording with SIGINT so the movie is finalized.
 
-```sh
-if changes=$(rsync -azn --checksum --delete -i -e 'ssh -o BatchMode=yes' \
-  --exclude build/ --exclude .git/ --exclude .DS_Store --exclude xcuserdata/ \
-  --exclude .build/ --exclude __pycache__/ --exclude Experiments/StickerLab/Results/ \
-  ./ puji@psris-MacBook-Air.local:code2/gush-ios/); then
-  printf '%s\n' "$changes" | grep -v -e '^\.d' -e '^$' || echo "The Air matches this checkout."
-else
-  echo "rsync failed, so nothing was compared." >&2
-fi
-```
-
-Build once on the Air, install the resulting app, and launch it. Change `screen` to open a specific view. [RootView.swift](Gush/RootView.swift) defines the screen names.
-
-```sh
-ssh -o BatchMode=yes puji@psris-MacBook-Air.local 'bash -s' <<'REMOTE'
-set -e
-cd "$HOME/code2/gush-ios"
-device=E2F427B2-696F-411A-ABDC-D1A56BABFB38
-cache="$HOME/Library/Caches/gush-ios-build"
-screen=home
-
-xcodebuild -project Gush.xcodeproj -scheme Gush -configuration Debug \
-  -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$cache" -quiet build
-xcrun simctl install "$device" "$cache/Build/Products/Debug-iphonesimulator/Gush.app"
-xcrun simctl launch --terminate-running-process "$device" dev.pipper.gush -screen "$screen"
-REMOTE
-```
-
-The update is complete when the build, install, and launch commands succeed. Allow about five seconds after a fresh install before capturing the screen.
-
-## Capture the screen
-
-Run these commands on the Air with `device` set to the UDID above. `--mask=black` includes the Dynamic Island and rounded corners in the screenshot. Stop video recording with SIGINT so the movie is finalized.
-
-```sh
-xcrun simctl io "$device" screenshot --mask=black /tmp/gush.png
-xcrun simctl io "$device" recordVideo --codec=h264 --force /tmp/gush.mov &
-recording_pid=$!
-# Capture the interaction, then stop recording.
-kill -INT "$recording_pid"
-wait "$recording_pid"
-```
-
-Copy the requested capture back from the main Mac with `scp -o BatchMode=yes puji@psris-MacBook-Air.local:/tmp/gush.png .`.
+When you're finished with a worktree, `Scripts/air.sh clean` deletes its checkout and build cache on the Air.
 
 ## Connection problems
 
