@@ -22,7 +22,7 @@ final class WelcomeRevealUITests: XCTestCase {
         done.tap()
 
         let plans = app.buttons["start my free week"]
-        XCTAssertTrue(app.descendants(matching: .any)["taking that in"].waitForExistence(timeout: 3), "Done shows the loader while it saves")
+        XCTAssertTrue(app.descendants(matching: .any)["Preparing your sticker…"].waitForExistence(timeout: 3), "Done shows the loader while it saves")
         XCTAssertFalse(app.descendants(matching: .any)["selectedAppIcon"].exists, "The icon is chosen in Profile, not in the welcome")
 
         let back = app.descendants(matching: .any)["A new sticker, face down"]

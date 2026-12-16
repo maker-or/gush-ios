@@ -65,6 +65,13 @@ struct ProfileScreen: View {
                 }
             }
             .accessibilityIdentifier("performanceReportRow")
+            #if DEBUG
+            NavigationLink(value: RootView.Route.coinMoment) {
+                LabeledContent("coin moment (debug)") {
+                    Image(systemName: "play.circle").foregroundStyle(Gush.accent)
+                }
+            }
+            #endif
         }
     }
 

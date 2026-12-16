@@ -505,18 +505,6 @@ struct HomeScreen: View {
     /** the mic: the green pill in the tab bar's corner */
     private var talkButton: some View {
         TalkPill(pressing: $talking, onTalk: onTalk, customFace: { AnyView(GreenMic(progress: $0)) })
-            // the mascot stands on the mic, feet sunk a touch into it. He acts out the moment:
-            // the time of day, what's still owed today, a kept promise, a freeze. Holding the mic
-            // squashes him down to listen.
-            .overlay(alignment: .top) {
-                TimelineView(.everyMinute) { timeline in
-                    let (now, frozen) = MascotContext.debugOverrides(timeline.date)
-                    MascotView(context: MascotContext(date: now, talks: keptToday(timeline.date),
-                                                      goal: configuredGoal, frozen: frozen),
-                               pressing: talking)
-                }
-                .alignmentGuide(.top) { $0[.bottom] - 6 }
-            }
             .onGeometryChange(for: CGRect?.self) { geo in
                 tourID == nil ? nil : geo.frame(in: .global)
             } action: { if let rect = $0 { onTourTarget(.mic, rect) } }

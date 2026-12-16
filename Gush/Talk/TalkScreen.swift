@@ -11,6 +11,7 @@ struct TalkScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.conservePower) private var conservePower
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var micOff = false
     /** start straight at keeping it (for the states gallery) */
     var startKeeping = false
@@ -18,7 +19,10 @@ struct TalkScreen: View {
     /** Welcome records a real sticker, ready for its reveal after setup. */
     var onWelcomeRecording: ((Int) -> Void)? = nil
 
-    enum Phase: Equatable { case talking, settling, words }
+    /** coin: the peak the session ends on, once the recording is safely saved */
+    enum Phase: Equatable { case talking, settling, words, coin }
+    /** Done → coin: the controls clear, the voice squashes, then is pulled up off the top; the pour comes back down. */
+    enum Handoff { case none, gather, lift }
 
     @State private var phase: Phase = .talking
     @State private var started = Date.now
@@ -37,6 +41,9 @@ struct TalkScreen: View {
     @State private var recordingError: String?
     /** leaving the app stopped the recording, not Done, so it isn't kept until they say so */
     @State private var cutOff = false
+    @State private var handoff = Handoff.none
+    /** the coin has landed and held; Talk closes once the recording is saved too */
+    @State private var coinDone = false
 
     /** what this pretend talk was, and what the phone made of it */
     static let script = [
@@ -62,32 +69,30 @@ struct TalkScreen: View {
                 WordsBack(lines: Self.script, lit: Self.litLine, ink: talkInk, onDone: beginSettling)
                     .transition(.opacity)
             case .settling:
-                VStack(spacing: 16) {
-                    ProgressView()
-                        .controlSize(.large)
-                    Text("taking that in")
-                        .font(.system(size: 20, weight: .semibold, design: .rounded))
-                        .foregroundStyle(talkInk.opacity(0.72))
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("taking that in")
+                StickerPreparation(start: loadingStarted)
                 .transition(.opacity)
                 // the recording is already safe; wait for Gush to be on screen before dismissing
                 .task(id: saved && scenePhase == .active) {
                     guard saved, scenePhase == .active else { return }
-                    let minimum: TimeInterval = (isPreview || onWelcomeRecording != nil) ? 1 : 0.32
+                    // Allow the iris to open and one full stirring cycle to play.
+                    let minimum: TimeInterval = 2.35
                     let shown = Date.now.timeIntervalSince(loadingStarted)
                     if shown < minimum {
                         do { try await Task.sleep(for: .seconds(minimum - shown)) } catch { return }
                     }
+                    // only Welcome's first recording comes here; it goes on to setup and its own reveal
                     dismiss()
                 }
+            case .coin:
+                CoinMomentView(paper: OnboardingPaper.color) { coinDone = true }
+                    .task(id: coinDone && saved) {
+                        if coinDone && saved { dismiss() }
+                    }
             }
         }
         .tint(Gush.accent)
         .overlay(alignment: .topLeading) {
-            if !saved && ((phase != .talking && phase != .settling) || micOff || permissionDenied) {
+            if !saved && ((phase != .talking && !isKeeping) || micOff || permissionDenied) {
                 CloseButton { dismiss() }
                     .padding(.leading, 18)
                     .padding(.top, 8)
@@ -121,14 +126,14 @@ struct TalkScreen: View {
                 Button("Try again") { recordingError = nil; captureRequest += 1 }
             }
             // after a failed rollback the library needs Gush reopened, and another save can't work
-            if phase == .settling, recordings.loadError == nil {
+            if isKeeping, recordings.loadError == nil {
                 Button("Try again") {
                     recordingError = nil
                     loadingStarted = .now
                     saveRecording()
                 }
             }
-            if phase == .settling {
+            if isKeeping {
                 Button("Close", role: .cancel) { dismiss() }
             } else {
                 Button("OK", role: .cancel) { recordingError = nil }
@@ -149,8 +154,11 @@ struct TalkScreen: View {
         } message: {
             Text("You left Gush while you were talking.")
         }
-        .statusBarHidden(phase == .words)
+        .statusBarHidden(phase == .words || phase == .coin)
     }
+
+    /** the recording is being saved, under the loader or the coin */
+    private var isKeeping: Bool { phase == .settling || phase == .coin }
 
     private var isPaused: Bool { isPreview ? previewPaused : capture.isPaused }
 
@@ -201,6 +209,7 @@ struct TalkScreen: View {
                 controls
             }
         }
+        .allowsHitTesting(handoff == .none)
         .transition(.opacity)
     }
 
@@ -214,6 +223,7 @@ struct TalkScreen: View {
                 .padding(.top, 18)
                 .accessibilityIdentifier("recordingClock")
         }
+        .modifier(Clears(handoff: handoff))
     }
 
     private func voiceField(paused: Bool) -> some View {
@@ -224,6 +234,7 @@ struct TalkScreen: View {
             VoiceScribbleView(scribble: scribble, t: t)
                 .aspectRatio(1, contentMode: .fit)
                 .frame(maxWidth: 360, maxHeight: 360)
+                .modifier(Lifts(handoff: handoff))
                 .padding(.horizontal, 20)
                 .onChange(of: timeline.date) {
                     guard !paused else { return }
@@ -246,6 +257,7 @@ struct TalkScreen: View {
             .padding(.horizontal, 32)
             .accessibilityAddTraits(.isHeader)
             .fixedSize(horizontal: false, vertical: true)
+            .modifier(Clears(handoff: handoff))
     }
 
     private var controls: some View {
@@ -282,6 +294,7 @@ struct TalkScreen: View {
         .frame(maxWidth: 320)
         .padding(.horizontal, 20)
         .padding(.bottom, 8)
+        .modifier(Clears(handoff: handoff))
     }
 
     private func logCaptureError(_ error: Error) {
@@ -323,11 +336,46 @@ struct TalkScreen: View {
         }
     }
 
-    /** Done: the loader comes up and the recording is saved straight away, underneath it. */
+    /**
+     * Done: the recording is saved straight away, underneath what comes next.
+     * Welcome's first recording gets the loader, then setup and its own reveal;
+     * every other one ends on the coin.
+     */
     private func beginSettling() {
         loadingStarted = .now
-        withAnimation(.easeOut(duration: 0.25)) { phase = .settling }
         saveRecording()
+        if onWelcomeRecording != nil {
+            withAnimation(.easeOut(duration: 0.25)) { phase = .settling }
+        } else if phase == .talking {
+            handOff()
+        } else {
+            withAnimation(.easeOut(duration: 0.25)) { phase = .coin }
+        }
+    }
+
+    /**
+     * Tick → coin. What you said goes up, and comes back down as the pour:
+     * the controls clear, the voice squashes (anticipation), then stretches
+     * and is pulled off the top. The coin moment opens on bare paper and its
+     * pour falls in from that same edge.
+     */
+    private func handOff() {
+        if reduceMotion {
+            withAnimation(.easeOut(duration: 0.25)) { handoff = .lift }
+            Task {
+                try? await Task.sleep(for: .seconds(0.25))
+                if handoff == .lift { phase = .coin }
+            }
+            return
+        }
+        withAnimation(.easeOut(duration: 0.12)) { handoff = .gather }
+        Task {
+            try? await Task.sleep(for: .seconds(0.12))
+            guard handoff == .gather else { return }
+            withAnimation(.easeIn(duration: 0.3)) { handoff = .lift }
+            try? await Task.sleep(for: .seconds(0.3))
+            if handoff == .lift { phase = .coin }
+        }
     }
 
     private func saveRecording() {
@@ -360,6 +408,7 @@ struct TalkScreen: View {
                     try? FileManager.default.removeItem(at: draft.url)
                     self.draft = nil
                     self.generator = nil
+                    handoff = .none
                     phase = .talking
                 }
                 recordingError = error.localizedDescription
@@ -382,6 +431,41 @@ struct TalkScreen: View {
     static func clock(_ t: Double) -> String {
         let s = Int(t)
         return "\(s / 60):\(String(format: "%02d", s % 60))"
+    }
+}
+
+/** Talk's clock, question and controls clear out of the way as the voice lifts. */
+private struct Clears: ViewModifier {
+    let handoff: TalkScreen.Handoff
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(handoff == .none ? 1 : 0)
+            .offset(y: handoff == .none ? 0 : 14)
+    }
+}
+
+/** The voice drawing: squashes down, then stretches and is pulled up off the top of the screen. */
+private struct Lifts: ViewModifier {
+    let handoff: TalkScreen.Handoff
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if reduceMotion {
+            content.opacity(handoff == .none ? 1 : 0)
+        } else {
+            content
+                .scaleEffect(x: scale.width, y: scale.height, anchor: .bottom)
+                .offset(y: handoff == .lift ? -1200 : 0)
+        }
+    }
+
+    private var scale: CGSize {
+        switch handoff {
+        case .none: CGSize(width: 1, height: 1)
+        case .gather: CGSize(width: 1.08, height: 0.86)
+        case .lift: CGSize(width: 0.4, height: 1.6)
+        }
     }
 }
 

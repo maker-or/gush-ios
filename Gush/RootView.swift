@@ -35,7 +35,12 @@ struct RootView: View {
     /** the very first welcome: drawn over home from the first frame, not slid up as a sheet */
     @State private var firstRun: Bool
 
-    enum Route: Hashable { case profile, appIcon, performance }
+    enum Route: Hashable {
+        case profile, appIcon, performance
+        #if DEBUG
+        case coinMoment
+        #endif
+    }
 
     private enum WelcomeAction: Equatable {
         case reveal(Int)
@@ -241,6 +246,10 @@ struct RootView: View {
                     AppIconScreen()
                 case .performance:
                     PerformanceScreen()
+                #if DEBUG
+                case .coinMoment:
+                    CoinMomentScreen()
+                #endif
                 }
             }
         }
