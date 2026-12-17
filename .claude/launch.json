@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "animation-exploration",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "--cwd=/Users/harshithpasupuleti/code/gush-ios/animation-exploration",
+        "run",
+        "dev",
+        "--port",
+        "8080",
+        "--no-open"
+      ],
+      "port": 8080
+    }
+  ]
+}

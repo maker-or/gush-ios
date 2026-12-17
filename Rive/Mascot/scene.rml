@@ -1,0 +1,721 @@
+<Rive version="1" kind="fragment">
+  <Artboard width="720" height="900" name="Mascot" id="0:2" defaultStateMachineId="0:7" styleId="0:5">
+    <LayoutComponentStyle id="0:5" />
+    <RootBone name="Feet" x="350" y="840" length="40" id="0:40" />
+    <RootBone name="Belly" x="350" y="700" length="40" id="0:41" />
+    <RootBone name="Head" x="350" y="360" length="40" id="0:42" />
+    <RootBone name="Tail" x="524" y="730" length="40" id="0:43" />
+    <RootBone name="Left ear" x="230" y="123" length="40" id="0:44" />
+    <RootBone name="Right ear" x="410" y="110" length="40" id="0:45" />
+    <Image x="360" y="450" name="Cat" id="0:10" assetId="0:60">
+      <Mesh triangleIndexBytes="AAENAA0MAQIOAQ4NAgMPAg8OAwQQAxAPBAURBBEQBQYSBRIRBgcTBhMSBwgUBxQTCAkVCBUUCQoWCRYVCgsXChcWDA0ZDBkYDQ4aDRoZDg8bDhsaDxAcDxwbEBEdEB0cERIeER4dEhMfEh8eExQgEyAfFBUhFCEgFRYiFSIhFhcjFiMiGBklGCUkGRomGSYlGhsnGicmGxwoGygnHB0pHCkoHR4qHSopHh8rHisqHyAsHywrICEtIC0sISIuIS4tIiMvIi8uJCUxJDEwJSYyJTIxJiczJjMyJyg0JzQzKCk1KDU0KSo2KTY1Kis3Kjc2Kyw4Kzg3LC05LDk4LS46LTo5Li87Ljs6MDE9MD08MTI+MT49MjM/Mj8+MzRAM0A/NDVBNEFANTZCNUJBNjdDNkNCNzhEN0RDODlFOEVEOTpGOUZFOjtHOkdGPD1JPElIPT5KPUpJPj9LPktKP0BMP0xLQEFNQE1MQUJOQU5NQkNPQk9OQ0RQQ1BPREVRRFFQRUZSRVJRRkdTRlNSSElVSFVUSUpWSVZVSktXSldWS0xYS1hXTE1ZTFlYTU5aTVpZTk9bTltaT1BcT1xbUFFdUF1cUVJeUV5dUlNfUl9eVFVhVGFgVVZiVWJhVldjVmNiV1hkV2RjWFllWGVkWVpmWWZlWltnWmdmW1xoW2hnXF1pXGloXV5qXWppXl9rXmtqYGFtYG1sYWJuYW5tYmNvYm9uY2RwY3BvZGVxZHFwZWZyZXJxZmdzZnNyZ2h0Z3RzaGl1aHV0aWp2aXZ1amt3and2bG15bHl4bW56bXp5bm97bnt6b3B8b3x7cHF9cH18cXJ+cX59cnN/cn9+c3SAAXOAAX90dYEBdIEBgAF1doIBdYIBgQF2d4MBdoMBggF4eYUBeIUBhAF5eoYBeYYBhQF6e4cBeocBhgF7fIgBe4gBhwF8fYkBfIkBiAF9fooBfYoBiQF+f4sBfosBigF/gAGMAX+MAYsBgAGBAY0BgAGNAYwBgQGCAY4BgQGOAY0BggGDAY8BggGPAY4B">
+        <MeshVertex x="-324" y="-404" u="0.000000" v="0.000000">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-204" y="-404" u="0.185185" v="0.000000">
+          <Weight values="255" indices="5" />
+        </MeshVertex>
+        <MeshVertex x="-154" y="-404" u="0.262346" v="0.000000">
+          <Weight values="255" indices="5" />
+        </MeshVertex>
+        <MeshVertex x="-94" y="-404" u="0.354938" v="0.000000">
+          <Weight values="255" indices="5" />
+        </MeshVertex>
+        <MeshVertex x="-14" y="-404" u="0.478395" v="0.000000">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="26" y="-404" u="0.540123" v="0.000000">
+          <Weight values="255" indices="6" />
+        </MeshVertex>
+        <MeshVertex x="76" y="-404" u="0.617284" v="0.000000">
+          <Weight values="255" indices="6" />
+        </MeshVertex>
+        <MeshVertex x="136" y="-404" u="0.709877" v="0.000000">
+          <Weight values="255" indices="6" />
+        </MeshVertex>
+        <MeshVertex x="166" y="-404" u="0.756173" v="0.000000">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="196" y="-404" u="0.802469" v="0.000000">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="246" y="-404" u="0.879630" v="0.000000">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="324" y="-404" u="1.000000" v="0.000000">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-324" y="-354" u="0.000000" v="0.061881">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-204" y="-354" u="0.185185" v="0.061881">
+          <Weight values="255" indices="5" />
+        </MeshVertex>
+        <MeshVertex x="-154" y="-354" u="0.262346" v="0.061881">
+          <Weight values="255" indices="5" />
+        </MeshVertex>
+        <MeshVertex x="-94" y="-354" u="0.354938" v="0.061881">
+          <Weight values="255" indices="5" />
+        </MeshVertex>
+        <MeshVertex x="-14" y="-354" u="0.478395" v="0.061881">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="26" y="-354" u="0.540123" v="0.061881">
+          <Weight values="255" indices="6" />
+        </MeshVertex>
+        <MeshVertex x="76" y="-354" u="0.617284" v="0.061881">
+          <Weight values="255" indices="6" />
+        </MeshVertex>
+        <MeshVertex x="136" y="-354" u="0.709877" v="0.061881">
+          <Weight values="255" indices="6" />
+        </MeshVertex>
+        <MeshVertex x="166" y="-354" u="0.756173" v="0.061881">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="196" y="-354" u="0.802469" v="0.061881">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="246" y="-354" u="0.879630" v="0.061881">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="324" y="-354" u="1.000000" v="0.061881">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-324" y="-319" u="0.000000" v="0.105198">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-204" y="-319" u="0.185185" v="0.105198">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-154" y="-319" u="0.262346" v="0.105198">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-94" y="-319" u="0.354938" v="0.105198">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-14" y="-319" u="0.478395" v="0.105198">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="26" y="-319" u="0.540123" v="0.105198">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="76" y="-319" u="0.617284" v="0.105198">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="136" y="-319" u="0.709877" v="0.105198">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="166" y="-319" u="0.756173" v="0.105198">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="196" y="-319" u="0.802469" v="0.105198">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="246" y="-319" u="0.879630" v="0.105198">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="324" y="-319" u="1.000000" v="0.105198">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-324" y="-279" u="0.000000" v="0.154703">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-204" y="-279" u="0.185185" v="0.154703">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-154" y="-279" u="0.262346" v="0.154703">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-94" y="-279" u="0.354938" v="0.154703">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-14" y="-279" u="0.478395" v="0.154703">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="26" y="-279" u="0.540123" v="0.154703">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="76" y="-279" u="0.617284" v="0.154703">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="136" y="-279" u="0.709877" v="0.154703">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="166" y="-279" u="0.756173" v="0.154703">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="196" y="-279" u="0.802469" v="0.154703">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="246" y="-279" u="0.879630" v="0.154703">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="324" y="-279" u="1.000000" v="0.154703">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-324" y="-154" u="0.000000" v="0.309406">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-204" y="-154" u="0.185185" v="0.309406">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-154" y="-154" u="0.262346" v="0.309406">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-94" y="-154" u="0.354938" v="0.309406">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-14" y="-154" u="0.478395" v="0.309406">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="26" y="-154" u="0.540123" v="0.309406">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="76" y="-154" u="0.617284" v="0.309406">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="136" y="-154" u="0.709877" v="0.309406">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="166" y="-154" u="0.756173" v="0.309406">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="196" y="-154" u="0.802469" v="0.309406">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="246" y="-154" u="0.879630" v="0.309406">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="324" y="-154" u="1.000000" v="0.309406">
+          <Weight values="255" indices="3" />
+        </MeshVertex>
+        <MeshVertex x="-324" y="-54" u="0.000000" v="0.433168">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-204" y="-54" u="0.185185" v="0.433168">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-154" y="-54" u="0.262346" v="0.433168">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-94" y="-54" u="0.354938" v="0.433168">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-14" y="-54" u="0.478395" v="0.433168">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="26" y="-54" u="0.540123" v="0.433168">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="76" y="-54" u="0.617284" v="0.433168">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="136" y="-54" u="0.709877" v="0.433168">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="166" y="-54" u="0.756173" v="0.433168">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="196" y="-54" u="0.802469" v="0.433168">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="246" y="-54" u="0.879630" v="0.433168">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="324" y="-54" u="1.000000" v="0.433168">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-324" y="66" u="0.000000" v="0.581683">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-204" y="66" u="0.185185" v="0.581683">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-154" y="66" u="0.262346" v="0.581683">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-94" y="66" u="0.354938" v="0.581683">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-14" y="66" u="0.478395" v="0.581683">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="26" y="66" u="0.540123" v="0.581683">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="76" y="66" u="0.617284" v="0.581683">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="136" y="66" u="0.709877" v="0.581683">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="166" y="66" u="0.756173" v="0.581683">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="196" y="66" u="0.802469" v="0.581683">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="246" y="66" u="0.879630" v="0.581683">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="324" y="66" u="1.000000" v="0.581683">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-324" y="161" u="0.000000" v="0.699257">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-204" y="161" u="0.185185" v="0.699257">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-154" y="161" u="0.262346" v="0.699257">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-94" y="161" u="0.354938" v="0.699257">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-14" y="161" u="0.478395" v="0.699257">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="26" y="161" u="0.540123" v="0.699257">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="76" y="161" u="0.617284" v="0.699257">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="136" y="161" u="0.709877" v="0.699257">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="166" y="161" u="0.756173" v="0.699257">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="196" y="161" u="0.802469" v="0.699257">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="246" y="161" u="0.879630" v="0.699257">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="324" y="161" u="1.000000" v="0.699257">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-324" y="206" u="0.000000" v="0.754950">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-204" y="206" u="0.185185" v="0.754950">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-154" y="206" u="0.262346" v="0.754950">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-94" y="206" u="0.354938" v="0.754950">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-14" y="206" u="0.478395" v="0.754950">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="26" y="206" u="0.540123" v="0.754950">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="76" y="206" u="0.617284" v="0.754950">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="136" y="206" u="0.709877" v="0.754950">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="166" y="206" u="0.756173" v="0.754950">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="196" y="206" u="0.802469" v="0.754950">
+          <Weight values="255" indices="4" />
+        </MeshVertex>
+        <MeshVertex x="246" y="206" u="0.879630" v="0.754950">
+          <Weight values="255" indices="4" />
+        </MeshVertex>
+        <MeshVertex x="324" y="206" u="1.000000" v="0.754950">
+          <Weight values="255" indices="4" />
+        </MeshVertex>
+        <MeshVertex x="-324" y="266" u="0.000000" v="0.829208">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-204" y="266" u="0.185185" v="0.829208">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-154" y="266" u="0.262346" v="0.829208">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-94" y="266" u="0.354938" v="0.829208">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="-14" y="266" u="0.478395" v="0.829208">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="26" y="266" u="0.540123" v="0.829208">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="76" y="266" u="0.617284" v="0.829208">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="136" y="266" u="0.709877" v="0.829208">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="166" y="266" u="0.756173" v="0.829208">
+          <Weight values="255" indices="2" />
+        </MeshVertex>
+        <MeshVertex x="196" y="266" u="0.802469" v="0.829208">
+          <Weight values="255" indices="4" />
+        </MeshVertex>
+        <MeshVertex x="246" y="266" u="0.879630" v="0.829208">
+          <Weight values="255" indices="4" />
+        </MeshVertex>
+        <MeshVertex x="324" y="266" u="1.000000" v="0.829208">
+          <Weight values="255" indices="4" />
+        </MeshVertex>
+        <MeshVertex x="-324" y="336" u="0.000000" v="0.915842">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="-204" y="336" u="0.185185" v="0.915842">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="-154" y="336" u="0.262346" v="0.915842">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="-94" y="336" u="0.354938" v="0.915842">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="-14" y="336" u="0.478395" v="0.915842">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="26" y="336" u="0.540123" v="0.915842">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="76" y="336" u="0.617284" v="0.915842">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="136" y="336" u="0.709877" v="0.915842">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="166" y="336" u="0.756173" v="0.915842">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="196" y="336" u="0.802469" v="0.915842">
+          <Weight values="255" indices="4" />
+        </MeshVertex>
+        <MeshVertex x="246" y="336" u="0.879630" v="0.915842">
+          <Weight values="255" indices="4" />
+        </MeshVertex>
+        <MeshVertex x="324" y="336" u="1.000000" v="0.915842">
+          <Weight values="255" indices="4" />
+        </MeshVertex>
+        <MeshVertex x="-324" y="404" u="0.000000" v="1.000000">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="-204" y="404" u="0.185185" v="1.000000">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="-154" y="404" u="0.262346" v="1.000000">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="-94" y="404" u="0.354938" v="1.000000">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="-14" y="404" u="0.478395" v="1.000000">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="26" y="404" u="0.540123" v="1.000000">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="76" y="404" u="0.617284" v="1.000000">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="136" y="404" u="0.709877" v="1.000000">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="166" y="404" u="0.756173" v="1.000000">
+          <Weight values="255" indices="1" />
+        </MeshVertex>
+        <MeshVertex x="196" y="404" u="0.802469" v="1.000000">
+          <Weight values="255" indices="4" />
+        </MeshVertex>
+        <MeshVertex x="246" y="404" u="0.879630" v="1.000000">
+          <Weight values="255" indices="4" />
+        </MeshVertex>
+        <MeshVertex x="324" y="404" u="1.000000" v="1.000000">
+          <Weight values="255" indices="4" />
+        </MeshVertex>
+        <Skin tx="360" ty="450">
+          <Tendon boneId="0:40" tx="350" ty="840" />
+          <Tendon boneId="0:41" tx="350" ty="700" />
+          <Tendon boneId="0:42" tx="350" ty="360" />
+          <Tendon boneId="0:43" tx="524" ty="730" />
+          <Tendon boneId="0:44" tx="230" ty="123" />
+          <Tendon boneId="0:45" tx="410" ty="110" />
+        </Skin>
+      </Mesh>
+    </Image>
+    <StateMachine name="Mascot" id="0:7">
+      <StateMachineBool name="listening" id="0:30" />
+      <StateMachineListenerSingle targetId="0:10" listenerTypeValue="down">
+        <ListenerBoolChange inputId="0:30" value="1" />
+      </StateMachineListenerSingle>
+      <StateMachineListenerSingle targetId="0:10" listenerTypeValue="up">
+        <ListenerBoolChange inputId="0:30" value="0" />
+      </StateMachineListenerSingle>
+      <StateMachineListenerSingle targetId="0:10" listenerTypeValue="exit">
+        <ListenerBoolChange inputId="0:30" value="0" />
+      </StateMachineListenerSingle>
+      <StateMachineLayer name="Attention">
+        <AnyState />
+        <ExitState />
+        <EntryState>
+          <StateTransition stateToId="0:12" />
+        </EntryState>
+        <AnimationState animationId="0:20" id="0:12">
+          <StateTransition stateToId="0:13" duration="180">
+            <TransitionBoolCondition inputId="0:30" opValue="equal" />
+          </StateTransition>
+        </AnimationState>
+        <AnimationState animationId="0:21" id="0:13">
+          <StateTransition stateToId="0:12" duration="320">
+            <TransitionBoolCondition inputId="0:30" opValue="notEqual" />
+          </StateTransition>
+        </AnimationState>
+      </StateMachineLayer>
+    </StateMachine>
+    <LinearAnimation name="Idle" id="0:20" duration="240" loopValue="loop">
+      <KeyedObject objectId="0:41">
+        <KeyedProperty property="y">
+          <KeyFrameDouble frame="0" value="700" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="120" value="691" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="240" value="700" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:42">
+        <KeyedProperty property="y">
+          <KeyFrameDouble frame="0" value="360" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="120" value="351" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="240" value="360" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+        </KeyedProperty>
+        <KeyedProperty property="rotation">
+          <KeyFrameDouble frame="0" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="120" value="0.018" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="240" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:43">
+        <KeyedProperty property="rotation">
+          <KeyFrameDouble frame="0" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="60" value="-0.17" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="120" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="180" value="0.12" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="240" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:44">
+        <KeyedProperty property="y">
+          <KeyFrameDouble frame="0" value="123" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="120" value="114" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="240" value="123" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+        </KeyedProperty>
+        <KeyedProperty property="rotation">
+          <KeyFrameDouble frame="0" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="40" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="80" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="120" value="0.14" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="160" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="200" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="240" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:45">
+        <KeyedProperty property="y">
+          <KeyFrameDouble frame="0" value="110" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="120" value="101" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="240" value="110" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+        </KeyedProperty>
+        <KeyedProperty property="rotation">
+          <KeyFrameDouble frame="0" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="40" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="80" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="120" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="160" value="-0.13" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="200" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="240" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+    <LinearAnimation name="Listening" id="0:21" duration="240" loopValue="loop">
+      <KeyedObject objectId="0:41">
+        <KeyedProperty property="y">
+          <KeyFrameDouble frame="0" value="700" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="120" value="691" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="240" value="700" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:42">
+        <KeyedProperty property="y">
+          <KeyFrameDouble frame="0" value="370" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="120" value="366" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="240" value="370" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+        </KeyedProperty>
+        <KeyedProperty property="rotation">
+          <KeyFrameDouble frame="0" value="-0.09" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="120" value="-0.065" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="240" value="-0.09" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:43">
+        <KeyedProperty property="rotation">
+          <KeyFrameDouble frame="0" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="60" value="-0.17" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="120" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="180" value="0.12" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="240" value="0" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:44">
+        <KeyedProperty property="y">
+          <KeyFrameDouble frame="0" value="133" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="120" value="129" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="240" value="133" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+        </KeyedProperty>
+        <KeyedProperty property="rotation">
+          <KeyFrameDouble frame="0" value="-0.25" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="120" value="-0.12" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="240" value="-0.25" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:45">
+        <KeyedProperty property="y">
+          <KeyFrameDouble frame="0" value="114" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="120" value="110" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="240" value="114" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+        </KeyedProperty>
+        <KeyedProperty property="rotation">
+          <KeyFrameDouble frame="0" value="0.19" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="120" value="0.12" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+          <KeyFrameDouble frame="240" value="0.19" interpolationType="cubic">
+            <CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1" />
+          </KeyFrameDouble>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+  <ImageAsset file="Mascot.png" name="Mascot" id="0:60" />
+</Rive>
