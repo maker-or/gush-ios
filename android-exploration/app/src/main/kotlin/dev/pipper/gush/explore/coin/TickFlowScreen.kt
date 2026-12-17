@@ -78,9 +78,10 @@ import kotlin.math.sin
  *     that it's just wood: the lid's boards come down from the top, the body's rise from the
  *     bottom, and they shut together across the middle on the gold band. The lock pops in from
  *     outside the phone, from us, onto the wood. Then the view slowly pulls back to show the whole
- *     chest, exactly as Home draws it. The ring sweeps round it and the clock rolls up to 2:00:00
- *     and counts down. The words: your thoughts, sealed in; your sticker is ready to peel in 2
- *     hours. Then Continue.
+ *     chest, exactly as Home draws it. The ring sweeps round it and the clock rolls up, lands
+ *     on a small-lettered 2h : 00m, sticks there a couple of seconds, then a sharp tick and
+ *     the ring starts going down as the countdown runs. The words: your thoughts are sealed
+ *     & safe, yours alone to open. Then Continue.
  *  3. Reward: Continue clears the screen and the pour falls in; the moment ends on the coin.
  *     Tap anywhere once it has settled to talk again.
  */
@@ -107,6 +108,8 @@ internal object Flow {
     val ZOOMED get() = ZOOM + zoomLen
     val RING_IN get() = ZOOMED + 0.05 // the ring sweeps on, the clock rolling up with it
     val RING_DONE get() = RING_IN + 0.9
+    const val TWO_HOUR_HOLD = 2.0 // how long "2h : 00m" sticks there, ring full, before the countdown resumes
+    val DRAIN_START get() = RING_DONE + TWO_HOUR_HOLD // the tick+haptic lands here; the ring starts going down and the timer starts ticking
     val WORDS get() = ZOOMED - 0.2 // the headline
     val BODY get() = RING_DONE // the line under the clock
     val BUTTON get() = RING_DONE + 0.25 // and Continue
@@ -114,9 +117,9 @@ internal object Flow {
     const val RING_POP = 210.0 / 124.0 // the dial here, against Home's
 
     const val COVERED = 2.45 // remove the seal only under solid cloud
-    const val CHARGE = COVERED + 0.90
+    const val CHARGE = COVERED + 0.12
     const val COMPRESS = CHARGE + 4.0
-    const val RELEASE = COMPRESS + 0.20
+    const val RELEASE = COMPRESS + 1.25
     const val LAUNCHED = RELEASE + 0.12
     // The beam spends about a second accelerating above the viewport.
     const val COIN = RELEASE - 0.96
@@ -135,7 +138,7 @@ internal object Flow {
         else -> RELEASE + FLIGHT + (t - CMTime.IMPACT) / CMTime.PACE
     }
     fun charge(out: Double) = remap(out, CHARGE, COMPRESS)
-    fun compression(out: Double) = easeOutCubic(remap(out, COMPRESS, RELEASE))
+    fun compression(out: Double) = easeInOutQuad(remap(out, COMPRESS, RELEASE))
     fun launch(out: Double) = easeOutCubic(remap(out, RELEASE, LAUNCHED))
     const val WAIT_SECONDS = 2 * 60 * 60 // the sticker unlocks after two hours
 
@@ -234,7 +237,7 @@ fun TickFlowScreen(go: (Screen) -> Unit) {
             .fillMaxSize()
             .background(Paper)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                if (stage == Stage.Reward && coinT >= CMTime.TOTAL) restart()
+                if (stage == Stage.Reward && coinT >= CMTime.COIN_LAND + 0.45) restart()
             },
     ) {
         // 1. the recording screen (swallowed, piece by piece, once you press the tick)
@@ -282,14 +285,20 @@ fun TickFlowScreen(go: (Screen) -> Unit) {
             stage = Stage.Reward
         }
 
-        if (stage != Stage.Reward || out < Flow.COVERED || coinT >= CMTime.COIN_LAND) {
-            ScreenMenu(Screen.Flow, go, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(10.dp))
+        val menuAlpha = if (stage == Stage.Reward && out >= Flow.COVERED) {
+            easeOutCubic(remap(coinT, CMTime.COIN_LAND, CMTime.COIN_LAND + 0.35)).toFloat()
+        } else 1f
+        if (menuAlpha > 0.01f) {
+            ScreenMenu(
+                Screen.Flow, go,
+                Modifier.align(Alignment.TopStart).statusBarsPadding().padding(10.dp).graphicsLayer { alpha = menuAlpha },
+            )
         }
 
         // 3. The clouds hide the handoff. The beam draws over them in the same frame.
         if (stage == Stage.Reward) {
             Canvas(Modifier.fillMaxSize()) {
-                if (out >= Flow.COVERED) drawPodium(coinT)
+                if (out >= Flow.COVERED) drawPodium(coinT, sceneShakeOffset(coinT, ambient, size.minDimension / BEAM_DESIGN))
                 if (gas != null) gas(this, out, coinT) else drawCloudWake(out, coinT)
                 if (out >= Flow.COVERED) {
                     if (gas == null) drawVapor(coinT, front = false)
@@ -362,13 +371,24 @@ internal fun DrawScope.drawSeal(since: Double, ambient: Double) {
                 lk < 1 -> lerp(Flow.lockFrom, 1.0, easeInCubic(lk))
                 else -> 1 + 0.06 * sin(remap(since, Flow.LOCKED, Flow.LOCKED + 0.25) * PI) * (1 - remap(since, Flow.LOCKED, Flow.LOCKED + 0.25))
             }
+            // the clock freezes while "2h : 00m" is shown; after the hold it resumes and the
+            // ring starts going down with the real remaining fraction
+            val ringEase = easeInOutCubic(remap(since, Flow.RING_IN, Flow.RING_DONE))
+            val clockSince = if (since <= Flow.DRAIN_START) since
+                else Flow.RING_DONE + (since - Flow.DRAIN_START)
+            val clockRemaining = Flow.WAIT_SECONDS - clockSince
             fun dial(withLock: Boolean) = drawDial(
                 centre = Offset(c.x, c.y + shake),
                 pop = pop.toFloat(),
-                sweep = easeInOutCubic(remap(since, Flow.RING_IN, Flow.RING_DONE)) * left(since),
+                sweep = ringEase * left(clockSince),
                 textAlpha = easeOutCubic(remap(since, Flow.RING_IN, Flow.RING_IN + 0.2)).toFloat(),
-                time = if (since < Flow.RING_DONE) clockTime(remaining * easeInOutCubic(remap(since, Flow.RING_IN, Flow.RING_DONE)))
-                    else clockTime(remaining),
+                // after the tick, floor the minutes so it drops straight to 1h : 59m: with no
+                // seconds shown, rounding up would sit on 2h : 00m for a minute with no visible change
+                time = when {
+                    since < Flow.RING_DONE -> clockHM(remaining * ringEase)
+                    since < Flow.DRAIN_START -> clockHM(clockRemaining)
+                    else -> clockHM(clockRemaining, roundUp = false)
+                },
                 note = "", noteAlpha = 0f,
                 glint = if (glintAt in 0.0..1.0) glintAt.toFloat() else -1f,
                 tickPulse = 0f, // no pulse each second: it sits still
@@ -395,23 +415,20 @@ internal fun SealWords(since: Double, continueEnabled: Boolean, onContinue: () -
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val chestY = maxHeight * Flow.CHEST_Y
         Column(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(top = 56.dp),
+            // sits just above the ring (its top is 105dp above the chest's centre), not stranded at the screen's top
+            Modifier.fillMaxWidth().padding(top = chestY - 205.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // first: what you said is safe
             Text("Today's thoughts are", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = rises(Flow.WORDS))
-            Text("sealed & safe \uD83D\uDD12", color = RingTop, fontSize = 36.sp, fontWeight = FontWeight.Black, modifier = rises(Flow.WORDS + 0.12))
+            Text("sealed & safe", color = RingTop, fontSize = 36.sp, fontWeight = FontWeight.Black, modifier = rises(Flow.WORDS + 0.12))
         }
         Text(
             buildAnnotatedString {
-                // then: this same chest opens, and there's a sticker inside
-                withStyle(SpanStyle(color = Muted)) { append("Come back and ") }
-                withStyle(SpanStyle(color = Ink, fontWeight = FontWeight.Black)) { append("open this chest") }
-                withStyle(SpanStyle(color = Muted)) { append("\nin ") }
-                withStyle(SpanStyle(color = Ink, fontWeight = FontWeight.Black)) { append("2 hours") }
-                withStyle(SpanStyle(color = Muted)) { append(". A ") }
-                withStyle(SpanStyle(color = RingTop, fontWeight = FontWeight.Black)) { append("sticker") }
-                withStyle(SpanStyle(color = Muted)) { append(" is waiting \u2728") }
+                // then: yours alone, and it'll wait here. No time or sticker here: the timer
+                // above already says when, and they already know about the sticker.
+                withStyle(SpanStyle(color = Ink, fontWeight = FontWeight.Black)) { append("Only you") }
+                withStyle(SpanStyle(color = Muted)) { append(" can open this.\nIt'll be here when you come back.") }
             },
             fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp)
@@ -490,6 +507,13 @@ private fun CoinWords(coinT: Double, done: Int, of: Int) {
             },
             fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = rises(start + 0.16),
         )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Tap anywhere to talk again",
+            color = Color(0xFF48213F).copy(alpha = 0.55f),
+            fontSize = 13.sp, fontWeight = FontWeight.Medium,
+            modifier = rises(CMTime.COIN_LAND + 0.55),
+        )
     }
 }
 
@@ -504,10 +528,12 @@ private fun left(since: Double) = (Flow.WAIT_SECONDS - since) / Flow.WAIT_SECOND
 
 private fun easeInOutCubic(t: Double) = if (t < 0.5) 4 * t * t * t else 1 - (-2 * t + 2).let { it * it * it } / 2
 
-/** The countdown, live to the second. */
-private fun clockTime(remaining: Double): String {
-    val s = kotlin.math.ceil(remaining.coerceAtLeast(0.0)).toInt()
-    return "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60)
+/** The time as "2h : 00m" (small h/m, spaced colon), in whole minutes. No seconds.
+ *  Rounded up while it sticks at 2h : 00m; rounded down once running, so it reads 1h : 59m at the tick. */
+private fun clockHM(remaining: Double, roundUp: Boolean = true): String {
+    val minutes = remaining.coerceAtLeast(0.0) / 60
+    val totalMinutes = (if (roundUp) kotlin.math.ceil(minutes) else kotlin.math.floor(minutes)).toInt()
+    return "%dh : %02dm".format(totalMinutes / 60, totalMinutes % 60)
 }
 
 private fun DrawScope.drawDial(
@@ -635,16 +661,29 @@ private fun DrawScope.drawDial(
             }, ChestInk.copy(alpha = 0.85f))
         }
     }
-    // the time, in the ring's gap, level with its two ends
+    // the time, in the ring's gap, level with its two ends; letters (the h and m of
+    // "2h : 00m") are drawn smaller than the digits, on the same baseline
     if (textAlpha > 0f) {
         val paint = android.graphics.Paint().apply {
             isAntiAlias = true
-            textAlign = android.graphics.Paint.Align.CENTER
             textSize = 30.sp.toPx() * pop
             typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 900, false)
             color = android.graphics.Color.argb((textAlpha * 255).toInt(), 0xA8, 0x54, 0x29)
         }
-        drawContext.canvas.nativeCanvas.drawText(time, centre.x, centre.y + ring / 2 + paint.textSize * 0.32f, paint)
+        val small = android.graphics.Paint(paint).apply { textSize = paint.textSize * 0.62f }
+        val runs = ArrayList<Pair<String, android.graphics.Paint>>()
+        for (ch in time) {
+            val p = if (ch.isLetter()) small else paint
+            val last = runs.lastOrNull()
+            if (last != null && last.second === p) runs[runs.lastIndex] = (last.first + ch) to p
+            else runs += (ch.toString() to p)
+        }
+        var x = centre.x - runs.sumOf { (text, p) -> p.measureText(text).toDouble() }.toFloat() / 2
+        val y = centre.y + ring / 2 + paint.textSize * 0.32f
+        for ((text, p) in runs) {
+            drawContext.canvas.nativeCanvas.drawText(text, x, y, p)
+            x += p.measureText(text)
+        }
     }
     // and in words, just under it
     if (noteAlpha > 0f) {

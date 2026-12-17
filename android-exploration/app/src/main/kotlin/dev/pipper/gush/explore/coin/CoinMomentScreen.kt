@@ -213,7 +213,7 @@ fun CoinMomentScreen(go: (Screen) -> Unit = {}) {
             if (model.filling) {
                 drawSeal(Flow.BUTTON + 0.5 + model.elapsed, model.elapsed)
             }
-            if (model.podium && !model.filling) drawPodium(model.t)
+            if (model.podium && !model.filling) drawPodium(model.t, sceneShakeOffset(model.t, model.ambient, size.minDimension / BEAM_DESIGN))
             if (model.smoke) {
                 val coin = model.t.coerceAtLeast(0.0)
                 if (gas != null) gas(this, model.elapsed, coin) else drawCloudWake(model.elapsed, coin, model.podium)

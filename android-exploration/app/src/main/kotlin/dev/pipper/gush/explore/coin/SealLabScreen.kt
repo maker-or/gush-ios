@@ -62,7 +62,7 @@ fun SealLabScreen(go: (Screen) -> Unit) {
     var soundOn by remember { mutableStateOf(true) }
     var hold by remember { mutableDoubleStateOf(0.0) }
     val lead = 0.6 // the recording screen on its own for a moment before the tick
-    fun end() = Flow.BUTTON + 0.6
+    fun end() = Flow.DRAIN_START + 2.5 // long enough to see the tick, the countdown resume and the ring start down
     fun replay() { feedback.stop(); t = -lead; hold = 0.0; playing = true }
     LaunchedEffect(Unit) { replay() }
 

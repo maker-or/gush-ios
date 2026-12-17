@@ -40,6 +40,22 @@ import kotlin.math.sqrt
 
 internal const val BEAM_DESIGN = 760.0
 
+internal fun sceneShakeOffset(t: Double, ambient: Double, unit: Double): androidx.compose.ui.geometry.Offset {
+    val T = CMTime
+    val amp = when {
+        t >= T.IMPACT && t < T.IMPACT + 0.16 -> (1 - remap(t, T.IMPACT, T.IMPACT + 0.16)) * 7
+        t >= T.IMPACT && t < T.POUR_END -> lerp(1.0, 5.0, T.intensity(t))
+        t >= T.DRAIN_END && t < T.DRAIN_END + 0.12 -> (1 - remap(t, T.DRAIN_END, T.DRAIN_END + 0.12)) * 4
+        t >= T.COIN_LAND && t < T.COIN_LAND + 0.1 -> (1 - remap(t, T.COIN_LAND, T.COIN_LAND + 0.1)) * 3
+        else -> 0.0
+    }
+    if (amp <= 0.0) return androidx.compose.ui.geometry.Offset.Zero
+    return androidx.compose.ui.geometry.Offset(
+        (sin(ambient * 90) * amp * unit).toFloat(),
+        (cos(ambient * 113) * amp * unit).toFloat(),
+    )
+}
+
 internal fun beamHeadY(t: Double, frameTop: Double) =
     lerp(min(-500.0, frameTop - 120), Choreo.GROUND - 12, easeInCubic(remap(t, CMTime.POUR_START, CMTime.IMPACT)))
 
@@ -259,10 +275,10 @@ class CoinMomentScene(
         // a phone is taller than the square design: start the pour just above the real top edge
         val frameTop = sceneTop(h / scale, podium)
         visibleTop = frameTop
-        columnTop = min(-560.0, frameTop - 180)
-        val s = if (shake) shakeAmount(t) else 0.0
-        val ox = w / 2 + sin(ambient * 90) * s * scale
-        val oy = -frameTop * scale + cos(ambient * 113) * s * scale
+        columnTop = min(-560.0, frameTop - 300)
+        val shakePx = if (shake) sceneShakeOffset(t, ambient, scale) else androidx.compose.ui.geometry.Offset.Zero
+        val ox = w / 2 + shakePx.x
+        val oy = -frameTop * scale + shakePx.y
 
         if (paintPaper) scope.drawRect(paper)
         scope.withTransform({
@@ -271,13 +287,31 @@ class CoinMomentScene(
         }) {
             this@CoinMomentScene.scope = this
             if (podium && t >= CMTime.IMPACT && t < CMTime.DRAIN_END) {
-                // Shake the beam while its foot remains fixed on the podium surface.
-                val contact = ((h * PODIUM_Y - oy) / scale).toFloat()
-                clipRect(-2000f, visibleTop.toFloat() - 40f, 2000f, contact) { drawColumn() }
+                // Podium and beam share the same shake offset, so contact stays locked at GROUND - 8.
+                clipRect(-2000f, visibleTop.toFloat() - 40f, 2000f, Choreo.GROUND.toFloat() - 8f) { drawColumn() }
             } else drawColumn()
-            if (t < CMTime.DRAIN_END) drawCoin() // inside the tail while it falls
+            if (t < CMTime.DRAIN_END) {
+                drawCoin() // inside the beam core while it falls
+                if (head == BeamHead.Comic && colour && t >= CMTime.POUR_END) {
+                    val pose = cloverCoinPose(t, h / min(w, h), podium)
+                    val cy = (Choreo.GROUND - 8 - pose.extent - pose.rise).toFloat()
+                    val sheathFade = (1.0 - easeInQuad(remap(t, CMTime.DRAIN_END - 0.06, CMTime.DRAIN_END))).toFloat()
+                    val r = 68f * pose.scale
+                    if (sheathFade > 0.01f && r > 1f) {
+                        val center = androidx.compose.ui.geometry.Offset(0f, cy)
+                        drawCircle(
+                            Brush.radialGradient(
+                                0f to Color(0xFFE7F9FF).copy(alpha = 0.42f * sheathFade),
+                                0.55f to Color(0xFF61D2FF).copy(alpha = 0.24f * sheathFade),
+                                1f to Color.Transparent,
+                                center = center, radius = r,
+                            ),
+                            r, center,
+                        )
+                    }
+                }
+            }
             if (podium) {
-                drawStrike(t)
                 if (head == BeamHead.Comic && colour && space) drawComicContact(t)
             } else {
                 drawEnergyRing(front = false)
@@ -291,16 +325,7 @@ class CoinMomentScene(
         }
     }
 
-    private fun shakeAmount(t: Double): Double {
-        val T = CMTime
-        return when {
-            t >= T.IMPACT && t < T.IMPACT + 0.16 -> (1 - remap(t, T.IMPACT, T.IMPACT + 0.16)) * 7
-            t >= T.IMPACT && t < T.POUR_END -> lerp(1.0, 5.0, T.intensity(t))
-            t >= T.DRAIN_END && t < T.DRAIN_END + 0.12 -> (1 - remap(t, T.DRAIN_END, T.DRAIN_END + 0.12)) * 4
-            t >= T.COIN_LAND && t < T.COIN_LAND + 0.1 -> (1 - remap(t, T.COIN_LAND, T.COIN_LAND + 0.1)) * 3
-            else -> 0.0
-        }
-    }
+
 
     // ---------- hand-drawn line ----------
 
@@ -980,7 +1005,7 @@ class CoinMomentScene(
 
     private fun drawCoin() {
         if (t < CMTime.POUR_END) return
-        if (colour) return scope.drawCloverCoin(t)
+        if (colour) return scope.drawCloverCoin(t, ambient, podium)
         val (y0, tilt, squash) = coinPose()
         val open = max(0.12, abs(cos(tilt))) // 1 = face-on
         val rx = coinR * (1 + squash * 0.9)

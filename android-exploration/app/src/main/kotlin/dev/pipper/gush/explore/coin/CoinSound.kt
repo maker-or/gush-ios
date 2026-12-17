@@ -49,6 +49,7 @@ class CoinSound(context: Context) {
 
     private val launch = pool.load(context, R.raw.sfx_launch, 1)
     private val charge = pool.load(context, R.raw.sfx_charge_loop, 1)
+    private val podiumBurn = pool.load(context, R.raw.sfx_podium_burn_loop, 1)
     private var chargeStream = 0
     private var pourStream = 0
     private var pourSound = 0
@@ -116,14 +117,18 @@ class CoinSound(context: Context) {
         val T = CMTime
         val live = enabled && advancing
         val energy = out?.let { Flow.charge(it) } ?: 0.0
-        // Let the original pour rise under the charge. Keep its own pitch and gain
-        // untouched, feathering the hum away as the beam accelerates into view.
-        val fade = if (out == null) 1.0 else easeInOutQuad(remap(out, Flow.RELEASE, Flow.RELEASE + 0.32))
-        val gain = easeOutCubic(energy) * (0.22 + 0.55 * energy) * (1 - fade)
-        chargeStream = loop(chargeStream, charge, live && gain > 0,
-            gain, lerp(0.82, 1.68, energy * (0.45 + 0.55 * energy)) +
-                (out?.let { 0.26 * Flow.compression(it) - 0.36 * Flow.launch(it) } ?: 0.0))
-        val pouring = live && t >= T.POUR_START && t < T.IMPACT
+        val fillGain = if (out == null || out >= Flow.CHARGE) 0.0 else 0.08 * easeInOutQuad(remap(out, 0.25, Flow.CHARGE))
+        // Feather a brief breathless dip just before release, matching the 130ms haptic hold.
+        val breath = if (out == null) 1.0 else 1.0 - 0.42 * smoothStep(Flow.RELEASE - 0.13, Flow.RELEASE - 0.04, out)
+        val fade = if (out == null) 1.0 else easeInOutQuad(remap(out, Flow.RELEASE, Flow.RELEASE + 0.12))
+        val chargeGain = easeOutCubic(energy) * (0.22 + 0.55 * energy) * breath
+        val gain = (fillGain + chargeGain) * (1 - fade)
+        val rate = if (out != null && out < Flow.CHARGE) lerp(0.62, 0.82, remap(out, 0.25, Flow.CHARGE))
+        else lerp(0.82, 1.68, energy * (0.45 + 0.55 * energy)) +
+            (out?.let { 0.28 * Flow.compression(it) - 0.36 * Flow.launch(it) } ?: 0.0)
+        chargeStream = loop(chargeStream, charge, live && gain > 0, gain, rate)
+        val visibleStart = if (out != null) Flow.ENTRY else T.POUR_START
+        val pouring = live && t >= visibleStart && t < T.IMPACT
         val u = easeInQuad(remap(t, T.POUR_START, T.IMPACT))
         val sound = if (space) pourSpace else pourWater
         if (sound != pourSound && pourStream != 0) {
@@ -141,11 +146,13 @@ class CoinSound(context: Context) {
         // the churn: heavier and higher as the intensity builds, cut dead at the pour's end
         val churning = live && t >= T.IMPACT && t < T.POUR_END
         val i = T.intensity(t)
-        churnStream = if (podium) loop(churnStream, charge, churning, lerp(0.33, 0.6, i), lerp(0.78, 1.25, i))
+        churnStream = if (podium) loop(churnStream, podiumBurn, churning, lerp(0.36, 0.68, i), lerp(0.86, 1.24, i))
         else loop(churnStream, churn, churning, lerp(0.3, 0.75, i), lerp(0.9, 1.45, i) * slow(speed))
     }
 
     /** Slow motion lowers the loops a little, like a slowed recording, without turning them to mud. */
+    private fun smoothStep(a: Double, b: Double, x: Double) = easeInOutQuad(remap(x, a, b))
+
     private fun slow(speed: Double) = lerp(0.8, 1.0, speed).coerceIn(0.5, 2.0)
 
     private fun loop(stream: Int, sound: Int, on: Boolean, volume: Double, rate: Double): Int {

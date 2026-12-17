@@ -22,7 +22,9 @@ import dev.pipper.gush.explore.R
  *    the move, closest while it's fastest, and one soft click as it comes to rest.
  *  - The clock winds up to two hours: a ratchet, its clicks speeding up and slowing with the
  *    ring, each one a faint texture tick, rising in pitch.
- *  - It's set: two soft wooden notes; one click.
+ *  - It lands on 2h : 00m, sticks there a couple of seconds, then one sharp final ratchet
+ *    tick, louder and higher than the winding clicks, with one click: the ring starts going
+ *    down and the countdown starts running (whole minutes in the "2h : 00m" format, no seconds).
  */
 class SealFeedback(context: Context) {
     private val pool = SoundPool.Builder()
@@ -38,7 +40,6 @@ class SealFeedback(context: Context) {
     private val lock = pool.load(context, R.raw.sfx_seal_lock, 1)
     private val settle = pool.load(context, R.raw.sfx_seal_settle, 1)
     private val wind = pool.load(context, R.raw.sfx_seal_wind, 1)
-    private val set = pool.load(context, R.raw.sfx_seal_set, 1)
 
     private val vibrator: Vibrator? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -83,7 +84,8 @@ class SealFeedback(context: Context) {
             val at = F.RING_IN + (F.RING_DONE - F.RING_IN) * inverseEaseInOutCubic(i / steps.toDouble())
             add(Cue(at, wind, lerp(0.45, 0.8, i / steps.toDouble()), lerp(0.9, 1.35, i / steps.toDouble()), Feel.Texture))
         }
-        add(Cue(F.RING_DONE, set, 0.8, feel = Feel.Click))
+        // after the stick: one sharp tick as the timer starts, then the ring starts going down
+        add(Cue(F.DRAIN_START, wind, 1.0, rate = 1.35, feel = Feel.Click))
     }
 
     private val playing = ArrayList<Int>()

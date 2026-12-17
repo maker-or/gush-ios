@@ -71,6 +71,58 @@ private fun DrawScope.cap(xRadius: Float, yRadius: Float, y: Float, tail: Boolea
     }
 }
 
+/** Tapered comet-plume tail when the beam cuts off and drains from the sky. */
+private fun DrawScope.tailCap(radius: Float, tailLen: Float, back: Float,
+                              layer: Int, t: Double, paint: Color) {
+    val neck = radius * (0.5f - layer * 0.046f)
+    if (neck <= 0.5f || tailLen <= 1f) return
+    val tipY = -tailLen * (1f - layer * 0.11f)
+    withTransform({ translate(0f, back) }) {
+        val plume = Path().apply {
+            moveTo(-neck, 2f)
+            lineTo(-neck, 0f)
+            cubicTo(-neck * 0.86f, tipY * 0.28f, -neck * 0.22f, tipY * 0.68f, 0f, tipY)
+            cubicTo(neck * 0.22f, tipY * 0.68f, neck * 0.86f, tipY * 0.28f, neck, 0f)
+            lineTo(neck, 2f)
+            close()
+        }
+        drawPath(plume, paint)
+        if (layer < 4) {
+            for (side in -1..1 step 2) {
+                val sx = side.toFloat()
+                val flick = (0.08 * sin(t * 44 + side * 1.7 + layer * 0.9)).toFloat()
+                val wisp = Path().apply {
+                    moveTo(sx * neck * 0.98f, 1f)
+                    quadraticTo(sx * neck * 1.08f, tipY * 0.22f, sx * neck * (0.72f + flick * 0.3f), tipY * (0.58f + flick))
+                    lineTo(sx * neck * 0.52f, tipY * 0.38f)
+                    quadraticTo(sx * neck * 0.44f, tipY * 0.66f, sx * neck * 0.14f, tipY * (0.94f - flick * 0.5f))
+                    lineTo(sx * neck * 0.12f, tipY * 0.46f)
+                    close()
+                }
+                drawPath(wisp, paint)
+            }
+        }
+        if (layer == 1 || layer == 3) {
+            val drift = ((t * 5.0 + layer) % 1.0).toFloat()
+            for (side in -1..1 step 2) {
+                val sx = side.toFloat() * neck * (0.34f - 0.12f * layer / 3f)
+                val sy = tipY * (0.92f + 0.38f * drift)
+                val h = tailLen * 0.16f * (1f - drift)
+                if (h > 2f) {
+                    val spark = Path().apply {
+                        moveTo(sx, sy - h)
+                        lineTo(sx + neck * 0.055f, sy)
+                        lineTo(sx, sy + h * 0.5f)
+                        lineTo(sx - neck * 0.055f, sy)
+                        close()
+                    }
+                    drawPath(spark, paint)
+                }
+            }
+        }
+    }
+}
+
 internal fun DrawScope.drawComicBeam(t: Double, flow: Double, top: Double, head: Double) {
     val time = CMTime
     val press = easeOutCubic(remap(t,time.IMPACT,time.IMPACT+0.075)).toFloat()
@@ -78,18 +130,21 @@ internal fun DrawScope.drawComicBeam(t: Double, flow: Double, top: Double, head:
     val start = top.toFloat()
     val length = tip-start
     if (length < 1) return
-    val drain = min(1f,length/390f)
+    val baseDrain = maxOf(0.76f, min(1f, length / 320f))
+    val tailShrink = easeInQuad(remap(t, time.DRAIN_END - 0.06, time.DRAIN_END)).toFloat()
+    val drain = baseDrain * (1f - tailShrink)
     val pulse = (1.0+0.018*sin(t*36)+0.011*sin(t*57)).toFloat()
     val radius = (109f+time.intensity(t).toFloat()*16f)*pulse*drain
     val bottom = tip-radius*(1f-press*0.96f)
-    val back = start+radius
+    val tailLen = min(radius * 2.15f, length * 0.58f)
+    val back = (start + tailLen).coerceAtMost(bottom)
     val endRadius = radius*(1+0.14f*press)
     val depth = radius*(1-0.25f*press)
     for ((layer,paint) in bands.withIndex()) {
         val half = radius*(0.5f-layer*0.046f)
-        drawRect(paint,Offset(-half,back),Size(2*half,bottom-back))
+        if (bottom > back) drawRect(paint,Offset(-half,back),Size(2*half,bottom-back))
         cap(endRadius,depth,bottom,false,layer,t,paint)
-        cap(radius,radius,back,true,layer,t,paint)
+        tailCap(radius,tailLen,back,layer,t,paint)
     }
     if (bottom-back > 2.6f*radius) {
         clipRect(-radius,back+radius,radius,bottom-1.6f*radius) {

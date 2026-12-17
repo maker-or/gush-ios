@@ -9,7 +9,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
-import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 
 // The beam, coin and cloud wake use the centre of the podium top as ground.
@@ -55,7 +57,7 @@ private fun DrawScope.tier(y: Float, width: Float, height: Float, upper: Boolean
     }
 }
 
-internal fun DrawScope.drawPodium(t: Double) {
+internal fun DrawScope.drawPodium(t: Double, shake: Offset = Offset.Zero) {
     val y = (size.height * PODIUM_Y).toFloat()
     val w = size.width
     val top = Offset(center.x,y)
@@ -65,6 +67,7 @@ internal fun DrawScope.drawPodium(t: Double) {
     drawRect(Brush.verticalGradient(
         0f to Color.White, 0.4f to Color(0xFFE1F4FF), 1f to Color(0xFF83CAFA),
     ))
+    withTransform({ translate(shake.x, shake.y) }) {
     val shadow = Offset(center.x,base+step+w*0.018f)
     withTransform({ scale(1f,0.23f,shadow) }) {
         val radius = w*0.47f
@@ -76,23 +79,61 @@ internal fun DrawScope.drawPodium(t: Double) {
     tier(base,w*0.81f,step,false)
     drawOval(Color(0xFF890044),Offset(w*0.18f,base-w*0.079f),Size(w*0.64f,w*0.124f))
     tier(y,w*0.60f,step-w*0.022f,true)
-    if (t >= CMTime.DRAIN_END) {
-        val lift = sin(PI * remap(t, CMTime.DRAIN_END, CMTime.COIN_LAND)).toFloat()
-        val unit = size.minDimension / BEAM_DESIGN.toFloat()
-        drawOval(Color.Black.copy(alpha = 0.22f - lift * 0.16f),
-            top - Offset(77f * unit, 6f * unit), Size(154f * unit, 13f * unit))
+    if (t >= CMTime.POUR_END) {
+        val pose = cloverCoinPose(t, size.height.toDouble() / size.minDimension)
+        if (pose.rise < 320.0) {
+            val unit = size.minDimension / BEAM_DESIGN.toFloat()
+            val hNorm = (pose.rise / 221.0).coerceIn(0.0, 1.45)
+            val hEase = (pose.rise / 221.0).coerceIn(0.0, 1.0).let { 1.0 - (1.0 - it) * (1.0 - it) }
+            // Closer to the podium -> larger surface area; higher in the air -> smaller, fainter umbra.
+            val areaScale = lerp(1.0, 0.36, hEase) * (1.0 - 0.35 * remap(pose.rise, 221.0, 320.0))
+            val heightFade = lerp(1.0, 0.30, hEase) * (1.0 - remap(pose.rise, 221.0, 320.0))
+            // 3D projection of the spinning, tilting coin onto the podium plane.
+            val projHalfW = pose.scale * (
+                hypot(pose.face * 100.0 * cos(pose.roll), 100.0 * sin(pose.roll)) +
+                    0.5 * pose.depth * abs(cos(pose.roll))
+                )
+            val flatness = abs(sin(pose.angle))
+            val depthBase = lerp(6.8, 17.5, flatness) * pose.scale
+            val spinDensity = lerp(0.80, 1.0, 0.55 * pose.face + 0.45 * flatness)
+            val penAlpha = (heightFade * spinDensity).toFloat()
+            if (penAlpha > 0.005f) {
+                val penCenter = top + Offset((9f * hNorm * unit).toFloat(), (1.2f + 1.4f * hNorm).toFloat() * unit)
+                val rx = (projHalfW * 1.02 * areaScale * unit).toFloat().coerceAtLeast(1f)
+                val ry = (depthBase * areaScale * unit).toFloat().coerceAtLeast(1f)
+                val penTone = Color(0xFF4D0024)
+                withTransform({ scale(1f, ry / rx, penCenter) }) {
+                    drawCircle(
+                        Brush.radialGradient(
+                            0f to penTone.copy(alpha = 0.36f * penAlpha),
+                            0.55f to penTone.copy(alpha = 0.17f * penAlpha),
+                            1f to Color.Transparent,
+                            center = penCenter, radius = rx,
+                        ),
+                        rx, penCenter,
+                    )
+                }
+            }
+            val contact = ((1.0 - easeOutCubic((pose.rise / 85.0).coerceIn(0.0, 1.0))) * spinDensity).toFloat()
+            if (contact > 0.005f) {
+                val contactCenter = top + Offset((2f * hNorm * unit).toFloat(), 0.8f * unit)
+                val crx = (projHalfW * 0.78 * areaScale * unit).toFloat().coerceAtLeast(1f)
+                val cry = (depthBase * 0.58 * areaScale * unit).toFloat().coerceAtLeast(1f)
+                val coreTone = Color(0xFF290012)
+                withTransform({ scale(1f, cry / crx, contactCenter) }) {
+                    drawCircle(
+                        Brush.radialGradient(
+                            0f to coreTone.copy(alpha = 0.38f * contact),
+                            0.58f to coreTone.copy(alpha = 0.15f * contact),
+                            1f to Color.Transparent,
+                            center = contactCenter, radius = crx,
+                        ),
+                        crx, contactCenter,
+                    )
+                }
+            }
+        }
+    }
     }
 }
 
-internal fun DrawScope.drawStrike(t: Double) {
-    if (t < CMTime.IMPACT || t >= CMTime.POUR_END + 0.13) return
-    val strength = (1 - remap(t, CMTime.POUR_END, CMTime.POUR_END + 0.13)).toFloat()
-    val p = Offset(0f, Choreo.GROUND.toFloat() - 8f)
-    val radius = 135f + 87f * (1 - remap(t, CMTime.IMPACT, CMTime.IMPACT + 0.16)).toFloat()
-    withTransform({ scale(1f,0.17f,p) }) {
-        drawCircle(Brush.radialGradient(listOf(Color.White,Color(0xFF9FF9FF),Color(0x003AD8FF)),p,radius),
-            radius,p,alpha = strength)
-    }
-    drawCircle(Brush.radialGradient(listOf(Color.White,Color(0x8888F6FF),Color(0x0088F6FF)),p,88f),
-        88f,p,alpha = strength)
-}

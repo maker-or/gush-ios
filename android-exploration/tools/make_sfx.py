@@ -403,10 +403,26 @@ def charge_loop():
                [(91, 1), (182, .65), (273, .45), (276, .23), (455, .16), (728, .08)])
 
 
+def podium_burn_loop():
+    # Plasma beam hammering stone: deep roaring low-mid thrust + bright corona sizzle, distinct from charge_loop.
+    secs = 1.6
+    t = t_axis(secs)
+    throb = 0.72 + 0.28 * np.sin(2 * np.pi * 6.25 * t + 0.6 * np.sin(2 * np.pi * 2.5 * t))
+    body = lowpass(noise(secs), 520) * throb * 1.45
+    rumble = (np.sin(2 * np.pi * 62.5 * t) * 0.55 + np.sin(2 * np.pi * 125.0 * t) * 0.45) * throb * 0.55
+    sizzle = bandpass(noise(secs), 1600, 5200) * (0.45 + 0.55 * np.abs(np.sin(2 * np.pi * 9.375 * t))) * 0.42
+    x = body + rumble + sizzle
+    for _ in range(int(secs * 28)):
+        f = rng.uniform(520, 1450)
+        place(x, bloop(f, f * 0.62, 0.045, 0.014), rng.uniform(0, secs - 0.05), rng.uniform(0.10, 0.24))
+    return make_loop(x)
+
+
 if __name__ == "__main__":
     write("plaza_impact", plaza_impact(), -1)
     write("launch", launch(), -2)
     write("charge_loop", charge_loop(), -3)
+    write("podium_burn_loop", podium_burn_loop(), -2)
     write("pour_loop", pour_loop(), -4)
     loop, tail = space_pour()
     g = 10 ** (-3 / 20) / max(np.max(np.abs(loop)), np.max(np.abs(tail)))

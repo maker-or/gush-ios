@@ -10,7 +10,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import kotlin.math.cos
 import kotlin.math.PI
 import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Two banks of overlapping billows. Coordinates here are fractions of the short edge. */
 internal fun DrawScope.drawCloudWake(out: Double, t: Double, podium: Boolean = true) {
@@ -21,6 +23,15 @@ internal fun DrawScope.drawCloudWake(out: Double, t: Double, podium: Boolean = t
     val frameTop = sceneTop(height * BEAM_DESIGN, podium)
     val nose = (beamHeadY(t, frameTop) - frameTop) / BEAM_DESIGN
     val impact = (Choreo.GROUND - frameTop) / BEAM_DESIGN
+
+    val charge = Flow.charge(out)
+    val onset = easeInOutQuad(remap(out, Flow.CHARGE, Flow.CHARGE + 0.28))
+    val activeCharge = 0.26 * onset + 0.74 * charge
+    val energy = (0.18 * onset + 0.82 * charge) * (1 - easeInOutQuad(remap(nose, 0.0, 0.53)))
+    val pinch = Flow.compression(out)
+    val kick = Flow.launch(out)
+    val clear = easeInQuad(remap(t, CMTime.IMPACT - 0.08, CMTime.IMPACT + 0.46))
+    val suck = (activeCharge * (0.35 + 0.65 * activeCharge) + 0.36 * pinch) * (1 - 0.55 * clear)
 
     // Dark air inside the opening gives the lit edges contrast until the splash.
     val shade = remap(out, Flow.COVERED, Flow.COVERED + 0.21) * (1 - easeInOutQuad(remap(t, CMTime.IMPACT, CMTime.IMPACT + 0.31)))
@@ -41,7 +52,6 @@ internal fun DrawScope.drawCloudWake(out: Double, t: Double, podium: Boolean = t
                 val pass = remap(nose - y, -0.25, 0.52)
                 val blast = remap(t - CMTime.IMPACT, -0.07, 0.32)
                 val wake = easeInOutQuad(maxOf(pass, blast))
-                val clear = easeInQuad(remap(t, CMTime.IMPACT - 0.08, CMTime.IMPACT + 0.46))
                 val drift = 0.023 * sin(out * 4 + seed)
                 val curl = sin(PI * wake)
                 val lift = (if (y < impact) -1 else 1) * curl * 0.095
@@ -51,10 +61,14 @@ internal fun DrawScope.drawCloudWake(out: Double, t: Double, podium: Boolean = t
                 val count = ceil(halfWidth / 0.32).toInt()
                 for (j in count downTo 0) {
                     val r = if (layer == 0) 0.31 else 0.14 + 0.12 * hash(seed, 5.0 + j)
-                    val x = 0.135 + j * 0.32 + shift + drift +
+                    val baseX = 0.135 + j * 0.32 + shift + drift +
                         (if (layer == 0) 0.0 else 0.15 * hash(seed, 8.0 + j))
+                    val baseY = y + lift + 0.032 * sin(seed + j + out * 3)
+                    val dist = sqrt(baseX * baseX + max(0.0, baseY) * max(0.0, baseY))
+                    val pull = suck / (1.0 + 1.15 * dist * dist)
+                    val x = baseX * (1.0 - 0.36 * pull)
+                    val cy = baseY - 0.24 * pull
                     if (x - 1.32 * r > halfWidth) continue
-                    val cy = y + lift + 0.032 * sin(seed + j + out * 3)
                     val center = Offset(size.width / 2 + (side * x * unit).toFloat(), (cy * unit).toFloat())
                     val radius = (r * unit).toFloat()
                     val light = center - Offset(side * radius * 0.32f, radius * 0.34f)
@@ -69,6 +83,46 @@ internal fun DrawScope.drawCloudWake(out: Double, t: Double, podium: Boolean = t
                 }
             }
         }
+    }
+
+    // Dark-bluish / dark-whitish vacuum sink during charge & pinch; light erupts only on blast (kick).
+    val voidZone = activeCharge * (1.0 - 0.85 * kick)
+    if (voidZone > 0.005) {
+        val squeeze = pinch * (1 - kick)
+        val mouth = Offset(size.width / 2f, 0f)
+        val sinkR = (unit * (0.62 - 0.26 * squeeze)).toFloat().coerceAtLeast(1f)
+        drawCircle(
+            Brush.radialGradient(
+                0f to Color(0xFF0A1433).copy(alpha = (0.88 * voidZone).toFloat()),
+                0.45f to Color(0xFF1C366B).copy(alpha = (0.62 * voidZone).toFloat()),
+                0.78f to Color(0xFF6B84A3).copy(alpha = (0.28 * voidZone).toFloat()),
+                1f to Color.Transparent,
+                center = mouth, radius = sinkR,
+            ),
+            radius = sinkR, center = mouth,
+        )
+    }
+    val flash = energy * kick
+    if (flash > 0.005) {
+        val focus = Offset(size.width / 2f, (max(0.03, nose) * unit).toFloat())
+        val flareR = (unit * 0.36).toFloat().coerceAtLeast(1f)
+        drawCircle(
+            Brush.radialGradient(
+                0f to Color.White.copy(alpha = flash.toFloat()),
+                0.45f to Color(0xFF32D5F6).copy(alpha = (0.85 * flash).toFloat()),
+                1f to Color.Transparent,
+                center = focus, radius = flareR,
+            ),
+            radius = flareR, center = focus,
+        )
+        val ringR = (unit * (0.06 + 0.50 * kick)).toFloat()
+        val ringA = ((1.0 - 0.55 * kick) * flash).toFloat().coerceIn(0f, 1f)
+        drawCircle(
+            Color(0xFFA3FBFF).copy(alpha = ringA),
+            ringR,
+            Offset(size.width / 2f, 0f),
+            style = Stroke(width = (8f * (1f - 0.5f * kick.toFloat())) * (unit / 400f)),
+        )
     }
 }
 

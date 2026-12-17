@@ -15,6 +15,8 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 private val forest = Color(0xFF074C33)
@@ -28,9 +30,17 @@ private val leaf = Path().apply {
     cubicTo(32f,-24f,10f,-6f,0f,0f)
 }
 
-/** Orthographic projection of a short cylinder. The face foreshortens as
- * the edge opens, with the centre following the lowest point of the rim. */
-internal fun DrawScope.drawCloverCoin(t: Double) {
+internal class CloverCoinPose(
+    val angle: Double,
+    val roll: Double,
+    val scale: Float,
+    val face: Float,
+    val depth: Float,
+    val extent: Double,
+    val rise: Double,
+)
+
+internal fun cloverCoinPose(t: Double, aspectHeight: Double, podium: Boolean = true): CloverCoinPose {
     val hit = CMTime.DRAIN_END
     val land = CMTime.COIN_LAND
     val flip = easeOutCubic(remap(t,hit,land))
@@ -38,17 +48,42 @@ internal fun DrawScope.drawCloverCoin(t: Double) {
     val wobble = sin(PI*2.5*rebound)*(1-rebound)
     val angle = if (t < hit) 1.47+(t-hit)*15 else lerp(1.47,4*PI+0.73,flip)+0.18*wobble
     val roll = lerp(PI/2,0.67,easeInQuad(remap(t,hit,land)))+0.09*wobble
-    val scale = lerp(0.68,1.08,easeOutCubic(remap(t,hit,CMTime.COIN_PEAK))).toFloat()
+    val scale = if (t < hit) {
+        lerp(0.38, 0.56, easeInQuad(remap(t, CMTime.POUR_END, hit))).toFloat()
+    } else {
+        lerp(0.56, 1.08, easeOutCubic(remap(t, hit, CMTime.COIN_PEAK))).toFloat()
+    }
     val face = abs(cos(angle)).toFloat().coerceAtLeast(0.003f)
     val depth = (32*abs(sin(angle))).toFloat()
-    val direction = if (sin(2*angle) >= 0) 1f else -1f
     val extent = (100*hypot(face*sin(roll),cos(roll))+depth/2*sin(roll))*scale
     val rise = when {
-        t < hit -> (1-easeInQuad(remap(t,CMTime.POUR_END,hit)))*(size.height/size.minDimension*380+370)
+        t < hit -> {
+            // Start above the top edge of the screen and ride inside the beam's draining tail core.
+            val frameTop = sceneTop(aspectHeight * BEAM_DESIGN, podium)
+            val startTop = min(-560.0, frameTop - 300.0) - 40.0
+            val targetY = Choreo.GROUND - 8 - extent
+            val tailStart = lerp(startTop, targetY, easeInQuad(remap(t, CMTime.POUR_END, hit)))
+            val coinY = tailStart + min(245.0, max(0.0, targetY - tailStart) * 0.65)
+            max(0.0, targetY - coinY)
+        }
         t < CMTime.COIN_PEAK -> 221*easeOutCubic(remap(t,hit,CMTime.COIN_PEAK))
         else -> 221*(1-easeInQuad(remap(t,CMTime.COIN_PEAK,land)))
     }
-    val y = (Choreo.GROUND-8-extent-rise).toFloat()
+    return CloverCoinPose(angle, roll, scale, face, depth, extent, rise)
+}
+
+/** Orthographic projection of a short cylinder. The face foreshortens as
+ * the edge opens, with the centre following the lowest point of the rim. */
+internal fun DrawScope.drawCloverCoin(t: Double, ambient: Double = t, podium: Boolean = true) {
+    val land = CMTime.COIN_LAND
+    val pose = cloverCoinPose(t, size.height.toDouble() / size.minDimension, podium)
+    val angle = pose.angle
+    val roll = pose.roll
+    val scale = pose.scale
+    val face = pose.face
+    val depth = pose.depth
+    val direction = if (sin(2*angle) >= 0) 1f else -1f
+    val y = (Choreo.GROUND-8-pose.extent-pose.rise).toFloat()
     withTransform({
         translate(0f,y)
         rotate((roll*180/PI).toFloat(),Offset.Zero)
@@ -109,9 +144,13 @@ internal fun DrawScope.drawCloverCoin(t: Double) {
     }
     val shine = easeOutBack(remap(t,land+0.08,land+0.37)).toFloat()
     if (shine <= 0) return
-    for ((x,v,r) in listOf(Triple(-111f,-66f,17f),Triple(-83f,-93f,9f),Triple(102f,54f,13f))) {
+    val stars = listOf(Triple(-111f,-66f,17f),Triple(-83f,-93f,9f),Triple(102f,54f,13f))
+    val settled = t >= land + 0.37
+    for ((idx, spec) in stars.withIndex()) {
+        val (x, v, r) = spec
+        val twinkle = if (settled) (0.72 + 0.28 * sin(ambient * 4.5 + idx * 2.1)).toFloat() else 1f
         translate(x,y+v) {
-            val h = r*shine
+            val h = r*shine*twinkle
             val star = Path().apply {
                 moveTo(0f,-h); quadraticTo(2f,-2f,h*0.75f,0f)
                 quadraticTo(2f,2f,0f,h); quadraticTo(-2f,2f,-h*0.75f,0f)

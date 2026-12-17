@@ -88,20 +88,36 @@ class CoinHaptics(context: Context) {
     }.sortedBy { it.t }
 
     // Keep the early pulses close enough to feel connected even on a longer charge.
-    // Tighten the spacing into the release, reserving the heavy hit for impact.
+    // Once suction locks in at COMPRESS, pause a beat, then let heavier internal throbs
+    // condense off-screen before a brief peak-pressure hold and the release blast.
     private val charging = buildList {
+        add(Event(0.45, Kind.Texture))
+        add(Event(0.98, Kind.Texture))
+        add(Event(1.48, Kind.Tick))
+        add(Event(1.95, Kind.Tick))
         var at = Flow.CHARGE + 0.08
         while (at < Flow.COMPRESS - 0.055) {
             val u = Flow.charge(at)
             add(pressure(at, u * 0.66))
             at += lerp(0.245, 0.062, u)
         }
-        add(Event(Flow.COMPRESS, Kind.Click))
-        add(Event(Flow.COMPRESS + 0.075, Kind.Heavy))
-        // A short kick breaks away from the charge clicks. Let it decay down
+        add(Event(Flow.COMPRESS, Kind.Heavy))
+        var build = Flow.COMPRESS + 0.16
+        val peak = Flow.RELEASE - 0.13
+        while (build < peak) {
+            val v = remap(build, Flow.COMPRESS + 0.16, peak)
+            val e = when {
+                v < 0.18 -> Event(build, Kind.Click)
+                v < 0.38 -> Event(build, Kind.Heavy)
+                else -> Event(build, Kind.Pulse, lerp(20.0, 48.0, remap(v, 0.38, 1.0)).toLong())
+            }
+            add(e)
+            build += max(lerp(0.18, 0.115, v), e.ms / 1000.0 + 0.055)
+        }
+        // A strong release kick breaks away from the buildup hold, then decays down
         // the shaft, leaving the last part quiet before the heavy landing.
         val release = Flow.RELEASE
-        add(Event(release, Kind.Pulse, 42))
+        add(Event(release, Kind.Pulse, 54))
         add(Event(release + Flow.FLIGHT * 0.17, Kind.Click))
         add(Event(release + Flow.FLIGHT * 0.34, Kind.Tick))
         add(Event(release + Flow.FLIGHT * 0.51, Kind.Tick))
