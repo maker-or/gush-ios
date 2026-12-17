@@ -103,17 +103,32 @@ final class GushStore {
         return days
     }
 
-    func ticketStreak(asOf date: Date, calendar: Calendar, fallbackGoal: Int, excluding pendingID: Int?) -> Int {
+    func ticketStreak(asOf date: Date, calendar: Calendar, fallbackGoal: Int) -> Int {
         var streak = TicketStreak(calendar: calendar)
-        for slot in entries where slot.recording != nil && slot.id != pendingID {
+        for slot in entries where slot.recording != nil {
             guard let saved = slot.keptAt ?? slot.date else { continue }
             streak.record(at: saved, goal: slot.commitment ?? fallbackGoal)
         }
         return streak.count(asOf: date)
     }
 
+    /** recordings kept on the day of `date` */
+    func talks(on date: Date, calendar: Calendar) -> Int {
+        entries.filter { slot in
+            guard slot.recording != nil, let saved = slot.keptAt ?? slot.date else { return false }
+            return calendar.isDate(saved, inSameDayAs: date)
+        }.count
+    }
+
     func commitment(on date: Date, calendar: Calendar, fallback: Int) -> Int {
-        ticketGems(on: date, calendar: calendar).first?.commitment ?? fallback
+        guard let bounds = calendar.dateInterval(of: .day, for: date) else { return fallback }
+        let earliest = entries.filter { slot in
+            guard slot.recording != nil, let completed = slot.keptAt ?? slot.date else { return false }
+            return completed >= bounds.start && completed < bounds.end
+        }.min {
+            ($0.keptAt ?? $0.date ?? .distantPast, $0.id) < ($1.keptAt ?? $1.date ?? .distantPast, $1.id)
+        }
+        return earliest?.commitment ?? fallback
     }
 
     private var configuredGoal: Int {
@@ -130,16 +145,6 @@ final class GushStore {
         let goal = saved > 0 ? saved : legacyReminders
         guard goal > 0 else { return defaultDailyTalkGoal }
         return min(dailyTalkGoals.upperBound, max(dailyTalkGoals.lowerBound, goal))
-    }
-
-    func ticketGems(on day: Date, calendar: Calendar) -> [DaySlot] {
-        guard let bounds = calendar.dateInterval(of: .day, for: day) else { return [] }
-        return entries.filter { slot in
-            guard slot.recording != nil, let completed = slot.keptAt ?? slot.date else { return false }
-            return completed >= bounds.start && completed < bounds.end
-        }.sorted {
-            ($0.keptAt ?? $0.date ?? .distantPast, $0.id) < ($1.keptAt ?? $1.date ?? .distantPast, $1.id)
-        }
     }
 
     var messagesStickers: [MessagesStickerSource] {
@@ -169,7 +174,6 @@ final class GushStore {
 
     private static let sampleKey = "gushShowTestData"
     private static let profileNameKey = "gushProfileName"
-    private static let welcomeGemKey = "gushWelcomeGemLandedID"
     private static let welcomeRevealKey = "gushWelcomeRevealID"
     private static let gridOrderKey = "gushHomeGridOrder"
     private let profileDefaults: UserDefaults
@@ -210,17 +214,9 @@ final class GushStore {
 
     var onboarded: Bool { profileDefaults.bool(forKey: "onboarded") }
     private(set) var welcomeRevealID: Int?
-    private(set) var welcomeGemLandedID: Int?
-
-    func markWelcomeGemLanded(_ id: Int) {
-        guard id == welcomeRevealID else { return }
-        welcomeGemLandedID = id
-        profileDefaults.set(id, forKey: Self.welcomeGemKey)
-    }
 
     var unplacedWelcomeSticker: DaySlot? { entries.last { $0.isWelcomeRecording == true && !$0.isOpen } }
 
-    func peelDeadline(id: Int) -> Date? { entries.first { $0.id == id }?.peelAt }
     func welcomeSticker(id: Int) -> DaySlot? { entries.first { $0.id == id && $0.isWelcomeRecording == true } }
 
     func finishWelcome(reveal id: Int?) {
@@ -253,7 +249,6 @@ final class GushStore {
         self.makeGenerator = makeGenerator
         self.profileDefaults = profileDefaults
         profileName = profileDefaults.string(forKey: Self.profileNameKey)
-        welcomeGemLandedID = profileDefaults.object(forKey: Self.welcomeGemKey) as? Int
         welcomeRevealID = profileDefaults.object(forKey: Self.welcomeRevealKey) as? Int
         gridOrder = (profileDefaults.array(forKey: Self.gridOrderKey) as? [Int] ?? []).filter { $0 >= 0 }
         journalURL = directory.appending(path: "journal.json")
@@ -367,6 +362,7 @@ final class GushStore {
     /** Every kind of sticker there is, opened on one sheet, to look at them together (-screen stickers). */
     static let showcaseSlots: [DaySlot] = {
         let kinds: [StickerKind] = [
+            .crayon("love|you"), .knit("warm|hugs"), .pastel("fact|check"),
             .candy("candy"), .chrome(block: "chrome", script: "foil"),
             .label("printed|label"), .diecut("I ♥ ME"),
             .pixel("oops!"), .disc("weird huh?"),

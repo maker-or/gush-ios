@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// Today on a white page: the streak flame and the next sticker's countdown up top, the day's
-/// pebbles flowering as you talk, the stickers under them, and the tabs and mic at the foot. On a
-/// book the status and pebbles face the stickers across the fold. Tap a sticker to hear that
-/// moment; hold one and drag it to move it, and the rest make room; pinch the day together to zoom
-/// out to your life.
+/// Today on a white page: the streak flame and the sticker tray up top, the stickers in the
+/// middle, and the tabs and mic at the foot. On a book the status faces the stickers across the
+/// fold. Tap a sticker to hear that moment; hold one and drag it to move it, and the rest make
+/// room; pinch the day together to zoom out to your life.
 struct HomeScreen: View {
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(GushStore.self) private var store
@@ -19,11 +18,6 @@ struct HomeScreen: View {
     /** A ready sticker was picked in the tray. */
     var onOpen: (DaySlot) -> Void = { _ in }
     var onTrayVisibility: (Bool) -> Void = { _ in }
-    var pendingGem: GemReward?
-    var previewGems: PreviewGems?
-    /** the last gem to land: the ticket takes the knock, and the stickers cheer for a finished day */
-    var gemImpact: GemImpact?
-    var onGemTarget: (GemLanding) -> Void = { _ in }
     var tourID: Int?
     var onTourTarget: (HomeTip, CGRect) -> Void = { _, _ in }
     @State private var queuePresented = false
@@ -74,7 +68,6 @@ struct HomeScreen: View {
     @State private var releasedAt: Date?
     @State private var touchdown = 0
     @State private var stuck = 0
-    @State private var cheers = 0
     @State private var shuffled = 0
     private static let gridSpace = "stickerGrid"
     @State private var scroll = ScrollPosition(edge: .top)
@@ -144,19 +137,15 @@ struct HomeScreen: View {
     }
 
     private static let gridTopMargin = StickerGridLayout.topMargin
-    /** the pebble cluster under the status row: each kept recording flowers one stone */
-    static let showsPebbles = true
-    /** today's stickers, in the middle between the status row and the tabs */
-    static let showsStickers = true
-    /** the page: a light grey */
-    static let page = Color(white: 0.894)
+    /** today's stickers, in the middle between the status row and the tabs: hidden while the stickers are redesigned */
+    static let showsStickers = false
+    /** the page: the system's own white (the app is light only) */
+    static let page = Color(.systemBackground)
 
     var body: some View {
         GeometryReader { geo in
             let panes = geo.journalPanes(widthClass)
-            let layout = HomeLayout(size: geo.size, panes: panes,
-                                    goal: store.commitment(on: .now, calendar: .current, fallback: configuredGoal),
-                                    pebbles: Self.showsPebbles)
+            let layout = HomeLayout(size: geo.size, panes: panes)
             ZStack {
                 journal(layout)
                     .accessibilityElement(children: .contain)
@@ -164,20 +153,6 @@ struct HomeScreen: View {
                 if let picked, let slot = slot(picked) {
                     MomentPresentation(moment: slot.lifeMoment, id: picked, lift: lift, tilt: tilt,
                                        allowsPlayback: isFront, onClose: put)
-                }
-            }
-            .overlayPreferenceValue(GemLandingAnchor.self) { target in
-                if let target {
-                    GeometryReader { geometry in
-                        let rect = geometry[target.bounds].offsetBy(dx: geometry.frame(in: .global).minX,
-                                                                    dy: geometry.frame(in: .global).minY)
-                        let destination = GemLanding(rect: rect, cut: target.cut, color: target.color, completesGoal: target.completesGoal,
-                                                      day: target.day, receives: target.receives)
-                        Color.clear
-                            .onChange(of: destination, initial: true) { _, value in onGemTarget(value) }
-                    }
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
                 }
             }
             .contentShape(.rect)
@@ -190,9 +165,6 @@ struct HomeScreen: View {
                     }
                     .onEnded { _ in pinchFired = false }
             )
-        }
-        .onChange(of: gemImpact) { _, impact in
-            if impact?.completesGoal == true, !reduceMotion { cheers += 1 }
         }
         .background { Self.page.ignoresSafeArea() }
         .sheet(isPresented: $queuePresented, onDismiss: {
@@ -255,7 +227,6 @@ struct HomeScreen: View {
         .onGeometryChange(for: CGRect?.self) { geo in
             tourID == slot.id ? geo.frame(in: .global) : nil
         } action: { if let rect = $0 { onTourTarget(.sticker, rect) } }
-        .modifier(Cheer(trigger: cheers, delay: 1.0 + 0.07 * Double(index)))
         .contentShape(.rect)
         .onTapGesture { if moving == nil { open(slot.id) } }
         .gesture(reorder(slot.id, grid: grid))
@@ -367,12 +338,19 @@ struct HomeScreen: View {
         GushStore.dailyTalkGoal(saved: savedGoal, legacyReminders: legacyReminders)
     }
 
-    /** the streak flame on the left, the next sticker's countdown on the right */
+    /** the streak flame on the left, the sticker tray on the right */
+    /** `-dayNoteKept N` at launch stands in for today's count, to see each line on the simulator */
+    private func keptToday(_ date: Date) -> Int {
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: "dayNoteKept") != nil { return defaults.integer(forKey: "dayNoteKept") }
+        return store.talks(on: date, calendar: .current)
+    }
+
     private var statusRow: some View {
         HStack(alignment: .center) {
             TimelineView(.everyMinute) { context in
                 StreakFlame(count: store.ticketStreak(asOf: context.date, calendar: .current,
-                                                       fallbackGoal: configuredGoal, excluding: pendingGem?.slotID))
+                                                       fallbackGoal: configuredGoal))
             }
             Spacer(minLength: 12)
             stickerQueue
@@ -381,34 +359,57 @@ struct HomeScreen: View {
         .padding(.horizontal, 20)
     }
 
-    private var pebbles: some View {
-        TimelineView(.everyMinute) { context in
-            DayPebbles(date: context.date, pendingGem: pendingGem, previewGems: previewGems, impact: gemImpact)
-        }
-        .onGeometryChange(for: CGRect?.self) { geo in
-            tourID == nil ? nil : geo.frame(in: .global)
-        } action: { if let rect = $0 { onTourTarget(.ticket, rect) } }
-    }
-
     private func journal(_ layout: HomeLayout) -> some View {
         ZStack {
             VStack(spacing: 12) {
                 statusRow
-                if Self.showsPebbles {
-                    // on a book the pebbles sit in the middle of their page
-                    if layout.sideBySide { Spacer(minLength: 0) }
-                    pebbles
-                }
                 Spacer(minLength: 0)
             }
             .padding(.top, 4)
             .journalFrame(layout.ticket)
 
             VStack(spacing: 0) {
+                TimelineView(.everyMinute) { context in
+                    DayNote(kept: keptToday(context.date), goal: configuredGoal)
+                }
                 if Self.showsStickers {
                     stickerPanel(grid: layout.grid)
                 } else {
-                    Spacer(minLength: 0)
+                    // the new catalog's stickers so far, shown on their own while the catalog is built
+                    // big, one under the other with room to breathe; scroll down for the next
+                    GeometryReader { space in
+                        ScrollView {
+                            VStack(spacing: 56) {
+                                StickerView(kind: .crayon("love|you"), width: 300)
+                                    .rotationEffect(.degrees(-5))
+                                    .accessibilityIdentifier("crayonSticker")
+                                StickerView(kind: .knit("warm|hugs"), width: 280)
+                                    .rotationEffect(.degrees(4))
+                                    .accessibilityIdentifier("knitSticker")
+                                StickerView(kind: .pastel("fact|check"), width: 320)
+                                    .rotationEffect(.degrees(-3))
+                                    .accessibilityIdentifier("pastelSticker")
+                            }
+                            .padding(.vertical, 32)
+                            .frame(maxWidth: .infinity, minHeight: space.size.height)
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollIndicators(.hidden)
+                        // stickers melt away under the day note and into the tab bar, never a hard cut
+                        .mask {
+                            let fade = Gradient(stops: [.init(color: .clear, location: 0),
+                                                        .init(color: .black.opacity(0.35), location: 0.45),
+                                                        .init(color: .black, location: 1)])
+                            VStack(spacing: 0) {
+                                LinearGradient(gradient: fade, startPoint: .top, endPoint: .bottom)
+                                    .frame(height: 72)
+                                Color.black
+                                LinearGradient(gradient: fade, startPoint: .bottom, endPoint: .top)
+                                    .frame(height: 72)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 HomeTabBar(onLife: onZoomOut, onProfile: onProfile) { talkButton }
             }
@@ -537,40 +538,6 @@ struct HomeScreen: View {
 
     private func put() {
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.15)) { picked = nil }
-    }
-}
-
-/** A sticker's hop for a finished day: it crouches, jumps and lands soft. */
-private struct Cheer: ViewModifier {
-    let trigger: Int
-    let delay: Double
-
-    private struct Pose {
-        var lift: CGFloat = 0
-        var stretch: CGFloat = 1
-    }
-
-    func body(content: Content) -> some View {
-        content.keyframeAnimator(initialValue: Pose(), trigger: trigger) { view, pose in
-            view.scaleEffect(x: 1 / pose.stretch, y: pose.stretch, anchor: .bottom)
-                .offset(y: -pose.lift)
-        } keyframes: { _ in
-            KeyframeTrack(\.lift) {
-                LinearKeyframe(0, duration: delay + 0.12)
-                CubicKeyframe(22, duration: 0.17)
-                CubicKeyframe(0, duration: 0.17)
-                LinearKeyframe(0, duration: 0.3)
-            }
-            KeyframeTrack(\.stretch) {
-                LinearKeyframe(1, duration: delay)
-                CubicKeyframe(0.88, duration: 0.12)
-                CubicKeyframe(1.08, duration: 0.10)
-                CubicKeyframe(1, duration: 0.10)
-                CubicKeyframe(1.05, duration: 0.14)
-                CubicKeyframe(0.90, duration: 0.07)
-                SpringKeyframe(1, duration: 0.23, spring: .bouncy)
-            }
-        }
     }
 }
 

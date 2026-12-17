@@ -918,6 +918,9 @@ enum StickerName {
         case .collage: "cut-out collage"
         case .texts: "texts"
         case .arcade: "arcade title"
+        case .crayon: "wax crayon"
+        case .knit: "knitted wool"
+        case .pastel: "oil pastel"
         }
     }
 
@@ -931,7 +934,37 @@ enum StickerName {
         case let .pixel(w), let .disc(w), let .badge(w): w.lowercased()
         case let .collage(w), let .arcade(w): w.replacingOccurrences(of: "|", with: " ").lowercased()
         case let .texts(w): w.replacingOccurrences(of: "|", with: " / ")
+        case let .crayon(w): CrayonArt.lines(w).joined(separator: " ")
+        case let .knit(w): KnitArt.lines(w).joined(separator: " ").lowercased()
+        case let .pastel(w): PastelArt.lines(w).joined(separator: " ")
         }
+    }
+}
+
+/** One blank card back: a checker inside a thick rounded border. */
+private struct BlankSheet: View {
+    let side: CGFloat
+
+    var body: some View {
+        let outer = RoundedRectangle(cornerRadius: side * 0.17, style: .continuous)
+        let inner = outer.scale(0.86)
+        ZStack {
+            outer.fill(Color(white: 0.79))
+            Canvas { gc, size in
+                gc.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(white: 0.965)))
+                let cells = 9
+                let cell = size.width / CGFloat(cells)
+                var dark = Path()
+                for row in 0..<cells {
+                    for column in 0..<cells where (row + column).isMultiple(of: 2) {
+                        dark.addRect(CGRect(x: CGFloat(column) * cell, y: CGFloat(row) * cell, width: cell, height: cell))
+                    }
+                }
+                gc.fill(dark, with: .color(Color(white: 0.89)))
+            }
+            .clipShape(inner)
+        }
+        .frame(width: side, height: side)
     }
 }
 

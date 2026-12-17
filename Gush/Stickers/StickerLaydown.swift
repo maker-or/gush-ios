@@ -35,7 +35,7 @@ enum StickerLaydown {
         case .chrome: (0.38, 0.67)
         case .diecut, .texts: (0.46, 0.58)
         case .pixel, .badge, .arcade: (0.41, 0.46)
-        case .label, .disc, .collage: (0.53, 0.72)
+        case .label, .disc, .collage, .crayon, .knit, .pastel: (0.53, 0.72)
         }
     }
 

@@ -71,11 +71,11 @@ final class StickerMoveUITests: XCTestCase {
 
         let grid = app.scrollViews.firstMatch
         let talk = app.buttons["holdToTalk"]
-        let ticket = app.descendants(matching: .any)["todaysSpots"]
+        let status = app.descendants(matching: .any)["collectibleCount"]
         XCTAssertTrue(talk.waitForExistence(timeout: 5))
-        XCTAssertTrue(ticket.exists)
+        XCTAssertTrue(status.exists)
         let talkFrame = talk.frame
-        let ticketTop = ticket.frame.minY
+        let statusTop = status.frame.minY
         let sheetTop = grid.frame.minY
         XCTAssertLessThanOrEqual(grid.frame.maxY, talkFrame.minY + 4, "The sheet stops above the talk button")
 
@@ -88,7 +88,7 @@ final class StickerMoveUITests: XCTestCase {
         let end = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
         for _ in 0..<5 {
             start.press(forDuration: 0.01, thenDragTo: end)
-            XCTAssertEqual(ticket.frame.minY, ticketTop, accuracy: 2)
+            XCTAssertEqual(status.frame.minY, statusTop, accuracy: 2)
             XCTAssertEqual(grid.frame.minY, sheetTop, accuracy: 2)
         }
 

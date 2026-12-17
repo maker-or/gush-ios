@@ -36,8 +36,8 @@ final class AdaptiveLayoutUITests: XCTestCase {
         XCTAssertFalse(talk.frame.intersects(first.frame))
         let window = app.windows.firstMatch.frame
         if window.width > window.height {
-            let ticket = app.descendants(matching: .any)["todaysSpots"].firstMatch
-            XCTAssertLessThan(ticket.frame.maxX, first.frame.minX)
+            let streak = app.descendants(matching: .any)["collectibleCount"].firstMatch
+            XCTAssertLessThan(streak.frame.maxX, first.frame.minX)
         } else if window.width >= 600 {
             let fourth = app.buttons["daySticker-2"]
             assertReachable(fourth, in: app)

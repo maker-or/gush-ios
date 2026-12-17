@@ -1,11 +1,10 @@
 import SwiftUI
 
 enum HomeTip: Hashable {
-    case ticket, sticker, mic
+    case sticker, mic
 
     var message: String {
         switch self {
-        case .ticket: "today, a little at a time."
         case .sticker: "tap one. hear it again."
         case .mic: "something on your mind? hold here."
         }
@@ -16,7 +15,7 @@ struct HomeTour: View {
     @Environment(\.horizontalSizeClass) private var widthClass
     let targets: [HomeTip: CGRect]
     let finish: () -> Void
-    @State private var tip = HomeTip.ticket
+    @State private var tip = HomeTip.sticker
     @AccessibilityFocusState private var focused: Bool
 
     var body: some View {
@@ -32,7 +31,7 @@ struct HomeTour: View {
                     .ignoresSafeArea()
                     .overlay(alignment: .topLeading) {
                         if !target.isEmpty {
-                            RoundedRectangle(cornerRadius: tip == .ticket ? 28 : target.width / 2)
+                            RoundedRectangle(cornerRadius: target.width / 2)
                                 .frame(width: target.width + 12, height: target.height + 12)
                                 .offset(x: target.minX - 6, y: target.minY - 6)
                                 .blendMode(.destinationOut)
@@ -76,7 +75,6 @@ struct HomeTour: View {
                 Button {
                     withAnimation(.easeOut(duration: 0.25)) {
                         switch tip {
-                        case .ticket: tip = .sticker
                         case .sticker: tip = .mic
                         case .mic: finish()
                         }
