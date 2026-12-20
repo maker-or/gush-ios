@@ -1,10 +1,5 @@
 import SwiftUI
 
-extension Gush {
-    /** Home's golden yellow: the chest's frame */
-    static let gold = Color(red: 1.0, green: 0.79, blue: 0.0)
-}
-
 // Home's own pieces, in its white-page look: the streak flame, the big countdown, the treasure
 // chest, the green mic and the tab bar.
 
@@ -114,23 +109,45 @@ nonisolated struct ChestRing: Shape {
     }
 }
 
-/**
- * The sticker tray, as a treasure chest: a gold frame whose lid slants out to a wide band across the
- * middle, then tapers in to a flat base. Brown boards are set into the lid and the body, and an
- * octagonal lock with a keyhole sits on the band. The gold stands proud of the boards and shades
- * them; tip the phone and that shade shifts. Tapping it opens the tray. VoiceOver hears what's inside.
- */
+struct StickerWaitState {
+    private let remaining: TimeInterval?
+    private let total: TimeInterval
+
+    init(slot: DaySlot, now: Date) {
+        let deadline = slot.countdownDeadline
+        remaining = slot.isGenerating && (deadline ?? .distantPast) <= now ? nil : deadline?.timeIntervalSince(now)
+        if let until = deadline, let kept = slot.keptAt {
+            total = max(1, until.timeIntervalSince(kept))
+        } else {
+            total = GushStore.prototypeWait
+        }
+    }
+
+    var progress: CGFloat? { remaining.map { CGFloat(1 - min(max($0 / total, 0), 1)) } }
+
+    var dialTime: String? {
+        guard let remaining, remaining > 0 else { return nil }
+        let seconds = Int(remaining.rounded(.up))
+        if seconds >= 3600 { return "\((seconds + 3599) / 3600)h" }
+        if seconds >= 300 { return "\((seconds + 59) / 60)m" }
+        return VoiceRecording.clock(TimeInterval(seconds))
+    }
+
+    var status: String {
+        guard let remaining else { return "making your sticker…" }
+        let seconds = max(1, Int(remaining.rounded(.up)))
+        if seconds >= 3600 { return "\(seconds / 3600)h \(seconds % 3600 / 60)m left" }
+        if seconds >= 60 { return "\(seconds / 60)m \(seconds % 60)s left" }
+        return "\(seconds)s left"
+    }
+}
+
+/// The Home chest shows the next countdown and the number of additional stickers.
 struct TreasureChest: View {
     let slots: [DaySlot]
+    var onDialCenter: (CGPoint) -> Void = { _ in }
     var tilt: Tilt?
     let onTap: () -> Void
-
-    static let size = CGSize(width: 46, height: 43)
-    private static let gold = Gush.gold
-    private static let goldDeep = Color(red: 0.86, green: 0.62, blue: 0.0)
-    private static let wood = Color(red: 0.69, green: 0.34, blue: 0.16)
-    private static let woodLight = Color(red: 0.83, green: 0.44, blue: 0.21)
-    private static let ink = Color(red: 0.30, green: 0.13, blue: 0.03)
 
     /** the ring around the chest: open at the bottom, where the time sits in the gap */
     private static let ringSize: CGFloat = 62
@@ -145,7 +162,7 @@ struct TreasureChest: View {
             let ready = slots.count { ($0.until ?? .distantFuture) <= timeline.date }
             let timer = slots.first { ($0.countdownDeadline ?? .distantPast) > timeline.date }
             let wait = timer.map { StickerWaitState(slot: $0, now: timeline.date) }
-            let status = [ready > 0 ? "\(ready) ready to peel" : nil,
+            let status = [ready > 0 ? "\(ready) ready" : nil,
                           (ready == 0 ? wait : nil).map(\.status)]
                 .compactMap { $0 }.joined(separator: ", ")
             Button(action: onTap) {
@@ -154,10 +171,10 @@ struct TreasureChest: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("pendingStickerQueue")
-            .accessibilityLabel("Sticker tray")
+            .accessibilityLabel("View chest")
             .accessibilityValue(slots.isEmpty ? "empty"
                 : "\(slots.count) \(slots.count == 1 ? "sticker" : "stickers"), \(status.isEmpty ? "making your sticker…" : status)")
-            .accessibilityHint("Opens the sticker tray")
+            .accessibilityHint("Opens the chest")
         }
         // the row is shorter than the dial: it hangs from the top, and the time and count spill below
         .frame(width: Self.ringSize + 12, height: HomeLayout.statusHeight, alignment: .top)
@@ -166,11 +183,11 @@ struct TreasureChest: View {
     /**
      * The chest in its ring. While a sticker is on its way, the ring runs down from the full arc as it
      * gets closer, with the time left in the gap; with only ready ones, it's whole. `more` counts the
-     * other stickers in the tray, ready or not.
+     * other stickers, including any that are ready.
      */
     private func dial(wait: StickerWaitState?, ready: Bool, more: Int) -> some View {
         let arc = 1 - Self.gap.degrees / 360
-        let left: CGFloat? = ready ? 1 : wait?.progress.map { 1 - $0 }
+        let left: CGFloat? = slots.isEmpty || ready ? 1 : wait?.progress.map { 1 - $0 }
         let ring = LinearGradient(colors: [Self.ringTop, Self.ringBottom], startPoint: .top, endPoint: .bottom)
         return VStack(spacing: -4) {
             ZStack {
@@ -183,9 +200,24 @@ struct TreasureChest: View {
                         .stroke(ring, style: StrokeStyle(lineWidth: Self.ringWidth, lineCap: .round))
                         .animation(.linear(duration: 1), value: left)
                 }
-                chest.scaleEffect(0.74)
+                let lean = tilt?.lean
+                let shadow = CGSize(width: -CGFloat(lean?.x ?? 0) * 36, height: -CGFloat(lean?.y ?? 0) * 36)
+                Canvas { context, size in
+                    context.translateBy(x: size.width / 2, y: size.height / 2)
+                    ChestRenderer.dial.draw(context, width: 34, shadowOffset: shadow)
+                }
             }
             .frame(width: Self.ringSize, height: Self.ringSize)
+            .onGeometryChange(for: CGPoint.self) { geo in
+                let bounds = geo.frame(in: .global)
+                return CGPoint(x: bounds.midX, y: bounds.midY)
+            } action: { onDialCenter($0) }
+            if slots.isEmpty {
+                Text("+1")
+                    .font(.system(size: 15, weight: .black, design: .rounded))
+                    .foregroundStyle(Self.label)
+                    .offset(y: -11)
+            }
             if let time = wait?.dialTime {
                 Text(time)
                     .font(.system(size: 21, weight: .heavy, design: .rounded))
@@ -202,95 +234,6 @@ struct TreasureChest: View {
                     .offset(y: -14)
             }
         }
-    }
-
-    private var chest: some View {
-        // -1…1: x leans right, y leans towards you; the light stays put, so the shade falls the other way
-        let lean = tilt.map { CGSize(width: CGFloat($0.lean.x), height: CGFloat($0.lean.y)) } ?? .zero
-        let fall = CGSize(width: 0.8 - lean.width * 1.5, height: 1.6 - lean.height * 1.5)
-        let boards = Self.wood
-            .shadow(.inner(color: Self.ink.opacity(0.55), radius: 2, x: fall.width, y: fall.height))
-            .shadow(.inner(color: Self.woodLight, radius: 1.2, x: -0.8, y: -0.4))
-        return ZStack {
-            RoundedPolygon(points: ChestOutline.frame, radius: 2.5)
-                .fill(Self.gold.shadow(.inner(color: Self.goldDeep, radius: 1.5, y: 1)))
-            // the boards, set back: the gold's edge shades them from above
-            RoundedPolygon(points: ChestOutline.lid, radius: 0.8).fill(boards)
-            RoundedPolygon(points: ChestOutline.body, radius: 0.8).fill(boards)
-            // the lock stands proud of the band, so it casts a little shade below it
-            RoundedPolygon(points: ChestOutline.lock, radius: 1)
-                .fill(Self.gold.shadow(.inner(color: Self.goldDeep, radius: 1, y: 0.8)))
-                .shadow(color: Self.ink.opacity(0.35), radius: 1, x: fall.width * 0.6, y: fall.height * 0.6)
-            Keyhole()
-                .fill(Self.wood)
-                .frame(width: Self.size.width * 0.08, height: Self.size.height * 0.15)
-                .offset(y: Self.size.height * (0.455 - 0.5))
-        }
-        .frame(width: Self.size.width, height: Self.size.height)
-    }
-}
-
-/** the chest's pieces, as points from 0 to 1 across and down it (traced from the drawing) */
-nonisolated enum ChestOutline {
-    /** all of it: the lid's slanted posts (open between them at the top), the wide band, the body
-        tapering to its base */
-    static let frame: [CGPoint] = [
-        CGPoint(x: 0.164, y: 0), CGPoint(x: 0.836, y: 0), CGPoint(x: 1, y: 0.29), CGPoint(x: 0.975, y: 0.46),
-        CGPoint(x: 0.836, y: 1), CGPoint(x: 0.164, y: 1), CGPoint(x: 0.025, y: 0.46), CGPoint(x: 0, y: 0.29)
-    ]
-    /** the lid's boards, between the slanted posts and above the band, reaching the top edge so
-        the lid reads open between the posts */
-    static let lid: [CGPoint] = [
-        CGPoint(x: 0.29, y: 0), CGPoint(x: 0.71, y: 0), CGPoint(x: 0.875, y: 0.366), CGPoint(x: 0.125, y: 0.366)
-    ]
-    /** the body's boards, below the band, narrowing to the base */
-    static let body: [CGPoint] = [
-        CGPoint(x: 0.181, y: 0.549), CGPoint(x: 0.819, y: 0.549), CGPoint(x: 0.752, y: 0.876), CGPoint(x: 0.248, y: 0.876)
-    ]
-    /** the lock: an octagon on the band */
-    static let lock: [CGPoint] = {
-        let left = 0.342, right = 0.658, top = 0.284, bottom = 0.609, cutX = 0.085, cutY = 0.088
-        return [
-            CGPoint(x: left + cutX, y: top), CGPoint(x: right - cutX, y: top),
-            CGPoint(x: right, y: top + cutY), CGPoint(x: right, y: bottom - cutY),
-            CGPoint(x: right - cutX, y: bottom), CGPoint(x: left + cutX, y: bottom),
-            CGPoint(x: left, y: bottom - cutY), CGPoint(x: left, y: top + cutY)
-        ]
-    }()
-}
-
-/** a polygon from points 0…1 across and down its frame, every corner softly rounded */
-nonisolated struct RoundedPolygon: Shape {
-    let points: [CGPoint]
-    var radius: CGFloat = 0
-
-    func path(in rect: CGRect) -> Path {
-        let p = points.map { CGPoint(x: rect.minX + $0.x * rect.width, y: rect.minY + $0.y * rect.height) }
-        guard p.count > 2 else { return Path() }
-        var path = Path()
-        // start halfway along the last edge, then round every corner on the way past it
-        path.move(to: CGPoint(x: (p[p.count - 1].x + p[0].x) / 2, y: (p[p.count - 1].y + p[0].y) / 2))
-        for i in p.indices {
-            path.addArc(tangent1End: p[i], tangent2End: p[(i + 1) % p.count], radius: radius)
-        }
-        path.closeSubpath()
-        return path
-    }
-}
-
-/** a keyhole: a round head over a foot that widens to the bottom */
-nonisolated struct Keyhole: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width
-        var head = Path(ellipseIn: CGRect(x: rect.minX, y: rect.minY, width: w, height: w))
-        var foot = Path()
-        foot.move(to: CGPoint(x: rect.midX - w * 0.18, y: rect.minY + w * 0.7))
-        foot.addLine(to: CGPoint(x: rect.midX + w * 0.18, y: rect.minY + w * 0.7))
-        foot.addLine(to: CGPoint(x: rect.midX + w * 0.42, y: rect.maxY))
-        foot.addLine(to: CGPoint(x: rect.midX - w * 0.42, y: rect.maxY))
-        foot.closeSubpath()
-        head = head.union(foot)
-        return head
     }
 }
 

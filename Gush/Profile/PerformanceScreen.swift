@@ -136,7 +136,7 @@ struct PerformanceScreen: View {
                 Section {
                     LabeledContent(request.resumed ? "resume to finish" : "save to finish", value: ms(request.totalMS))
                         .fontWeight(.medium)
-                    ForEach(PerformanceReport.Work.allCases, id: \.self) { stage in
+                    ForEach(PerformanceReport.Work.current, id: \.self) { stage in
                         if let value = request.stagesMS[stage] {
                             LabeledContent(stage.title, value: ms(value))
                                 .accessibilityElement(children: .combine)
@@ -218,7 +218,7 @@ struct PerformanceScreen: View {
     private func timings(_ report: PerformanceReport) -> some View {
         if !report.work.isEmpty {
             Section("timings") {
-                ForEach(PerformanceReport.Work.allCases, id: \.self) { kind in
+                ForEach(PerformanceReport.Work.current, id: \.self) { kind in
                     if let stats = report.work[kind] {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(kind.title)
@@ -319,6 +319,9 @@ private extension PerformanceReport.Animation {
 }
 
 private extension PerformanceReport.Work {
+    // Older reports can still decode timings from retired renderers.
+    static var current: [Self] { allCases.filter { $0 != .candyMap && $0 != .chromeMap } }
+
     var title: String {
         switch self {
         case .microphoneStart: "starting the mic"
@@ -334,8 +337,7 @@ private extension PerformanceReport.Work {
         case .queueWait: "waiting for earlier stickers"
         case .thermalWait: "waiting for the phone to cool"
         case .artworkReady: "save to personalized sticker"
-        case .candyMap: "candy sticker rendering"
-        case .chromeMap: "chrome sticker rendering"
+        case .candyMap, .chromeMap: "archived sticker rendering"
         case .messagesRender: "rendering a Messages sticker"
         }
     }

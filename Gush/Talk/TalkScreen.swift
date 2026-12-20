@@ -19,16 +19,15 @@ struct TalkScreen: View {
     /** Welcome records a real sticker, ready for its reveal after setup. */
     var onWelcomeRecording: ((Int) -> Void)? = nil
 
-    /** coin: the peak the session ends on, once the recording is safely saved */
-    enum Phase: Equatable { case talking, settling, words, coin }
-    /** Done → coin: the controls clear, the voice squashes, then is pulled up off the top; the pour comes back down. */
-    enum Handoff { case none, gather, lift }
+    /** sealed: the tick flow (seal, coin, cheer) the session ends on, while the recording is saved underneath */
+    enum Phase: Equatable { case talking, settling, words, sealed }
 
     @State private var phase: Phase = .talking
     @State private var started = Date.now
     @State private var previewPaused = false
     @State private var previewAccumulated: TimeInterval = 0
-    @State private var scribble = VoiceScribble()
+    @State private var previewKept = 0
+    @State private var listener = VoiceListener()
     @State private var loadingStarted = Date.now
     @State private var generator: StickerGeneration?
     /** kept: saved the moment they tapped Done, while the loader carries on */
@@ -41,9 +40,10 @@ struct TalkScreen: View {
     @State private var recordingError: String?
     /** leaving the app stopped the recording, not Done, so it isn't kept until they say so */
     @State private var cutOff = false
-    @State private var handoff = Handoff.none
-    /** the coin has landed and held; Talk closes once the recording is saved too */
-    @State private var coinDone = false
+    /** the seal, coin and cheer after the tick */
+    @State private var tickFlow: TickFlowModel?
+    @AppStorage(GushStore.dailyTalkGoalKey) private var savedGoal = 0
+    @AppStorage(GushStore.reminderCountKey) private var legacyReminders = 0
 
     /** what this pretend talk was, and what the phone made of it */
     static let script = [
@@ -54,7 +54,7 @@ struct TalkScreen: View {
         "i think i'm allowed to be proud of that.",
     ]
     static let litLine = 2
-    static let sticker = StickerKind.chrome(block: "meeting", script: "nailed it")
+    static let sticker = StickerKind.knit("meeting|nailed it")
     static let followUp = "how's the rest of the day after that meeting?"
 
     private let talkInk = Gush.ink
@@ -83,11 +83,13 @@ struct TalkScreen: View {
                     // only Welcome's first recording comes here; it goes on to setup and its own reveal
                     dismiss()
                 }
-            case .coin:
-                CoinMomentView(paper: OnboardingPaper.color) { coinDone = true }
-                    .task(id: coinDone && saved) {
-                        if coinDone && saved { dismiss() }
-                    }
+            case .sealed:
+                if let tickFlow {
+                    // the recording screen stays behind the chest until it has shut over it
+                    if !tickFlow.recordingCovered { talking.allowsHitTesting(false) }
+                    TickFlowView(model: tickFlow, done: talksDone, of: talksADay, onTalkAgain: talkAgain,
+                                 onClose: saved ? { dismiss() } : nil)
+                }
             }
         }
         .tint(Gush.accent)
@@ -154,11 +156,18 @@ struct TalkScreen: View {
         } message: {
             Text("You left Gush while you were talking.")
         }
-        .statusBarHidden(phase == .words || phase == .coin)
+        .statusBarHidden(phase == .words || phase == .sealed)
     }
 
     /** the recording is being saved, under the loader or the coin */
-    private var isKeeping: Bool { phase == .settling || phase == .coin }
+    private var isKeeping: Bool { phase == .settling || phase == .sealed }
+
+    /// Only confirmed saves count toward the daily goal. Preview recordings stay out of the journal.
+    private var talksDone: Int { store.talks(on: .now, calendar: .current) + previewKept }
+    private var talksADay: Int {
+        let fallback = GushStore.dailyTalkGoal(saved: savedGoal, legacyReminders: legacyReminders)
+        return store.commitment(on: .now, calendar: .current, fallback: fallback)
+    }
 
     private var isPaused: Bool { isPreview ? previewPaused : capture.isPaused }
 
@@ -201,15 +210,13 @@ struct TalkScreen: View {
         } compact: {
             VStack(spacing: 0) {
                 clock(paused: paused)
-                Spacer(minLength: 16)
-                voiceField(paused: paused)
-                Spacer(minLength: 16)
+                Spacer().frame(height: 28)
                 question
-                Spacer(minLength: 20)
+                voiceField(paused: paused)
+                    .frame(maxHeight: .infinity)
                 controls
             }
         }
-        .allowsHitTesting(handoff == .none)
         .transition(.opacity)
     }
 
@@ -223,27 +230,17 @@ struct TalkScreen: View {
                 .padding(.top, 18)
                 .accessibilityIdentifier("recordingClock")
         }
-        .modifier(Clears(handoff: handoff))
     }
 
     private func voiceField(paused: Bool) -> some View {
         // Sampling and drawing are local to the drawing. The question, glass buttons
         // and clock don't need to be rebuilt for every microphone reading.
         TimelineView(.animation(minimumInterval: conservePower ? 1 / 15 : 1 / 30, paused: paused)) { timeline in
-            let t = elapsedTalkTime(at: timeline.date)
-            VoiceScribbleView(scribble: scribble, t: t)
-                .aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: 360, maxHeight: 360)
-                .modifier(Lifts(handoff: handoff))
-                .padding(.horizontal, 20)
-                .onChange(of: timeline.date) {
+            VoiceDrawing(level: paused ? 0 : listener.level, ambient: listener.ambient)
+                .onChange(of: timeline.date) { old, new in
                     guard !paused else { return }
-                    if isPreview {
-                        scribble.step(at: t) { Self.voice($0) }
-                    } else {
-                        let heard = capture.level()
-                        scribble.step(at: t) { _ in heard }
-                    }
+                    let t = elapsedTalkTime(at: new)
+                    listener.step(dt: new.timeIntervalSince(old), heard: isPreview ? Self.voice(t) : capture.voiceLevel())
                 }
         }
     }
@@ -257,7 +254,6 @@ struct TalkScreen: View {
             .padding(.horizontal, 32)
             .accessibilityAddTraits(.isHeader)
             .fixedSize(horizontal: false, vertical: true)
-            .modifier(Clears(handoff: handoff))
     }
 
     private var controls: some View {
@@ -294,7 +290,6 @@ struct TalkScreen: View {
         .frame(maxWidth: 320)
         .padding(.horizontal, 20)
         .padding(.bottom, 8)
-        .modifier(Clears(handoff: handoff))
     }
 
     private func logCaptureError(_ error: Error) {
@@ -339,43 +334,31 @@ struct TalkScreen: View {
     /**
      * Done: the recording is saved straight away, underneath what comes next.
      * Welcome's first recording gets the loader, then setup and its own reveal;
-     * every other one ends on the coin.
+     * every other one is sealed in the chest and ends on the coin.
      */
     private func beginSettling() {
         loadingStarted = .now
         saveRecording()
         if onWelcomeRecording != nil {
             withAnimation(.easeOut(duration: 0.25)) { phase = .settling }
-        } else if phase == .talking {
-            handOff()
         } else {
-            withAnimation(.easeOut(duration: 0.25)) { phase = .coin }
+            tickFlow = TickFlowModel()
+            phase = .sealed
         }
     }
 
-    /**
-     * Tick → coin. What you said goes up, and comes back down as the pour:
-     * the controls clear, the voice squashes (anticipation), then stretches
-     * and is pulled off the top. The coin moment opens on bare paper and its
-     * pour falls in from that same edge.
-     */
-    private func handOff() {
-        if reduceMotion {
-            withAnimation(.easeOut(duration: 0.25)) { handoff = .lift }
-            Task {
-                try? await Task.sleep(for: .seconds(0.25))
-                if handoff == .lift { phase = .coin }
-            }
-            return
-        }
-        withAnimation(.easeOut(duration: 0.12)) { handoff = .gather }
-        Task {
-            try? await Task.sleep(for: .seconds(0.12))
-            guard handoff == .gather else { return }
-            withAnimation(.easeIn(duration: 0.3)) { handoff = .lift }
-            try? await Task.sleep(for: .seconds(0.3))
-            if handoff == .lift { phase = .coin }
-        }
+    /** Tap anywhere once the coin has settled: a fresh talk, once this one is safely kept. */
+    private func talkAgain() {
+        guard saved else { return }
+        tickFlow?.stop()
+        tickFlow = nil
+        saved = false
+        listener = VoiceListener()
+        started = .now
+        previewPaused = false
+        previewAccumulated = 0
+        phase = .talking
+        captureRequest += 1
     }
 
     private func saveRecording() {
@@ -389,6 +372,7 @@ struct TalkScreen: View {
 
     private func commitRecording() async {
         if isPreview {
+            previewKept += 1
             store.keepPreview(Self.sticker, said: Self.script.joined(separator: " "), followUp: Self.followUp)
         } else {
             guard let draft, let generator else {
@@ -408,7 +392,8 @@ struct TalkScreen: View {
                     try? FileManager.default.removeItem(at: draft.url)
                     self.draft = nil
                     self.generator = nil
-                    handoff = .none
+                    tickFlow?.stop()
+                    tickFlow = nil
                     phase = .talking
                 }
                 recordingError = error.localizedDescription
@@ -431,41 +416,6 @@ struct TalkScreen: View {
     static func clock(_ t: Double) -> String {
         let s = Int(t)
         return "\(s / 60):\(String(format: "%02d", s % 60))"
-    }
-}
-
-/** Talk's clock, question and controls clear out of the way as the voice lifts. */
-private struct Clears: ViewModifier {
-    let handoff: TalkScreen.Handoff
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(handoff == .none ? 1 : 0)
-            .offset(y: handoff == .none ? 0 : 14)
-    }
-}
-
-/** The voice drawing: squashes down, then stretches and is pulled up off the top of the screen. */
-private struct Lifts: ViewModifier {
-    let handoff: TalkScreen.Handoff
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        if reduceMotion {
-            content.opacity(handoff == .none ? 1 : 0)
-        } else {
-            content
-                .scaleEffect(x: scale.width, y: scale.height, anchor: .bottom)
-                .offset(y: handoff == .lift ? -1200 : 0)
-        }
-    }
-
-    private var scale: CGSize {
-        switch handoff {
-        case .none: CGSize(width: 1, height: 1)
-        case .gather: CGSize(width: 1.08, height: 0.86)
-        case .lift: CGSize(width: 0.4, height: 1.6)
-        }
     }
 }
 

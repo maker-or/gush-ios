@@ -1,6 +1,6 @@
 import XCTest
 
-/// Holding and dragging a sticker makes room for it in either the two- or four-column grid.
+/// Holding and dragging a sticker makes room for it in the Home column.
 @MainActor
 final class StickerMoveUITests: XCTestCase {
     private func launch() -> XCUIApplication {
@@ -11,7 +11,7 @@ final class StickerMoveUITests: XCTestCase {
         return app
     }
 
-    /** the grid's stickers, top left first, row by row */
+    /** the stickers from top to bottom */
     private func stickers(_ app: XCUIApplication) -> [XCUIElement] {
         let all = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "daySticker-")).allElementsBoundByIndex
         return all.filter { $0.frame.height > 0 }.sorted {
@@ -21,7 +21,7 @@ final class StickerMoveUITests: XCTestCase {
 
     func testHoldAndReleaseLeavesTheStickerWhereItWas() {
         let app = launch()
-        let first = app.buttons["daySticker-0"]
+        let first = app.buttons["daySticker-7"]
         XCTAssertTrue(first.waitForExistence(timeout: 5))
         let grid = stickers(app)
         guard grid.count >= 2 else { return XCTFail("Home needs two stickers, found \(grid.count)") }
@@ -35,7 +35,7 @@ final class StickerMoveUITests: XCTestCase {
 
     func testDraggingTheFirstStickerOntoTheSecondSwapsThem() {
         let app = launch()
-        XCTAssertTrue(app.buttons["daySticker-0"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["daySticker-7"].waitForExistence(timeout: 5))
         let grid = stickers(app)
         guard grid.count >= 2 else { return XCTFail("Home needs two stickers, found \(grid.count)") }
         let first = grid[0], second = grid[1]
@@ -58,7 +58,7 @@ final class StickerMoveUITests: XCTestCase {
 
     func testTappingAStickerStillOpensItsMoment() {
         let app = launch()
-        let sticker = app.buttons["daySticker-0"]
+        let sticker = app.buttons["daySticker-7"]
         XCTAssertTrue(sticker.waitForExistence(timeout: 5))
         sticker.tap()
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5))
@@ -66,7 +66,7 @@ final class StickerMoveUITests: XCTestCase {
 
     func testGridScrollsToLastStickerAndKeepsUpwardDropInView() {
         let app = XCUIApplication()
-        app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString, "-screen", "stickers"]
+        app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString, "-screen", "home"]
         app.launch()
 
         let grid = app.scrollViews.firstMatch
@@ -79,9 +79,9 @@ final class StickerMoveUITests: XCTestCase {
         let sheetTop = grid.frame.minY
         XCTAssertLessThanOrEqual(grid.frame.maxY, talkFrame.minY + 4, "The sheet stops above the talk button")
 
-        let first = grid.buttons["daySticker-19"], last = grid.buttons["daySticker-10"]
+        let first = grid.buttons["daySticker-7"], last = grid.buttons["daySticker-0"]
         let firstTop = first.frame.minY
-        let leftColumn = first.frame.midX
+        let columnCenter = first.frame.midX
         grid.swipeUp(velocity: .slow)
         XCTAssertTrue(!first.exists || first.frame.minY < firstTop - 20, "A swipe starting on a sticker scrolls the grid")
         let start = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
@@ -101,16 +101,16 @@ final class StickerMoveUITests: XCTestCase {
         add(shot)
         XCTAssertEqual(talk.frame.minY, talkFrame.minY, accuracy: 2)
 
-        // Use the actual first column. The grid may have four columns or a side toolbar.
+        // Use the center of the sticker column, including on a split screen.
         let fade = min(96, last.frame.minY - sheetTop)
         let dragStart = last.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let above = grid.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: leftColumn - grid.frame.minX, dy: -min(100, sheetTop - 8)))
+            .withOffset(CGVector(dx: columnCenter - grid.frame.minX, dy: -min(100, sheetTop - 8)))
         dragStart.press(forDuration: 0.6, thenDragTo: above, withVelocity: .slow, thenHoldForDuration: 0.3)
 
         let visible = NSPredicate { _, _ in
             last.exists && last.frame.minY >= sheetTop + fade - 1 && last.frame.maxY <= grid.frame.maxY + 2
-                && abs(last.frame.midX - leftColumn) < 5
+                && abs(last.frame.midX - columnCenter) < 5
         }
         let moved = XCTNSPredicateExpectation(predicate: visible, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 5), .completed)

@@ -10,3 +10,6 @@ __pycache__/
 
 # a copy of the repo made by a mistyped remote address, e.g. user@host.localode2/
 /*@*/
+
+# Android exploration stays local, never on GitHub
+/android-exploration/

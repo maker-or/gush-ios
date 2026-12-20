@@ -18,19 +18,14 @@ final class StickerQueueUITests: XCTestCase {
 
     func testShortPeelReturnsToPaperThenFullDragPlacesSticker() {
         let app = XCUIApplication()
-        app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString, "-screen", "ready"]
+        app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString, "-screen", "ready", "-test-peel"]
         app.launch()
         // a sticker that's never been opened, so it can only reach the grid by being peeled
-        let placed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "candy:sun's out")).firstMatch
-        let pocket = app.buttons["pendingStickerQueue"]
-        XCTAssertTrue(pocket.waitForExistence(timeout: 5))
-        XCTAssertFalse(placed.exists)
-        pocket.tap()
-        let ready = app.buttons["readyStickerRow"]
-        XCTAssertTrue(ready.waitForExistence(timeout: 5))
-        ready.tap()
+        let placed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "crayon:sun's|out")).firstMatch
         let back = app.descendants(matching: .any)["A new sticker, face down"]
         XCTAssertTrue(back.waitForExistence(timeout: 5))
+        XCTAssertFalse(placed.exists)
+        XCTAssertFalse(app.buttons["Play it again"].exists)
         back.tap()
         let front = app.descendants(matching: .any)["Your sticker, on its backing paper"]
         XCTAssertTrue(front.waitForExistence(timeout: 5))
@@ -49,20 +44,10 @@ final class StickerQueueUITests: XCTestCase {
 
     func testRevealedStickerLandsFirstInTheGrid() {
         let app = XCUIApplication()
-        app.launchArguments = ["-test-journal", "-screen", "ready"]
+        app.launchArguments = ["-test-journal", "-screen", "ready", "-test-peel"]
         app.launch()
 
         let stickers = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "daySticker-"))
-        XCTAssertTrue(stickers.firstMatch.waitForExistence(timeout: 5))
-        let before = stickers.count
-
-        let pocket = app.buttons["pendingStickerQueue"]
-        XCTAssertTrue(pocket.waitForExistence(timeout: 5))
-        XCTAssertEqual(pocket.value as? String, "1 sticker, 1 ready to peel")
-        pocket.tap()
-        let ready = app.buttons["readyStickerRow"]
-        XCTAssertTrue(ready.waitForExistence(timeout: 5))
-        ready.tap()
         let back = app.descendants(matching: .any)["A new sticker, face down"]
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         back.tap()
@@ -70,36 +55,13 @@ final class StickerQueueUITests: XCTestCase {
         let front = app.descendants(matching: .any)["Your sticker, on its backing paper"]
         XCTAssertTrue(front.waitForExistence(timeout: 5))
         front.tap()
-        let landed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "candy:sun's out")).firstMatch
+        let landed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "crayon:sun's|out")).firstMatch
         XCTAssertTrue(landed.waitForExistence(timeout: 8))
-        XCTAssertEqual(stickers.count, before + 1)
-        // newest first: the new sticker takes the top-left spot
-        let topLeft = stickers.allElementsBoundByIndex.min { a, b in
+        XCTAssertEqual(stickers.count, 8) // Seven sample stickers plus the one just placed.
+        // newest first: the new sticker takes the first row
+        let topSticker = stickers.allElementsBoundByIndex.min { a, b in
             (a.frame.minY, a.frame.minX) < (b.frame.minY, b.frame.minX)
         }
-        XCTAssertEqual(topLeft?.label, landed.label)
-    }
-
-    func testQueueShowsBothStatesAndOpensTheReadySticker() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-test-journal", "-screen", "queue"]
-        app.launch()
-
-        let queue = app.buttons["pendingStickerQueue"]
-        XCTAssertTrue(queue.waitForExistence(timeout: 5))
-        XCTAssertTrue((queue.value as? String)?.contains("ready to peel") == true)
-        queue.tap()
-        XCTAssertTrue(app.staticTexts["sticker tray"].waitForExistence(timeout: 5))
-        let tray = XCTAttachment(screenshot: app.screenshot())
-        tray.name = "Sticker tray"
-        tray.lifetime = .keepAlways
-        add(tray)
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "waitingStickerRow").firstMatch.exists)
-
-        let ready = app.buttons.matching(identifier: "readyStickerRow").firstMatch
-        XCTAssertTrue(ready.exists)
-        ready.tap()
-        XCTAssertTrue(app.staticTexts["revealGestureHint"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Play it again"].exists)
+        XCTAssertEqual(topSticker?.label, landed.label)
     }
 }

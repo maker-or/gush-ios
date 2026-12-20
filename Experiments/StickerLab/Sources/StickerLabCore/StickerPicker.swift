@@ -14,39 +14,27 @@ public struct StickerPick: Codable, Sendable, Equatable {
     @Guide(description: "The words to print on the sticker, following that sticker's text rules exactly")
     public var text: String
 
-    @Guide(description: Catalog.secondTextGuide)
-    public var secondText: String
-
-    @Guide(description: Catalog.flavourGuide, .anyOf(["none"] + Catalog.styles.flatMap(\.flavours)))
-    public var flavour: String
-
     @Guide(description: "One short sentence describing the moment, from what they said, in second person")
     public var description: String
 
-    public init(stickerID: String, text: String, secondText: String = "", flavour: String = "none", description: String) {
+    public init(stickerID: String, text: String, description: String) {
         self.stickerID = stickerID
         self.text = text
-        self.secondText = secondText
-        self.flavour = flavour
         self.description = description
     }
 
     public static func schema(for styles: [StickerStyle], structuredLabel: Bool = false) -> GenerationSchema {
-        let label = structuredLabel ? styles.first { $0.material == .label } : nil
-        let separateLines = label.map { " Use line1 and line2 for \($0.id), leaving this field empty." } ?? ""
+        let separateLines = structuredLabel ? " Use line1 and line2, leaving this field empty." : ""
         var properties: [GenerationSchema.Property] = [
             .init(name: "stickerID", description: "The id of the sticker from the catalog", type: String.self,
                   guides: [.anyOf(styles.map(\.id))]),
             .init(name: "text", description: "The words to print on the sticker, following that sticker's text rules exactly\(separateLines)", type: String.self),
-            .init(name: "secondText", description: Catalog.secondTextGuide(for: styles), type: String.self),
-            .init(name: "flavour", description: Catalog.flavourGuide(for: styles), type: String.self,
-                  guides: [.anyOf(["none"] + styles.flatMap(\.flavours))]),
             .init(name: "description", description: "One short sentence describing the moment, from what they said, in second person", type: String.self),
         ]
-        if let label {
+        if structuredLabel {
             properties += [
-                .init(name: "line1", description: "For \(label.id) only, the required first line. If another ID is chosen, return empty.", type: String.self),
-                .init(name: "line2", description: "For \(label.id) only, an optional second line. Prefer empty.", type: String.self),
+                .init(name: "line1", description: "The required first line.", type: String.self),
+                .init(name: "line2", description: "An optional second line.", type: String.self),
             ]
         }
         return GenerationSchema(type: Self.self, properties: properties)
@@ -141,8 +129,8 @@ public enum StickerPicker {
             \(catalog)
             Choose an eligible sticker ID and write copy that fits its character, word, and line limits EXACTLY.
             Hard limits: text must be 2-20 characters and at most 4 words. Prefer one or two short words. Use | only when allowed.
-            Leave secondText empty unless the style uses it, set flavour to none, and describe the moment in one short, accurate sentence addressed to the narrator.
-            Example valid text: "back at gym" or "dad tried oat milk".
+            Describe the moment in one short, accurate sentence addressed to the narrator.
+            Example valid text: "small|win" or "sunny|walk".
             Use validate_sticker_text to check a draft before returning. If it fails, shorten and re-check.
             If a draft is too long, shorten it before returning.
             """
@@ -150,12 +138,8 @@ public enum StickerPicker {
 
     /// Simulator and device fallback. Random copy still obeys the selected style's rules.
     public static func testCopy(for style: StickerStyle) -> StickerPick {
-        let entries: [(String, String)] = switch style.material {
-        case .chrome: [("today", "a little"), ("quiet", "for once"), ("sunny", "side up")]
-        case .texts: [("well then|yeah same", ""), ("still here|me too", ""), ("big day|you got this", "")]
-        default: [("small win", ""), ("good day", ""), ("hey|again", ""), ("still here", ""), ("oh wow", "")]
-        }
-        let candidates = entries.map { StickerPick(stickerID: style.id, text: $0.0, secondText: $0.1, description: "") }
+        let entries = ["small|win", "good|day", "hey|again", "still|here", "oh|wow"]
+        let candidates = entries.map { StickerPick(stickerID: style.id, text: $0, description: "") }
         return candidates.filter { PickCheck.problems($0).isEmpty }.randomElement() ?? candidates[0]
     }
 
@@ -183,7 +167,7 @@ struct LabelLines {
     static func rules(for slot: StickerStyle.TextSlot) -> String {
         let perLine = slot.maxCharactersPerRow ?? slot.maxCharacters
         return """
-            Write line1 and optional line2 instead of text or secondText. Prefer one short line.
+            Write line1 and optional line2 instead of text. Prefer one short line.
             Each line allows at most \(perLine) characters. Combined, the lines allow \(slot.minCharacters)–\(slot.maxCharacters) characters and at most \(slot.maxWords) words.
             """
     }
@@ -243,23 +227,11 @@ struct LabelRepair {
 public enum PickCheck {
     public static func problems(_ pick: StickerPick) -> [String] {
         guard let style = Catalog.style(pick.stickerID) else { return ["unknown sticker \(pick.stickerID)"] }
-        var problems = textProblems(pick.text, style: style) + secondTextProblems(pick.secondText, style: style)
-        if pick.flavour != "none" { problems.append("flavour should be none for \(style.id)") }
-        return problems
+        return textProblems(pick.text, style: style)
     }
 
     static func textProblems(_ text: String, style: StickerStyle) -> [String] {
-        var problems = check(text, style.text, label: "text")
-        if style.material == .arcade,
-           text.contains(where: { !"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !?.♥'-|".contains($0) }) {
-            problems.append("text contains a character the sticker font cannot draw")
-        }
-        return problems
-    }
-
-    static func secondTextProblems(_ text: String, style: StickerStyle) -> [String] {
-        if let slot = style.secondText { return check(text, slot, label: "secondText") }
-        return text.isEmpty ? [] : ["secondText should be empty for \(style.id)"]
+        check(text, style.text, label: "text")
     }
 
     private static func check(_ text: String, _ slot: StickerStyle.TextSlot, label: String) -> [String] {
@@ -345,7 +317,7 @@ public struct RunResult: Codable, Sendable {
     public let scenarioID: String
     public let run: Int
     public let pick: StickerPick?
-    /** the real sticker it picked (candy, glass…), even when the model saw it as sticker1 */
+    /** the real sticker it picked (crayon, knit, pastel), even when the model saw it as sticker1 */
     public let material: String?
     public let error: String?
     public let seconds: Double
@@ -391,10 +363,9 @@ public enum Runner {
                 if let schema {
                     let response = try await session.respond(to: prompt, schema: schema)
                     var pick = try StickerPick(response.content)
-                    if variant.usesStructuredLabel, Catalog.style(pick.stickerID)?.material == .label {
+                    if variant.usesStructuredLabel {
                         let lines = try LabelLines(response.content)
                         pick.text = lines.text
-                        pick.secondText = ""
                     }
                     return (pick, response.usage.input.totalTokenCount, response.usage.output.totalTokenCount)
                 }
@@ -485,28 +456,16 @@ public enum Runner {
     ) async -> CopyRetry? {
         let problems = PickCheck.problems(pick)
         guard !problems.isEmpty, let style = Catalog.style(pick.stickerID) else { return nil }
-        let reviseText = !PickCheck.textProblems(pick.text, style: style).isEmpty
-        let secondSlot = PickCheck.secondTextProblems(pick.secondText, style: style).isEmpty ? nil : style.secondText
         let focused = variant == .improved
-        let label = variant.usesStructuredLabel && style.material == .label && reviseText
+        let repair = variant.usesStructuredLabel
             ? LabelRepair(text: pick.text, slot: style.text, focused: focused) : nil
-
         let clock = ContinuousClock()
         let start = clock.now
-        let textInstruction = reviseText ? revisionInstruction("text", original: pick.text, slot: style.text) : nil
-        let secondInstruction = secondSlot.map { revisionInstruction("secondText", original: pick.secondText, slot: $0) }
         let copyInstructions: String
-        if let label {
-            copyInstructions = "Rejected copy: \(String(reflecting: pick.text)).\n\(label.instructions)"
-        } else if focused {
-            copyInstructions = [textInstruction, secondInstruction].compactMap { $0 }.joined(separator: "\n")
-                + "\nReturn empty strings for fields omitted from this request."
+        if let repair {
+            copyInstructions = "Rejected copy: \(String(reflecting: pick.text)).\n\(repair.instructions)"
         } else {
-            let main = textInstruction ?? "Keep text exactly as written: \(String(reflecting: pick.text))."
-            let second = secondInstruction ?? (style.secondText == nil
-                ? "Leave secondText empty for this sticker."
-                : "Keep secondText exactly as written: \(String(reflecting: pick.secondText)).")
-            copyInstructions = main + "\n" + second
+            copyInstructions = revisionInstruction("text", original: pick.text, slot: style.text)
         }
         let grounding = focused ? "Keep the revised copy grounded in this note. Use only details and names supported by it.\n\n" : ""
         let prompt = """
@@ -519,13 +478,9 @@ public enum Runner {
             """
 
         do {
-            let response = try await rewrite(CopyRequest(prompt: prompt, labelLines: label != nil))
+            let response = try await rewrite(CopyRequest(prompt: prompt, labelLines: repair != nil))
             var revised = pick
-            if let label { revised.text = label.revisedText(response.copy) }
-            else if reviseText { revised.text = response.copy.text }
-            if secondSlot != nil { revised.secondText = response.copy.secondText }
-            if style.secondText == nil { revised.secondText = "" }
-            revised.flavour = "none"
+            revised.text = repair?.revisedText(response.copy) ?? response.copy.text
             let remaining = PickCheck.problems(revised)
             return CopyRetry(originalPick: pick, originalProblems: problems, revisedPick: revised,
                              seconds: seconds(clock.now - start),

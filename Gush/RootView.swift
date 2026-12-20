@@ -26,7 +26,7 @@ struct RootView: View {
     @State private var tourID: Int?
     @State private var tourTargets: [HomeTip: CGRect] = [:]
     @State private var paywall = false
-    @State private var trayVisible = false
+    @State private var showingChest = false
     @State private var homeMomentID: Int?
     #if DEBUG
     @State private var publishedFixtureID: UUID?
@@ -58,6 +58,16 @@ struct RootView: View {
         return args[i + 1]
     }()
 
+    /// Open a ready sticker over the grid in isolated peel and export tests.
+    private static let peelFixture: Bool = {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        return args.contains("-test-journal") && args.contains("-test-peel")
+        #else
+        return false
+        #endif
+    }()
+
     private static var profileDefaults: UserDefaults {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
@@ -82,7 +92,7 @@ struct RootView: View {
         let previewSamples = Self.screen.map { !["firstday", "onboarding", "moment", "welcome-peel"].contains($0) } ?? false
         let waitingFor: [TimeInterval] = switch Self.screen {
         case "waiting": [82, 116]
-        case "ready": [-600]
+        case "ready", "chest-flow": [-600]
         case "queue": [-60, 120]
         case "ticking": [6]
         default: []
@@ -229,12 +239,12 @@ struct RootView: View {
         NavigationStack(path: $path) {
             HomeScreen(
                 picked: $homeMomentID,
+                showingChest: $showingChest,
                 onTalk: { talk = .talk },
                 onProfile: { path.append(.profile) },
                 onZoomOut: { withAnimation(zoom) { life = true } },
                 isFront: isHomeInFront,
-                onOpen: reveal,
-                onTrayVisibility: { trayVisible = $0 },
+                previewChest: Self.screen == "chest-flow",
                 tourID: tourID,
                 onTourTarget: { tourTargets[$0] = $1 }
             )
@@ -256,7 +266,7 @@ struct RootView: View {
     }
 
     private var isHomeInFront: Bool {
-        talk == nil && revealing == nil && onboarding == nil && !life && !firstRun && !trayVisible && !paywall && tourID == nil && path.isEmpty
+        talk == nil && revealing == nil && onboarding == nil && !life && !firstRun && !showingChest && !paywall && tourID == nil && path.isEmpty
     }
 
     private var welcomeAction: WelcomeAction? {
@@ -336,6 +346,10 @@ struct RootView: View {
 
     /** Open one screen or state by name (`-screen`). */
     private func open(_ name: String) {
+        if Self.peelFixture, let slot = store.waiting.first(where: { ($0.until ?? .distantFuture) <= .now }) {
+            reveal(slot)
+            return
+        }
         switch name {
         case "talk": talk = .previewTalk
         case "micoff": talk = .micOff
@@ -357,7 +371,7 @@ struct RootView: View {
         case "nudge-times": onboarding = .nudges
         case "paywall", "timeline", "trial": paywall = true
         case "youre-in": onboarding = .done
-        case "home": path.removeAll()
+        case "home", "chest-flow": path.removeAll()
         case "firstday", "stickers", "spread", "waiting", "ready", "queue", "ticking": break
         default:
             if let step = OnboardingFlow.Step.allCases.first(where: { "\($0)" == name }) { onboarding = step }

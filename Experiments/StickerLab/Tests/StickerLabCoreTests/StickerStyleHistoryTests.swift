@@ -17,12 +17,12 @@ struct StickerStyleHistoryTests {
         let (calendar, days) = try testDays()
         var history = StickerStyleHistory()
 
-        let first = history.record(.candy, on: days[0], calendar: calendar)
-        let repeatOnSameDay = history.record(.candy, on: days[0].addingTimeInterval(3600), calendar: calendar)
-        let nextDay = history.record(.candy, on: days[1], calendar: calendar)
-        let thirdDay = history.record(.candy, on: days[2], calendar: calendar)
-        let sixthDay = history.record(.candy, on: days[6], calendar: calendar)
-        let nextWeek = history.record(.candy, on: days[7], calendar: calendar)
+        let first = history.record(.crayon, on: days[0], calendar: calendar)
+        let repeatOnSameDay = history.record(.crayon, on: days[0].addingTimeInterval(3600), calendar: calendar)
+        let nextDay = history.record(.crayon, on: days[1], calendar: calendar)
+        let thirdDay = history.record(.crayon, on: days[2], calendar: calendar)
+        let sixthDay = history.record(.crayon, on: days[6], calendar: calendar)
+        let nextWeek = history.record(.crayon, on: days[7], calendar: calendar)
         #expect(first)
         #expect(!repeatOnSameDay)
         #expect(!nextDay)
@@ -34,22 +34,22 @@ struct StickerStyleHistoryTests {
     /** A history written when materials were plain strings: object-shaped `daysByMaterial`, string array for recents. */
     @Test func legacyHistoryDecodesInObjectShape() throws {
         let (calendar, days) = try testDays()
-        let legacy = #"{"daysByMaterial":{"candy":[{"era":1,"year":2026,"month":3,"day":7}]},"recentMaterials":["candy","chrome"]}"#
+        let legacy = #"{"daysByMaterial":{"crayon":[{"era":1,"year":2026,"month":3,"day":7}]},"recentMaterials":["crayon","knit"]}"#
         let history = try JSONDecoder().decode(StickerStyleHistory.self, from: Data(legacy.utf8))
-        #expect(!history.canShow(.candy, on: days[0], calendar: calendar))
-        #expect(history.canShow(.chrome, on: days[0], calendar: calendar))
+        #expect(!history.canShow(.crayon, on: days[0], calendar: calendar))
+        #expect(history.canShow(.knit, on: days[0], calendar: calendar))
 
         let encoded = try JSONEncoder().encode(history)
-        #expect(String(data: encoded, encoding: .utf8)?.contains(#""candy":"#) == true)
+        #expect(String(data: encoded, encoding: .utf8)?.contains(#""crayon":"#) == true)
     }
 
     /** A retired material ("glass") in saved history is dropped; current materials keep their days. */
     @Test func historyWithUnknownMaterialStillDecodes() throws {
         let (calendar, days) = try testDays()
-        let legacy = #"{"daysByMaterial":{"glass":[{"era":1,"year":2026,"month":3,"day":7}],"candy":[{"era":1,"year":2026,"month":3,"day":7}]},"recentMaterials":["glass","candy"]}"#
+        let legacy = #"{"daysByMaterial":{"glass":[{"era":1,"year":2026,"month":3,"day":7}],"crayon":[{"era":1,"year":2026,"month":3,"day":7}]},"recentMaterials":["glass","crayon"]}"#
         let history = try JSONDecoder().decode(StickerStyleHistory.self, from: Data(legacy.utf8))
-        #expect(!history.canShow(.candy, on: days[0], calendar: calendar))
-        #expect(history.canShow(.chrome, on: days[0], calendar: calendar))
+        #expect(!history.canShow(.crayon, on: days[0], calendar: calendar))
+        #expect(history.canShow(.knit, on: days[0], calendar: calendar))
     }
 
     /** 2023-02-20 and 2023-03-22 (Gregorian) are both lunar month 2, day 1; March is the leap month. */
@@ -62,27 +62,27 @@ struct StickerStyleHistoryTests {
         let leap = try #require(gregorian.date(from: DateComponents(year: 2023, month: 3, day: 22, hour: 12)))
 
         var history = StickerStyleHistory()
-        let recordedOk = history.record(.candy, on: recorded, calendar: calendar)
+        let recordedOk = history.record(.crayon, on: recorded, calendar: calendar)
         #expect(recordedOk)
-        #expect(history.canShow(.candy, on: leap, calendar: calendar))
+        #expect(history.canShow(.crayon, on: leap, calendar: calendar))
 
         let restored = try JSONDecoder().decode(StickerStyleHistory.self, from: JSONEncoder().encode(history))
-        #expect(restored.canShow(.candy, on: leap, calendar: calendar))
-        #expect(!restored.canShow(.candy, on: recorded, calendar: calendar))
+        #expect(restored.canShow(.crayon, on: leap, calendar: calendar))
+        #expect(!restored.canShow(.crayon, on: recorded, calendar: calendar))
 
         // a legacy save with no isLeapMonth flag counts as the ordinary month
-        let legacy = #"{"daysByMaterial":{"candy":[{"era":78,"year":40,"month":2,"day":1}]}}"#
+        let legacy = #"{"daysByMaterial":{"crayon":[{"era":78,"year":40,"month":2,"day":1}]}}"#
         let legacyHistory = try JSONDecoder().decode(StickerStyleHistory.self, from: Data(legacy.utf8))
-        #expect(!legacyHistory.canShow(.candy, on: recorded, calendar: calendar))
-        #expect(legacyHistory.canShow(.candy, on: leap, calendar: calendar))
+        #expect(!legacyHistory.canShow(.crayon, on: recorded, calendar: calendar))
+        #expect(legacyHistory.canShow(.crayon, on: leap, calendar: calendar))
     }
 
     /** An unknown material between two candies breaks the streak instead of merging them into one. */
     @Test func unknownRecentMaterialResetsStreak() throws {
         let (calendar, days) = try testDays()
-        let legacy = #"{"daysByMaterial":{},"recentMaterials":["candy","retired","candy"]}"#
+        let legacy = #"{"daysByMaterial":{},"recentMaterials":["crayon","retired","crayon"]}"#
         let history = try JSONDecoder().decode(StickerStyleHistory.self, from: Data(legacy.utf8))
-        #expect(history.canShow(.candy, on: days[14], calendar: calendar))
+        #expect(history.canShow(.crayon, on: days[14], calendar: calendar))
     }
 
     @Test func restoredHistoryBlocksThirdConsecutiveDisplayUntilAnotherStyleAppears() throws {

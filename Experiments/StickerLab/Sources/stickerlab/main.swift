@@ -91,7 +91,8 @@ for (index, attempt) in scheduledRuns.enumerated() {
     }
     results.append(r)
     let pick = r.pick.map { p in
-        "\(p.stickerID)\(r.material.map { $0 == p.stickerID ? "" : "=\($0)" } ?? "") \"\(p.text)\(p.secondText.isEmpty ? "" : " / \(p.secondText)")\"\(p.flavour == "none" ? "" : " (\(p.flavour))")"
+        let style = r.material.map { "=\($0)" } ?? ""
+        return "\(p.stickerID)\(style) \"\(p.text)\""
     } ?? "ERROR \(r.error ?? "")"
     let ok = r.problems.isEmpty ? "ok" : "✗ \(r.problems.joined(separator: "; "))"
     let attempts = r.attempts ?? []
@@ -157,8 +158,7 @@ func markdownCell(_ value: String) -> String {
 }
 
 func stickerText(_ pick: StickerPick) -> String {
-    let lines = [pick.text, pick.secondText].filter { !$0.isEmpty }.joined(separator: " / ")
-    return lines + (pick.flavour == "none" ? "" : " (\(pick.flavour))")
+    pick.text
 }
 
 var md = "# Sticker picks, on-device model\n\n\(stamp) · \(variant.rawValue) · context \(model.contextSize) tokens · instructions + tool schema \(fixed) tokens · catalog \(catalogTokens) tokens · order: \(Catalog.order)\(promptMode)\(dailyMode)\n\n```\n\(summary)\n```\n"

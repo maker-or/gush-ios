@@ -6,7 +6,7 @@ final class StickerPerformanceUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString,
                                "-test-sticker-load", "-screen", "firstday", "-gushShowTestData", "NO"]
-        if ready { app.launchArguments.append("-test-ready-sticker") }
+        if ready { app.launchArguments += ["-test-ready-sticker", "-test-peel"] }
         app.launch()
         return app
     }
@@ -44,17 +44,13 @@ final class StickerPerformanceUITests: XCTestCase {
 
     func testRevealOnLongStickerSheet() {
         let app = launchJournal(ready: true)
-        let tray = app.buttons["pendingStickerQueue"]
-        XCTAssertTrue(tray.waitForExistence(timeout: 10))
-        tray.tap()
-        app.buttons["readyStickerRow"].tap()
         let back = app.descendants(matching: .any)["A new sticker, face down"]
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         back.tap()
         let front = app.descendants(matching: .any)["Your sticker, on its backing paper"]
         XCTAssertTrue(front.waitForExistence(timeout: 5))
         front.tap()
-        let landed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "candy:sun's out")).firstMatch
+        let landed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "crayon:sun's|out")).firstMatch
         XCTAssertTrue(landed.waitForExistence(timeout: 8))
         XCTAssertTrue(front.waitForNonExistence(timeout: 5))
     }

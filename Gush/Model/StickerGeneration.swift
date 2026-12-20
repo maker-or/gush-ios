@@ -204,17 +204,6 @@ final class StickerGeneration: StickerGenerating {
     }
 
     static func kind(for pick: StickerPick) -> StickerKind {
-        switch Catalog.style(pick.stickerID)?.material {
-        case .chrome: .chrome(block: pick.text, script: pick.secondText)
-        case .label: .label(pick.text)
-        case .diecut: .diecut(pick.text)
-        case .pixel: .pixel(pick.text)
-        case .disc: .disc(pick.text)
-        case .badge: .badge(pick.text)
-        case .collage: .collage(pick.text)
-        case .texts: .texts(pick.text)
-        case .arcade: .arcade(pick.text)
-        default: .candy(pick.text)
-        }
+        StickerKind(material: Catalog.style(pick.stickerID)?.material ?? .crayon, words: pick.text)
     }
 }

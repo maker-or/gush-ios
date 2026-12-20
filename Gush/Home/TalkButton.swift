@@ -22,6 +22,7 @@ struct TalkPill: View {
     @State private var nudges = 0
     @State private var pressedAt: ContinuousClock.Instant?
     @State private var fillReset: Task<Void, Never>?
+    @State private var warmup: Task<Void, Never>?
 
     static let micSize = CGSize(width: 96, height: 84)
 
@@ -57,8 +58,19 @@ struct TalkPill: View {
                 pressedAt = .now
                 // Only a recognised hold can fill the last sliver or open the recorder.
                 withAnimation(.linear(duration: Self.holdSeconds)) { progress = 0.98 }
+                // Past a tap, switch the microphone on during the hold. A plain tap
+                // never does, so it can't pause someone's music.
+                warmup?.cancel()
+                warmup = Task {
+                    do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+                    guard !Task.isCancelled else { return }
+                    MicWarmup.begin()
+                }
             } else if let start = pressedAt {
                 pressedAt = nil
+                warmup?.cancel()
+                warmup = nil
+                MicWarmup.end()
                 if start.duration(to: .now) < .milliseconds(350) {
                     nudge()
                 } else {
@@ -115,6 +127,9 @@ struct TalkPill: View {
     }
 
     private func completeHold() {
+        // Talk takes over the warmed session (or warms it itself, after a VoiceOver start).
+        warmup?.cancel()
+        warmup = nil
         pressedAt = nil
         pressing = false
         progress = 1

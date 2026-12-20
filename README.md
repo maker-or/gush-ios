@@ -8,7 +8,7 @@ Gush is a SwiftUI voice journal. Hold the mic to record a memory. Each saved rec
 - On an Apple Intelligence-capable phone with the model available, Gush prewarms a Foundation Models session at recording start, transcribes on-device, and uses StickerLab’s catalog and eligibility rules to generate the sticker. Home shows a processing status until it is ready.
 - Your first onboarding sticker skips the wait. After you place it, your first Gem appears and lands on the ticket before the plans sheet opens. After that, peeling requires both finished artwork and two minutes since saving. A retry keeps the original deadline.
 - Choose a daily commitment during onboarding. Reach it to earn one golden ticket for the day. The Home counter shows consecutive ticket days. It resets after a missed day. Extra recordings still earn Gems.
-- Tap **Peel** or the countdown to open the sticker tray. Swipe up on it to preview later timers. Launch with `-screen queue` to add a ready and a waiting example. Peel a ready sticker, then tap it in the Home grid to listen.
+- Tap the chest at the top left of Home to start the animation. When a sticker is ready, tap the sealed chest to open it. Drag the sticker’s lower-right corner up and left or tap the card to peel it. Release to place it at the start of the Home grid. Launch with `-screen queue` to try the same flow with one ready sticker and one still counting down.
 - Recordings and transcripts stay on device. Gush excludes the journal, local Messages artwork and performance summary from backup. Gush makes no analytics uploads.
 - Run the fast [ticket streak checks](Scripts/check-ticket-streak.swift) using the command at the top of the file.
 - **Profile → Show test stickers** toggles sample stickers and archive dates without changing saved moments. Other screenshot fixtures are listed in [`RootView.swift`](Gush/RootView.swift).
@@ -17,7 +17,7 @@ The primary icon is the jelly ring in `Gush/AppIcon.icon`, drawn by `python3 Scr
 
 ## Trying Gush on iPhone Duo
 
-Use the [MacBook Air simulator](MACHINE.md) and Xcode 27.1 or later. Open the inner display in landscape to see the daily ticket beside the sticker sheet. Rotate to portrait to put the ticket above a four-column grid. The outer display and narrow Split View windows keep two columns. The tray moves with the space available for controls.
+Use the [MacBook Air simulator](MACHINE.md) and Xcode 27.1 or later. Open the inner display in landscape to see the daily ticket beside the sticker sheet. Rotate to portrait to put the ticket above a four-column grid. The outer display and narrow Split View windows keep two columns.
 
 Try `-screen life` to browse days beside their recordings, or `-screen talk` to preview the recorder without saving audio. Fold and rotate while a recording is paused or a moment is open. The same session should stay on screen. The layout checks in `AdaptiveLayoutUITests` run in the simulator’s current pose.
 
@@ -72,4 +72,4 @@ After revealing and placing a sticker, open an iMessage conversation and choose 
 
 For device builds, sign `Gush` and `GushMessages` with the same Apple team, both with the `group.dev.pipper.gush.stickers` App Group. Use a registered iPhone for development provisioning. The extension is bundled with the app. Its menu icon can be regenerated with `xcrun swift Scripts/generate-messages-icon.swift`.
 
-Candy and chrome stickers use Metal height maps with tilt-driven lighting. The other styles are drawn as vectors. [`Experiments/StickerLab/`](Experiments/StickerLab/) contains the shared catalog, validation, style history, and macOS experiment runner.
+The sticker catalog contains crayon, knit and pastel designs. Older journal stickers retain their words and recording links when displayed in the new styles. [`Experiments/StickerLab/`](Experiments/StickerLab/) contains the shared catalog, validation, style history, and macOS experiment runner.

@@ -26,23 +26,20 @@ final class AdaptiveLayoutUITests: XCTestCase {
         let first = app.buttons["daySticker-7"]
         let second = app.buttons["daySticker-6"]
         let talk = app.buttons["holdToTalk"]
-        let tray = app.buttons["pendingStickerQueue"]
-        for item in [first, second, talk, tray] { assertReachable(item, in: app) }
-        XCTAssertEqual(first.frame.width, first.frame.height, accuracy: 2)
+        let chest = app.buttons["pendingStickerQueue"]
+        for item in [first, talk, chest] { assertReachable(item, in: app) }
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        XCTAssertEqual(first.frame.midX, second.frame.midX, accuracy: 2)
+        XCTAssertLessThan(first.frame.maxY, second.frame.minY)
         let grid = app.scrollViews.containing(.button, identifier: "daySticker-7").firstMatch
         XCTAssertGreaterThanOrEqual(first.frame.minX - grid.frame.minX, 15)
-        XCTAssertFalse(first.frame.intersects(second.frame))
-        XCTAssertFalse(talk.frame.intersects(tray.frame))
+        XCTAssertEqual(first.frame.midX, grid.frame.midX, accuracy: 2)
+        XCTAssertFalse(talk.frame.intersects(chest.frame))
         XCTAssertFalse(talk.frame.intersects(first.frame))
         let window = app.windows.firstMatch.frame
         if window.width > window.height {
             let streak = app.descendants(matching: .any)["collectibleCount"].firstMatch
             XCTAssertLessThan(streak.frame.maxX, first.frame.minX)
-        } else if window.width >= 600 {
-            let fourth = app.buttons["daySticker-2"]
-            assertReachable(fourth, in: app)
-            XCTAssertEqual(fourth.frame.midY, first.frame.midY, accuracy: 2)
-            XCTAssertGreaterThan(fourth.frame.minX, second.frame.maxX)
         }
         first.tap()
         let play = app.buttons["Play"]
@@ -80,17 +77,17 @@ final class AdaptiveLayoutUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(app.windows.firstMatch.frame.maxY - proceed.frame.maxY, 12)
     }
 
-    func testTrayAndMicrophoneHaveRoomAtAccessibilityTextSizes() {
+    func testChestAndMicrophoneHaveRoomAtAccessibilityTextSizes() {
         let app = launch("queue", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
         let talk = app.buttons["holdToTalk"]
-        let tray = app.buttons["pendingStickerQueue"]
+        let chest = app.buttons["pendingStickerQueue"]
         let streak = app.descendants(matching: .any)["collectibleCount"].firstMatch
-        for element in [talk, tray, streak] { assertReachable(element, in: app) }
-        XCTAssertFalse(talk.frame.intersects(tray.frame))
+        for element in [talk, chest, streak] { assertReachable(element, in: app) }
+        XCTAssertFalse(talk.frame.intersects(chest.frame))
         XCTAssertFalse(talk.frame.intersects(streak.frame))
-        XCTAssertFalse(tray.frame.intersects(streak.frame))
-        XCTAssertTrue((tray.value as? String)?.contains("ready to peel") == true)
-        XCTAssertLessThan(tray.frame.height, tray.frame.width, "The action should fit on one line")
+        XCTAssertFalse(chest.frame.intersects(streak.frame))
+        XCTAssertTrue((chest.value as? String)?.contains("ready") == true)
+        XCTAssertLessThan(chest.frame.height, chest.frame.width, "The action should fit on one line")
     }
 
     func testArchivedMomentReturnsToItsDay() {

@@ -44,9 +44,9 @@ final class HoldToTalkUITests: XCTestCase {
         }
         done.tap()
 
-        let tray = app.buttons["pendingStickerQueue"]
+        let chest = app.buttons["pendingStickerQueue"]
         let queued = NSPredicate(format: "exists == true AND value != %@", "empty")
-        let saved = XCTNSPredicateExpectation(predicate: queued, object: tray)
+        let saved = XCTNSPredicateExpectation(predicate: queued, object: chest)
         XCTAssertEqual(XCTWaiter.wait(for: [saved], timeout: 9), .completed)
 
         // XCTest's Home button doesn't background the app on a Duo simulator.

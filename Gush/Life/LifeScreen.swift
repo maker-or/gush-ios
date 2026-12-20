@@ -24,7 +24,6 @@ struct LifeScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var lift
     @State private var picked: Int?
-    @State private var tilt = Tilt()
 
     var body: some View {
         GeometryReader { geometry in
@@ -47,7 +46,7 @@ struct LifeScreen: View {
                     .accessibilityHidden(!browsing || picked != nil)
 
                 if let day = displayed {
-                    DayCanvas(day: day, paired: panes != nil, tilt: tilt, lift: lift, picked: picked,
+                    DayCanvas(day: day, paired: panes != nil, lift: lift, picked: picked,
                               onClose: closeDay) { index in
                         withAnimation(zoom) {
                             open = day
@@ -65,7 +64,7 @@ struct LifeScreen: View {
                 }
 
                 if let picked, let open, open.moments.indices.contains(picked) {
-                    MomentPresentation(moment: open.moments[picked], id: picked, lift: lift, tilt: tilt) {
+                    MomentPresentation(moment: open.moments[picked], id: picked, lift: lift) {
                         withAnimation(zoom) { self.picked = nil }
                     }
                 }
@@ -380,7 +379,6 @@ private struct DayCell: View {
 private struct DayCanvas: View {
     let day: LifeDay
     let paired: Bool
-    let tilt: Tilt
     let lift: Namespace.ID
     let picked: Int?
     let onClose: () -> Void
@@ -437,7 +435,6 @@ private struct DayCanvas: View {
                     .padding(.top, 4)
             }
         }
-        .stickerLighting(tilt, active: day.moments.contains { $0.kind.usesMetal })
         .onAppear { spread = true }
     }
 
@@ -478,7 +475,7 @@ private struct DayCanvas: View {
             HStack(spacing: 12) {
                 ZStack {
                     if picked != index {
-                        StickerThumbnail(kind: moment.kind, width: side * 0.84 * spot.scale, fitSquare: true, lighting: tilt)
+                        StickerThumbnail(kind: moment.kind, width: side * 0.84 * spot.scale, fitSquare: true)
                             .matchedGeometryEffect(id: index, in: lift)
                             .rotationEffect(.degrees(spot.rotation * 0.7))
                     }
@@ -514,26 +511,26 @@ private struct DayCanvas: View {
 
 enum LifeSample {
     static let pool: [(StickerKind, String)] = [
-        (.candy("late pasta"), "pasta at ten at night because why not. no regrets, a little garlic."),
-        (.chrome(block: "flat", script: "day 16"), "sixteen days in the new flat. it finally smells like us."),
-        (.diecut("I ♥ NO"), "said no to the extra project. felt scary for a minute, then honestly great."),
-        (.chrome(block: "cafe", script: "with dad"), "dad tried oat milk. he will not be trying it again. we laughed so hard."),
-        (.label("best day|ever"), "got the call. i got it. best day ever, no notes."),
-        (.diecut("I ♥ GUSH"), "told everyone about it at dinner. couldn't stop talking."),
-        (.candy("waitlist"), "joined the pottery waitlist. future me is going to thank me."),
-        (.pixel("brb!"), "stepped out of the meeting to breathe for five minutes. needed that."),
-        (.badge("so good"), "the dumplings from the place near the station. so good i went back for more."),
-        (.candy("car cry"), "cried in the car before work. the good kind. that song came on and it just happened."),
-        (.label("window|seat"), "got the window seat on the train and watched the fields go gold."),
-        (.collage("forever|young"), "found old photos of us at nineteen. we looked so young and so sure."),
-        (.disc("weird huh?"), "ran into my old teacher at the supermarket. she remembered my name. weird, huh?"),
-        (.texts("omw|k"), "sam texted omw and then was forty minutes late. classic sam."),
-        (.arcade("high|score"), "beat my own record on the morning run. legs are jelly but i'm proud."),
-        (.candy("golden hour"), "walked home at golden hour and everything looked like a film."),
-        (.chrome(block: "rain", script: "again"), "rain again. stayed in, made soup, called mum. not a bad day."),
-        (.label("so much|sun"), "walked the long way. it was so sunny i forgot my headphones were off."),
-        (.pixel("yay!"), "the plant i thought was dead has a new leaf. yay!"),
-        (.diecut("I ♥ SUN"), "first warm morning in weeks. coffee on the step, eyes closed."),
+        (.crayon("late pasta"), "pasta at ten at night because why not. no regrets, a little garlic."),
+        (.knit("flat|day 16"), "sixteen days in the new flat. it finally smells like us."),
+        (.pastel("I ♥ NO"), "said no to the extra project. felt scary for a minute, then honestly great."),
+        (.knit("cafe|with dad"), "dad tried oat milk. he will not be trying it again. we laughed so hard."),
+        (.pastel("best day|ever"), "got the call. i got it. best day ever, no notes."),
+        (.pastel("I ♥ GUSH"), "told everyone about it at dinner. couldn't stop talking."),
+        (.crayon("waitlist"), "joined the pottery waitlist. future me is going to thank me."),
+        (.crayon("brb!"), "stepped out of the meeting to breathe for five minutes. needed that."),
+        (.pastel("so good"), "the dumplings from the place near the station. so good i went back for more."),
+        (.crayon("car cry"), "cried in the car before work. the good kind. that song came on and it just happened."),
+        (.pastel("window|seat"), "got the window seat on the train and watched the fields go gold."),
+        (.crayon("forever|young"), "found old photos of us at nineteen. we looked so young and so sure."),
+        (.pastel("weird huh?"), "ran into my old teacher at the supermarket. she remembered my name. weird, huh?"),
+        (.pastel("omw|k"), "sam texted omw and then was forty minutes late. classic sam."),
+        (.crayon("high|score"), "beat my own record on the morning run. legs are jelly but i'm proud."),
+        (.crayon("golden hour"), "walked home at golden hour and everything looked like a film."),
+        (.knit("rain|again"), "rain again. stayed in, made soup, called mum. not a bad day."),
+        (.pastel("so much|sun"), "walked the long way. it was so sunny i forgot my headphones were off."),
+        (.crayon("yay!"), "the plant i thought was dead has a new leaf. yay!"),
+        (.pastel("I ♥ SUN"), "first warm morning in weeks. coffee on the step, eyes closed."),
     ]
 
     static let times = ["7:40 am", "9:15 am", "12:30 pm", "3:05 pm", "6:20 pm", "9:45 pm"]

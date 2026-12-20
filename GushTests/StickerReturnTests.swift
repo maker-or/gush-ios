@@ -11,7 +11,7 @@ struct StickerReturnTests {
     private func slot(_ id: Int, state: DaySlot.State = .generating, remaining: TimeInterval? = 0,
                       fallback: Bool = false) -> DaySlot {
         let recording = VoiceRecording(id: UUID(), recordedAt: now - 200, duration: 4)
-        return DaySlot(id: id, kind: .candy("private sticker"), moment: "private moment", state: state,
+        return DaySlot(id: id, kind: .crayon("private sticker"), moment: "private moment", state: state,
                        said: "private transcript", recording: recording, keptAt: now - 200,
                        peelAt: remaining.map { now + $0 }, isTimeSticker: state == .generating ? nil : fallback)
     }
@@ -31,7 +31,7 @@ struct StickerReturnTests {
             slot(1004, remaining: -1),
             slot(1005, remaining: nil),
             slot(1006, state: .waiting(until: now - 1)),
-            DaySlot(id: 1007, kind: .candy("preview"), moment: "test", state: .generating)
+            DaySlot(id: 1007, kind: .crayon("preview"), moment: "test", state: .generating)
         ]
         tracker.update(.inactive, entries: entries, opening: nil)
         tracker.update(.active, entries: entries, opening: nil)

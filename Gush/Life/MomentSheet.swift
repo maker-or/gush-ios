@@ -6,7 +6,6 @@ struct MomentPresentation: View {
     let moment: LifeMoment
     let id: Int
     let lift: Namespace.ID
-    let tilt: Tilt
     var allowsPlayback = true
     let onClose: () -> Void
     @Environment(\.horizontalSizeClass) private var widthClass
@@ -40,7 +39,7 @@ struct MomentPresentation: View {
                     .journalFrame(sheet)
                     .transition(reduceMotion ? .opacity : .move(edge: panes?.axis == .horizontal ? .trailing : .bottom))
 
-                let sticker = StickerView(kind: moment.kind, width: width, shadowed: false, lighting: tilt)
+                let sticker = StickerView(kind: moment.kind, width: width, shadowed: false)
                 // With Reduce Motion the sticker fades in place instead of flying from its pile.
                 Group {
                     if reduceMotion { sticker } else { sticker.matchedGeometryEffect(id: id, in: lift) }

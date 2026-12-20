@@ -144,7 +144,10 @@ nonisolated enum KnitArt {
 
     private static func build(_ words: String) -> Layout {
         let chart = chart(words)
-        let h = rowPixels, w = rowPixels * stitchAspect
+        // Older two-line stickers can have much longer words. Bound the cached
+        // bitmap without trimming the caption or changing the stitch layout.
+        let h = min(rowPixels, 1152 / (CGFloat(chart.rows) + 0.4))
+        let w = h * stitchAspect
         let size = CGSize(width: CGFloat(chart.columns) * w, height: CGFloat(chart.rows) * h + h * 0.4)
         let colours = StickerTheme.knit
         guard let gc = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,

@@ -4,12 +4,12 @@ import Foundation
  * The app's sticker styles with visual descriptions and text rules.
  */
 public enum Material: String, Codable, Sendable, CaseIterable {
-    case candy, chrome, label, diecut, pixel, disc, badge, collage, texts, arcade
+    case crayon, knit, pastel
 }
 
 /**
  * Keeps dictionaries keyed by material in the legacy object-shaped JSON
- * (`{"candy": …}`) instead of Foundation's alternating key/value array form,
+ * (`{"crayon": …}`) instead of Foundation's alternating key/value array form,
  * so histories written before `Material` was typed still decode.
  */
 extension Material: CodingKeyRepresentable {
@@ -37,10 +37,6 @@ public struct StickerStyle: Codable, Sendable, Identifiable {
     public let description: String
     /** the words printed on it */
     public let text: TextSlot
-    /** a second, smaller line (chrome's script word under its block word) */
-    public let secondText: TextSlot?
-    /** colours it comes in, if any (candy's flavours) */
-    public let flavours: [String]
 
     public struct TextSlot: Codable, Sendable {
         public let minCharacters: Int
@@ -70,53 +66,18 @@ public enum Catalog {
 
     public static let order = styles.map { "\($0.id)=\($0.material.rawValue)" }.joined(separator: ", ")
 
-    static let secondTextGuide = secondTextGuide(for: styles)
-    static let flavourGuide = flavourGuide(for: styles)
-
-    static func secondTextGuide(for styles: [StickerStyle]) -> String {
-        let ids = styles.filter { $0.secondText != nil }.map(\.id)
-        guard !ids.isEmpty else { return "Return an empty string." }
-        return "Only for \(ids.joined(separator: ", ")): the small script line under the block text. Otherwise an empty string"
-    }
-
-    static func flavourGuide(for styles: [StickerStyle]) -> String {
-        let ids = styles.filter { !$0.flavours.isEmpty }.map(\.id)
-        guard !ids.isEmpty else { return "Return none." }
-        return "Only for \(ids.joined(separator: ", ")): its flavour. Otherwise none"
-    }
-
-    // Mirrors StickerKind. Limits for the vector styles keep copy legible at sticker-sheet size.
+    // Keep IDs distinct from retired designs in archived experiments.
     private static let appStyles: [StickerStyle] = [
-        style(1, .candy, "Glossy, rounded slab with raised cursive lettering.",
-              text: slot(2, 20, 3, letterCase: .lowercase)),
-        style(2, .chrome, "Silver block lettering with a smaller cursive line underneath.",
-              text: slot(2, 7, 1, letterCase: .lowercase),
-              second: slot(2, 10, 2, letterCase: .lowercase)),
-        style(3, .label, "Heavy white capitals with an orange outline on a yellow block.",
-              text: slot(2, 20, 4, rows: 1...2, perRow: 12)),
-        style(4, .diecut, "Bold slab-serif capitals with a thick white cut border and optional red heart.",
-              text: slot(2, 14, 3)),
-        style(5, .pixel, "Chunky pixel capitals with a dark drop shadow and teal border.",
-              text: slot(2, 12, 2)),
-        style(6, .disc, "Capitals fanned around a hole in a yellow paper disc.",
-              text: slot(2, 14, 3)),
-        style(7, .badge, "Heavy italic capitals in a slanted banner across a globe.",
-              text: slot(2, 12, 3)),
-        style(8, .collage, "Mixed-case magazine letters on colourful torn scraps.",
-              text: slot(2, 20, 4, rows: 1...2, perRow: 12)),
-        style(9, .texts, "Two messages in grey and blue chat bubbles.",
-              text: slot(2, 40, 10, rows: 2...2, perRow: 20)),
-        style(10, .arcade, "Yellow and orange 5 × 5 pixel lettering on a striped block.",
-              text: slot(2, 16, 3, rows: 1...2, perRow: 8)),
+        StickerStyle(id: "sticker11", material: .crayon,
+                     description: "Playful lowercase letters in overlapping strokes of bright wax crayon.",
+                     text: slot(2, 20, 4, rows: 1...2, perRow: 12)),
+        StickerStyle(id: "sticker12", material: .knit,
+                     description: "Cozy pink wool capitals knitted into a soft green swatch.",
+                     text: slot(2, 14, 2, rows: 1...2, perRow: 8)),
+        StickerStyle(id: "sticker13", material: .pastel,
+                     description: "Bold black oil pastel lettering surrounded by colorful stars and doodles.",
+                     text: slot(2, 20, 4, rows: 1...2, perRow: 12)),
     ]
-
-    private static func style(
-        _ number: Int, _ material: Material, _ description: String,
-        text: StickerStyle.TextSlot, second: StickerStyle.TextSlot? = nil
-    ) -> StickerStyle {
-        StickerStyle(id: "sticker\(number)", material: material, description: description,
-                     text: text, secondText: second, flavours: [])
-    }
 
     private static func slot(
         _ min: Int, _ max: Int, _ words: Int,
@@ -138,13 +99,11 @@ public enum Catalog {
                 "id: \(s.id)",
                 "description: \(s.description)",
             ]
-            if structuredLabel && s.material == .label {
+            if structuredLabel {
                 lines.append(LabelLines.rules(for: s.text))
                 return lines.joined(separator: "\n")
             }
             lines.append("text: \(rule(s.text))")
-            if let second = s.secondText { lines.append("secondText: \(rule(second))") }
-            else { lines.append("secondText: leave empty") }
             return lines.joined(separator: "\n")
         }
         .joined(separator: "\n\n")
