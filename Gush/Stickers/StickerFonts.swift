@@ -1,13 +1,8 @@
 import CoreText
 import Foundation
 
-/**
- * The stickers' own faces, the same as the website's: Yellowtail (candy script) and Anton (chrome's
- * block word and the printed label). They're loaded
- * straight from the bundled files, so the map builders can use them off the main thread.
- */
+/// The recording animation uses Anton for its headline.
 nonisolated enum StickerFace: String, CaseIterable, Sendable {
-    case candy = "Yellowtail-Regular"
     case block = "Anton-Regular"
 }
 
@@ -26,7 +21,7 @@ nonisolated enum StickerFonts {
         return out
     }()
 
-    /** Load the faces once, early, so the first stickers don't wait on them. */
+    /** Load the bundled face before the recording animation starts. */
     static func register() {
         _ = descriptors
     }

@@ -136,6 +136,27 @@ private enum AudioSession {
         }
     }
 
+    /// Switch the recording session on ahead of a capture. Only when nothing else
+    /// (such as playback) owns the session; a capture that follows takes it over.
+    static func warm(for id: UUID) {
+        let claimed = owner.withLock { current in
+            guard current == nil else { return false }
+            current = id
+            return true
+        }
+        guard claimed else { return }
+        queue.async {
+            guard owner.withLock({ $0 == id }) else { return }
+            let session = AVAudioSession.sharedInstance()
+            do {
+                try session.setCategory(.playAndRecord, mode: .default, options: .defaultToSpeaker)
+                try session.setActive(true)
+            } catch {
+                audioLog.error("Audio session warm-up failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
     static func restore(for id: UUID) {
         // A previous screen's cleanup must not deactivate a newer capture or playback.
         let shouldRestore = owner.withLock { current in
@@ -151,6 +172,35 @@ private enum AudioSession {
             do { try session.setCategory(.ambient, options: .mixWithOthers) }
             catch { audioLog.error("Audio session category restore failed: \(error.localizedDescription, privacy: .public)") }
         }
+    }
+}
+
+/// Switching the audio session on is most of the ~0.3 s it takes the microphone to start.
+/// The mic button does it during the hold, so Talk only has to start the recorder.
+@MainActor
+enum MicWarmup {
+    private static var id: UUID?
+    private static var expiry: Task<Void, Never>?
+
+    static func begin() {
+        guard id == nil, AVAudioApplication.shared.recordPermission == .granted else { return }
+        let id = UUID()
+        self.id = id
+        AudioSession.warm(for: id)
+        // If Talk never takes the session over, hand other apps their audio back.
+        expiry = Task {
+            do { try await Task.sleep(for: .seconds(4)) } catch { return }
+            end()
+        }
+    }
+
+    /// Does nothing once a capture owns the session.
+    static func end() {
+        expiry?.cancel()
+        expiry = nil
+        guard let id else { return }
+        self.id = nil
+        AudioSession.restore(for: id)
     }
 }
 
@@ -250,14 +300,11 @@ final class RecordingCapture {
         isPaused = false
     }
 
-    func level() -> Double {
+    /** The tick flow's voice drawing: the recorder's average (RMS) power in dBFS, mapped as `VoiceListener` does. */
+    func voiceLevel() -> Double {
         guard let recorder, recorder.isRecording, !isPaused else { return 0 }
         recorder.updateMeters()
-        let avg = Double(recorder.averagePower(forChannel: 0))
-        let peak = Double(recorder.peakPower(forChannel: 0))
-        let db = avg * 0.6 + peak * 0.4
-        let linear = min(1, max(0, (db + 48) / 42))
-        return pow(linear, 0.75)
+        return VoiceListener.level(dBFS: Double(recorder.averagePower(forChannel: 0)))
     }
 
     func finish() throws -> RecordingDraft {

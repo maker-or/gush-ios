@@ -1,19 +1,19 @@
 import SwiftUI
 
 /**
- * Your profile: your name on a candy sticker, then the settings that matter: the app icon, which moments you get a nudge for, personal nudges
+ * Your profile: your name on a crayon sticker, then the settings that matter: the app icon, which moments you get a nudge for, personal nudges
  * (written on your phone, never sent anywhere), keeping private things off the lock screen, and
  * your free week with its exact dates. The nudge and plan sections are still prototypes.
  */
 struct ProfileScreen: View {
     @Environment(GushStore.self) private var store
     var onReplayOnboarding: () -> Void = {}
-    var onStates: () -> Void = {}
 
     @State private var nudges: Set<String> = ["morning", "lunch", "evening"]
     @State private var personal = true
     @State private var lockScreen = true
     @State private var editingName = false
+    @State private var greatSpins = 0
     /** read again on the way back from choosing one */
     @State private var appIcon = AppIconStyle.current
 
@@ -38,6 +38,7 @@ struct ProfileScreen: View {
         .background(OnboardingPaper.color.ignoresSafeArea())
         .navigationTitle("profile")
         .navigationBarTitleDisplayMode(.inline)
+        .overlay { Confetti(trigger: greatSpins, origin: UnitPoint(x: 0.5, y: 0.22)) }
         .sensoryFeedback(.selection, trigger: nudges)
         .onAppear { appIcon = .current }
         .sheet(isPresented: $editingName) {
@@ -66,6 +67,13 @@ struct ProfileScreen: View {
                 }
             }
             .accessibilityIdentifier("performanceReportRow")
+            #if DEBUG
+            NavigationLink(value: RootView.Route.boltLab) {
+                LabeledContent("bolt lab (debug)") {
+                    Image(systemName: "bolt.circle").foregroundStyle(Gush.accent)
+                }
+            }
+            #endif
         }
     }
 
@@ -115,7 +123,6 @@ struct ProfileScreen: View {
             Toggle("Show test stickers", isOn: $store.showTestData)
                 .accessibilityIdentifier("showTestStickers")
             Button("watch the welcome again", action: onReplayOnboarding)
-            Button("every screen and state", action: onStates)
         } header: {
             Text("for looking around")
         } footer: {
@@ -141,9 +148,11 @@ struct ProfileScreen: View {
     private var header: some View {
         VStack(spacing: 10) {
             if let name = store.profileName {
-                StickerView(kind: .candy(name.lowercased()), width: 230)
+                let kind = StickerKind.crayon(name.lowercased())
+                StickerView(kind: kind, width: min(230, 120 * StickerArt.shared.aspect(kind)))
                     .id(name)
                     .frame(height: 120)
+                    .modifier(Spinnable { greatSpins += 1 })
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(name)
                     .accessibilityIdentifier("savedProfileName")

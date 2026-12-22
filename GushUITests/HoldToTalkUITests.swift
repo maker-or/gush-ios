@@ -22,7 +22,7 @@ final class HoldToTalkUITests: XCTestCase {
         }
     }
 
-    func testDoneSavesAndAwardsTheGemAutomatically() {
+    func testDoneSavesAndQueuesTheSticker() {
         let app = XCUIApplication()
         app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString,
                                "-screen", "firstday", "-dailyTalkGoal", "2"]
@@ -44,10 +44,10 @@ final class HoldToTalkUITests: XCTestCase {
         }
         done.tap()
 
-        let ticket = app.descendants(matching: .any)["todaysSpots"]
-        let credited = NSPredicate(format: "exists == true AND value == %@", "1 spot")
-        let earned = XCTNSPredicateExpectation(predicate: credited, object: ticket)
-        XCTAssertEqual(XCTWaiter.wait(for: [earned], timeout: 9), .completed)
+        let chest = app.buttons["pendingStickerQueue"]
+        let queued = NSPredicate(format: "exists == true AND value != %@", "empty")
+        let saved = XCTNSPredicateExpectation(predicate: queued, object: chest)
+        XCTAssertEqual(XCTWaiter.wait(for: [saved], timeout: 9), .completed)
 
         // XCTest's Home button doesn't background the app on a Duo simulator.
         // Switch to another app to exercise the real scene lifecycle on either display.

@@ -29,17 +29,8 @@ enum StickerLaydown {
         }
     }
 
-    private static func material(_ kind: StickerKind) -> (duration: Double, flex: CGFloat) {
-        switch kind {
-        case .candy: (0.34, 0.34)
-        case .chrome: (0.38, 0.67)
-        case .diecut, .texts: (0.46, 0.58)
-        case .pixel, .badge, .arcade: (0.41, 0.46)
-        case .label, .disc, .collage: (0.53, 0.72)
-        }
-    }
-
-    static func layTime(_ kind: StickerKind) -> Double { material(kind).duration }
+    static let layTime = 0.53
+    private static let flex: CGFloat = 0.72
 
     static func span(_ size: CGSize) -> CGFloat { max(1, (size.width + size.height) / sqrt(2)) }
 
@@ -52,8 +43,8 @@ enum StickerLaydown {
         Pose(base: span * 0.2, contact: 0, angle: 0.06, radius: span * 1.5)
     }
 
-    static func settling(from: Pose, elapsed: TimeInterval, span: CGFloat, kind: StickerKind) -> Pose {
-        let radius = span * (0.06 + 0.2 * (1 - material(kind).flex))
+    static func settling(from: Pose, elapsed: TimeInterval, span: CGFloat) -> Pose {
+        let radius = span * (0.06 + 0.2 * (1 - flex))
         // The hand keeps the trailing edge up as the leading edge drops.
         let height = min(span * 0.75, from.base * 1.65 + (span - from.contact) * sin(from.angle))
         let touchAngle = asin(height / span)
@@ -65,7 +56,7 @@ enum StickerLaydown {
                         angle: from.angle + (touchAngle - from.angle) * ease,
                         radius: from.radius + (radius - from.radius) * t)
         }
-        let t = min((elapsed - dropTime) / layTime(kind), 1)
+        let t = min((elapsed - dropTime) / layTime, 1)
         let ease = smooth(t)
         let contact = span * ease
         let left = span - contact
@@ -94,7 +85,6 @@ enum StickerLaydown {
 }
 
 struct StickerLaydownEffect: ViewModifier {
-    let kind: StickerKind
     let size: CGSize
     let pose: StickerLaydown.Pose
     var shadowed = true
@@ -103,10 +93,7 @@ struct StickerLaydownEffect: ViewModifier {
         let span = StickerLaydown.span(size)
         let lift = max(0, pose.base / span)
         let loose = max(0, 1 - pose.contact / span)
-        let shadow = switch kind {
-        case .candy, .chrome: kind.shadow ?? StickerTheme.current.shadowColor(0.28)
-        default: StickerTheme.current.shadowColor(0.28)
-        }
+        let shadow = StickerTheme.current.shadowColor(0.28)
         // The projection shifts pixels toward the top left. Allow the
         // printed edge to travel beyond its original rectangular bounds.
         // Maximum texture displacement occurs at the free end of the arc.

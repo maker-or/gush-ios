@@ -1,33 +1,34 @@
 import SwiftUI
 
-/// Today on a white page: the streak flame and the next sticker's countdown up top, the day's
-/// pebbles flowering as you talk, the stickers under them, and the tabs and mic at the foot. On a
-/// book the status and pebbles face the stickers across the fold. Tap a sticker to hear that
-/// moment; hold one and drag it to move it, and the rest make room; pinch the day together to zoom
-/// out to your life.
+/// Today on a white page: the streak flame and the chest up top, the stickers in the
+/// middle, and the tabs and mic at the foot. On a book the status faces the stickers across the
+/// fold. Tap a sticker to hear that moment; hold one and drag it to move it, and the rest make
+/// room; pinch the day together to zoom out to your life.
 struct HomeScreen: View {
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(GushStore.self) private var store
     /** The open moment is shared with Root so an automatic presentation cannot interrupt it. */
     @Binding var picked: Int?
+    @Binding var showingChest: Bool
     var onTalk: () -> Void = {}
     var onProfile: () -> Void = {}
     /** pinch the day together to zoom out to your life */
     var onZoomOut: () -> Void = {}
     /** Home is in front, so the ready timer can give a small pop. */
     var isFront = true
-    /** A ready sticker was picked in the tray. */
-    var onOpen: (DaySlot) -> Void = { _ in }
-    var onTrayVisibility: (Bool) -> Void = { _ in }
-    var pendingGem: GemReward?
-    var previewGems: PreviewGems?
-    /** the last gem to land: the ticket takes the knock, and the stickers cheer for a finished day */
-    var gemImpact: GemImpact?
-    var onGemTarget: (GemLanding) -> Void = { _ in }
+    /// Launch directly into the chest for simulator previews, even with stickers waiting.
+    var previewChest = false
+    /// a talk just ended: its bolt is on the way to the day bar, drawn over Home
+    var bolt: BoltReturn?
+    var previewTalks = 0
+    /// the bolt lab: today's talks and goal, instead of the journal's
+    var previewDay: (kept: Int, goal: Int)?
     var tourID: Int?
     var onTourTarget: (HomeTip, CGRect) -> Void = { _, _ in }
-    @State private var queuePresented = false
-    @State private var queuedReveal: DaySlot?
+    @State private var dialCenter = CGPoint.zero
+    @State private var barFrame = CGRect.zero
+    /** the day bar was played end to end */
+    @State private var flourishes = 0
 
     @State private var tilt = Tilt()
     @State private var talking = false
@@ -74,12 +75,11 @@ struct HomeScreen: View {
     @State private var releasedAt: Date?
     @State private var touchdown = 0
     @State private var stuck = 0
-    @State private var cheers = 0
     @State private var shuffled = 0
     private static let gridSpace = "stickerGrid"
     @State private var scroll = ScrollPosition(edge: .top)
     // Only the mask observes the fade. Keep the full offset for drag bounds without invalidating
-    // Home, the ticket or the grid on every scroll tick.
+    // Home, the status row or the grid on every scroll tick.
     private struct ScrollMetrics: Equatable {
         var grid: StickerGridLayout
         var height: CGFloat
@@ -89,15 +89,8 @@ struct HomeScreen: View {
 
     @Observable fileprivate final class GridViewport {
         @ObservationIgnored private var distance: CGFloat = 0
-        @ObservationIgnored private var litCells: Set<Int> = []
         @ObservationIgnored var focusedSticker: Int?
-        private(set) var hasLight = false
         var scroll: PerformanceReport.Animation?
-
-        func setVisible(_ visible: Bool, id: Int) {
-            if visible { litCells.insert(id) } else { litCells.remove(id) }
-            hasLight = !litCells.isEmpty
-        }
 
         private(set) var fadeDepth = HomeScreen.gridTopMargin
         var movingAt: CGPoint = .zero
@@ -117,7 +110,6 @@ struct HomeScreen: View {
 
         func body(content: Content) -> some View {
             content
-                // the ticket's recess is always lit by the tilt, not only the shiny stickers
                 .stickerLighting(tilt, active: isFront && viewport.scroll == nil)
                 .measureAnimation(isFront ? viewport.scroll : nil)
         }
@@ -144,67 +136,45 @@ struct HomeScreen: View {
     }
 
     private static let gridTopMargin = StickerGridLayout.topMargin
-    /** the pebble cluster under the status row: each kept recording flowers one stone */
-    static let showsPebbles = true
-    /** today's stickers, in the middle between the status row and the tabs */
-    static let showsStickers = true
-    /** the page: a light grey */
-    static let page = Color(white: 0.894)
+    /** the page: the system's own white (the app is light only) */
+    static let page = Color(.systemBackground)
 
     var body: some View {
         GeometryReader { geo in
             let panes = geo.journalPanes(widthClass)
-            let layout = HomeLayout(size: geo.size, panes: panes,
-                                    goal: store.commitment(on: .now, calendar: .current, fallback: configuredGoal),
-                                    pebbles: Self.showsPebbles)
+            let layout = HomeLayout(size: geo.size, panes: panes)
             ZStack {
                 journal(layout)
                     .accessibilityElement(children: .contain)
-                    .accessibilityHidden(picked != nil)
-                if let picked, let slot = slot(picked) {
-                    MomentPresentation(moment: slot.lifeMoment, id: picked, lift: lift, tilt: tilt,
-                                       allowsPlayback: isFront, onClose: put)
-                }
-            }
-            .overlayPreferenceValue(GemLandingAnchor.self) { target in
-                if let target {
-                    GeometryReader { geometry in
-                        let rect = geometry[target.bounds].offsetBy(dx: geometry.frame(in: .global).minX,
-                                                                    dy: geometry.frame(in: .global).minY)
-                        let destination = GemLanding(rect: rect, cut: target.cut, color: target.color, completesGoal: target.completesGoal,
-                                                      day: target.day, receives: target.receives)
-                        Color.clear
-                            .onChange(of: destination, initial: true) { _, value in onGemTarget(value) }
+                    .accessibilityHidden(picked != nil || showingChest)
+                    .allowsHitTesting(!showingChest)
+                if showingChest {
+                    ChestFlow(origin: dialCenter, reduced: reduceMotion) {
+                        showingChest = false
                     }
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                }
+                if let picked, let slot = slot(picked) {
+                    MomentPresentation(moment: slot.lifeMoment, id: picked, lift: lift,
+                                       allowsPlayback: isFront, onClose: put)
                 }
             }
             .contentShape(.rect)
             .simultaneousGesture(
                 MagnifyGesture()
                     .onChanged { value in
-                        guard !pinchFired, picked == nil, value.magnification < 0.8 else { return }
+                        guard !showingChest, !pinchFired, picked == nil, value.magnification < 0.8 else { return }
                         pinchFired = true
                         onZoomOut()
                     }
                     .onEnded { _ in pinchFired = false }
             )
         }
-        .onChange(of: gemImpact) { _, impact in
-            if impact?.completesGoal == true, !reduceMotion { cheers += 1 }
-        }
+        .modifier(BoltQuake(bolt: bolt))
         .background { Self.page.ignoresSafeArea() }
-        .sheet(isPresented: $queuePresented, onDismiss: {
-            if let slot = queuedReveal { onOpen(slot) }
-            queuedReveal = nil
-            onTrayVisibility(false)
-        }) {
-            PendingStickers(onOpen: { slot in
-                queuedReveal = slot
-                queuePresented = false
-            })
-            .presentationDetents([.medium, .large])
+        .overlay {
+            if let bolt, !bolt.finished {
+                BoltReturnView(model: bolt, chest: dialCenter, piece: DayBar.piece(keptToday(.now) - 1, of: goal(.now), in: barFrame), bar: barFrame)
+            }
         }
         // the status row and the tab bar do the navigation bar's work
         .toolbarVisibility(.hidden, for: .navigationBar)
@@ -235,27 +205,19 @@ struct HomeScreen: View {
 
     // MARK: - the pieces
 
-    private func cellView(_ slot: DaySlot, index: Int, grid: StickerGridLayout) -> some View {
+    private func cellView(_ slot: DaySlot, grid: StickerGridLayout) -> some View {
         let cell = grid.cell
         return ZStack {
             // while it's in your fingers its cell stays empty: that's where it'll go
             if picked != slot.id && moving != slot.id {
-                StickerThumbnail(kind: slot.kind, width: cell * StickerGridLayout.fill, fitSquare: true, shadowed: false, lighting: tilt)
+                StickerThumbnail(kind: slot.kind, width: cell * StickerGridLayout.fill, fitSquare: true, shadowed: false)
                     .matchedGeometryEffect(id: slot.id, in: lift)
             }
         }
         .frame(width: cell, height: grid.row)
-        .background {
-            if slot.kind.usesMetal {
-                Color.clear
-                    .onScrollVisibilityChange(threshold: 0.01) { viewport.setVisible($0, id: slot.id) }
-                    .onDisappear { viewport.setVisible(false, id: slot.id) }
-            }
-        }
         .onGeometryChange(for: CGRect?.self) { geo in
             tourID == slot.id ? geo.frame(in: .global) : nil
         } action: { if let rect = $0 { onTourTarget(.sticker, rect) } }
-        .modifier(Cheer(trigger: cheers, delay: 1.0 + 0.07 * Double(index)))
         .contentShape(.rect)
         .onTapGesture { if moving == nil { open(slot.id) } }
         .gesture(reorder(slot.id, grid: grid))
@@ -267,22 +229,29 @@ struct HomeScreen: View {
         .accessibilityAction { open(slot.id) }
         .accessibilityAction(named: "Move earlier") { step(slot.id, by: -1) }
         .accessibilityAction(named: "Move later") { step(slot.id, by: 1) }
+        .position(x: x(of: slot, grid: grid), y: grid.row / 2)
+        .frame(width: grid.width, height: grid.row)
+        .background { if moving == slot.id { FreeRow() } }
+    }
+
+    private func x(of slot: DaySlot, grid: StickerGridLayout) -> CGFloat {
+        grid.x(across: store.gridAcross[slot.id] ?? 0.5, aspect: art.aspect(slot.kind))
     }
 
     // MARK: - moving stickers around the grid
 
     /** Hold a sticker, then drag it: it lifts, follows your finger, and the others make room. */
     private func reorder(_ id: Int, grid: StickerGridLayout) -> HoldToMove {
-        let cell = grid.cell
         return HoldToMove(space: .named(Self.gridSpace)) { finger in
             guard picked == nil, store.opening == nil, releasedAt == nil else { return }
             // Reserve half a cell above the centre for the lifted sticker, even after scrolling.
-            let minimumY = viewport.visibleTop + cell / 2
+            let minimumY = viewport.visibleTop + grid.row / 2
             if moving == nil {
                 let order = stickerOrder(opened)
                 liveOrder = order
                 movingGrid = grid
                 movingFrom = grid.center(of: order.firstIndex(of: id) ?? 0)
+                if let held = slot(id) { movingFrom.x = x(of: held, grid: grid) }
                 viewport.movingAt = CGPoint(x: movingFrom.x, y: max(minimumY, movingFrom.y))
                 movingGrip = finger
                 withAnimation(.spring(duration: 0.25, bounce: 0.3)) { moving = id }
@@ -292,7 +261,7 @@ struct HomeScreen: View {
             // held off-centre, it stays under the same part of the finger instead of jumping to it
             viewport.movingAt = CGPoint(x: movingFrom.x + finger.x - movingGrip.x,
                                         y: max(minimumY, movingFrom.y + finger.y - movingGrip.y))
-            // A finger above the sheet mustn't reorder into a row hidden behind the ticket.
+            // A finger above the grid mustn't reorder into a row hidden behind the status row.
             let target = grid.index(at: finger, visibleTop: viewport.visibleTop, count: liveOrder?.count ?? 0)
             if var order = liveOrder, let from = order.firstIndex(of: id), from != target {
                 order.remove(at: from)
@@ -309,14 +278,16 @@ struct HomeScreen: View {
     private func putDown() {
         guard let id = moving, let order = liveOrder else { return }
         // it left today's grid while it was held (midnight passed): there's nothing to put down
-        guard let slot = slot(id) else {
+        guard let held = slot(id), movingGrid.width > 0 else {
             liveOrder = nil
             moving = nil
             return
         }
         store.gridOrder = order
         liveOrder = nil
-        let landing = movingGrid.center(of: order.firstIndex(of: id) ?? 0)
+        // it stays as far across its row as it was let go
+        store.gridAcross[id] = min(max(viewport.movingAt.x / movingGrid.width, 0), 1)
+        let landing = CGPoint(x: x(of: held, grid: movingGrid), y: movingGrid.center(of: order.firstIndex(of: id) ?? 0).y)
         guard !reduceMotion else {
             viewport.movingAt = landing
             moving = nil
@@ -326,7 +297,7 @@ struct HomeScreen: View {
         // touches, then lays down flat
         let started = Date.now
         releasedAt = started
-        let layTime = StickerLaydown.layTime(slot.kind)
+        let layTime = StickerLaydown.layTime
         withAnimation(.spring(duration: StickerLaydown.dropTime + layTime * 0.5, bounce: 0)) { viewport.movingAt = landing }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(StickerLaydown.dropTime))
@@ -351,15 +322,12 @@ struct HomeScreen: View {
         withAnimation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.2)) { store.gridOrder = order }
     }
 
-    /** The place kept free at the top for the sticker in your fingers: it lands right here. */
+    /** The row kept free at the top for the sticker in your fingers: it lands in here, wherever along it you let go. */
     private func spotView(grid: StickerGridLayout) -> some View {
-        RoundedRectangle(cornerRadius: 28, style: .continuous)
-            .strokeBorder(Color(white: 0.75), style: StrokeStyle(lineWidth: 2, dash: [7, 7]))
-            .padding(.horizontal, grid.cell * (1 - StickerGridLayout.fill) / 2)
-            .padding(.vertical, 6)
-            .frame(width: grid.cell, height: grid.row)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { store.landingSpot = $0 }
-            .onDisappear { store.landingSpot = nil }
+        FreeRow()
+            .frame(width: grid.width, height: grid.row)
+            .onGeometryChange(for: LandingRow.self) { LandingRow(frame: $0.frame(in: .global), cell: grid.cell) } action: { store.landingRow = $0 }
+            .onDisappear { store.landingRow = nil }
             .accessibilityHidden(true)
     }
 
@@ -367,58 +335,58 @@ struct HomeScreen: View {
         GushStore.dailyTalkGoal(saved: savedGoal, legacyReminders: legacyReminders)
     }
 
-    /** the streak flame on the left, the next sticker's countdown on the right */
-    private var statusRow: some View {
-        HStack(alignment: .center) {
-            TimelineView(.everyMinute) { context in
-                StreakFlame(count: store.ticketStreak(asOf: context.date, calendar: .current,
-                                                       fallbackGoal: configuredGoal, excluding: pendingGem?.slotID))
-            }
-            Spacer(minLength: 12)
-            stickerQueue
-        }
-        .frame(height: HomeLayout.statusHeight)
-        .padding(.horizontal, 20)
+    /** `-dayNoteKept N` at launch stands in for today's count, to preview progress on the simulator */
+    private func keptToday(_ date: Date) -> Int {
+        if let previewDay { return previewDay.kept }
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: "dayNoteKept") != nil { return defaults.integer(forKey: "dayNoteKept") + previewTalks }
+        return store.talks(on: date, calendar: .current) + previewTalks
     }
 
-    private var pebbles: some View {
-        TimelineView(.everyMinute) { context in
-            DayPebbles(date: context.date, pendingGem: pendingGem, previewGems: previewGems, impact: gemImpact)
+    private func goal(_ date: Date) -> Int {
+        previewDay?.goal ?? store.commitment(on: date, calendar: .current, fallback: configuredGoal)
+    }
+
+    private var statusRow: some View {
+        let isActive = isFront && picked == nil && !showingChest
+        return VStack(spacing: HomeLayout.barGap) {
+            HStack {
+                chestDial
+                Spacer(minLength: 12)
+                TimelineView(.everyMinute) { context in
+                    StreakFlame(count: store.dayStreak(asOf: context.date, calendar: .current,
+                                                           fallbackGoal: configuredGoal),
+                                pulse: context.date, isActive: isActive, flare: flourishes)
+                }
+            }
+            .frame(height: HomeLayout.countersHeight)
+            TimelineView(.everyMinute) { context in
+                DayBar(kept: keptToday(context.date),
+                       goal: goal(context.date),
+                       isActive: isActive && bolt?.landed != false,
+                       bolt: bolt) { flourishes += 1 }
+            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if bolt?.quake ?? .zero == .zero { barFrame = $0 } }
         }
-        .onGeometryChange(for: CGRect?.self) { geo in
-            tourID == nil ? nil : geo.frame(in: .global)
-        } action: { if let rect = $0 { onTourTarget(.ticket, rect) } }
+        .padding(.horizontal, 24)
     }
 
     private func journal(_ layout: HomeLayout) -> some View {
         ZStack {
             VStack(spacing: 12) {
                 statusRow
-                if Self.showsPebbles {
-                    // on a book the pebbles sit in the middle of their page
-                    if layout.sideBySide { Spacer(minLength: 0) }
-                    pebbles
-                }
                 Spacer(minLength: 0)
             }
             .padding(.top, 4)
-            .journalFrame(layout.ticket)
+            .journalFrame(layout.status)
 
             VStack(spacing: 0) {
-                if Self.showsStickers {
-                    stickerPanel(grid: layout.grid)
-                } else {
-                    Spacer(minLength: 0)
+                GeometryReader { space in
+                    stickerPanel(grid: StickerGridLayout(width: space.size.width, height: space.size.height))
                 }
                 HomeTabBar(onLife: onZoomOut, onProfile: onProfile) { talkButton }
             }
             .journalFrame(layout.sheet)
-        }
-        .onChange(of: layout.grid) { _, _ in
-            // A resize can cancel the recognizer without a final location in the new grid.
-            releasedAt = nil
-            liveOrder = nil
-            moving = nil
         }
     }
 
@@ -430,29 +398,35 @@ struct HomeScreen: View {
         let order = liveOrder ?? stickerOrder(slots)
         let gridIDs = store.opening == nil ? order : [Self.spotID] + order
         return ScrollView {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: StickerGridLayout.spacing), count: grid.columns),
-                      spacing: StickerGridLayout.spacing) {
-                ForEach(gridIDs.enumerated(), id: \.element) { index, id in
+            LazyVStack(spacing: StickerGridLayout.spacing) {
+                ForEach(gridIDs, id: \.self) { id in
                     if id == Self.spotID {
                         spotView(grid: grid)
                     } else if let slot = byID[id] {
-                        cellView(slot, index: index, grid: grid)
+                        cellView(slot, grid: grid)
                     }
                 }
             }
+            .frame(width: grid.width)
             .coordinateSpace(.named(Self.gridSpace))
             // the sticker in your fingers, lifted over the grid
             .overlay(alignment: .topLeading) {
                 if let moving, let slot = byID[moving] {
                     let width = StickerGridLayout.stickerWidth(cell: cell, aspect: art.aspect(slot.kind))
-                    LiftedSticker(kind: slot.kind, width: width, tilt: tilt, viewport: viewport,
+                    LiftedSticker(kind: slot.kind, width: width, viewport: viewport,
                                   releasedAt: releasedAt, plain: reduceMotion)
                         .allowsHitTesting(false)
                         .transition(.identity)
                 }
             }
-            .padding(.horizontal, StickerGridLayout.padding)
+            .frame(maxWidth: .infinity)
             .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.2), value: store.opening)
+        }
+        .onChange(of: grid) { _, _ in
+            // A resize can cancel the recognizer without a final location in the new grid.
+            releasedAt = nil
+            liveOrder = nil
+            moving = nil
         }
         .onChange(of: slots.map(\.id)) { _, ids in
             // A held sticker that leaves the grid at midnight also loses its gesture.
@@ -503,25 +477,21 @@ struct HomeScreen: View {
 
     /** the mic: the green pill in the tab bar's corner */
     private var talkButton: some View {
-        TalkPill(pressing: $talking, onTalk: onTalk, customFace: { AnyView(GreenMic(progress: $0)) })
+        TalkPill(pressing: $talking, onTalk: onTalk)
             .onGeometryChange(for: CGRect?.self) { geo in
                 tourID == nil ? nil : geo.frame(in: .global)
             } action: { if let rect = $0 { onTourTarget(.mic, rect) } }
     }
 
-    private var stickerQueue: some View {
-        let waiting = store.waiting
-        return ZStack {
-            TreasureChest(slots: waiting, tilt: tilt) {
-                onTrayVisibility(true)
-                queuePresented = true
-            }
-        }
-        .onGeometryChange(for: CGPoint.self) { geometry in
-            let frame = geometry.frame(in: .global)
-            return CGPoint(x: frame.midX, y: frame.midY)
-        } action: { store.revealOrigin = $0 }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: waiting.isEmpty)
+    private var chestDial: some View {
+        TreasureChest(slots: store.waiting, onDialCenter: { center in
+            let firstLayout = dialCenter == .zero
+            if bolt?.quake ?? .zero == .zero { dialCenter = center }
+            store.revealOrigin = center
+            if previewChest && firstLayout { showingChest = true }
+        }, tilt: tilt, showsChest: bolt?.chestHome != false,
+                      isActive: isFront && picked == nil && !showingChest) { showingChest = true }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: store.waiting.isEmpty)
     }
 
     private func slot(_ id: Int) -> DaySlot? { opened.first { $0.id == id } }
@@ -540,35 +510,23 @@ struct HomeScreen: View {
     }
 }
 
-/** A sticker's hop for a finished day: it crouches, jumps and lands soft. */
-private struct Cheer: ViewModifier {
-    let trigger: Int
-    let delay: Double
-
-    private struct Pose {
-        var lift: CGFloat = 0
-        var stretch: CGFloat = 1
+/** A row a sticker can be stuck in, anywhere along it: light grey, edge to edge. */
+private struct FreeRow: View {
+    var body: some View {
+        Color(white: 0.94)
+            .overlay(alignment: .top) { edge }
+            .overlay(alignment: .bottom) { edge }
     }
 
-    func body(content: Content) -> some View {
-        content.keyframeAnimator(initialValue: Pose(), trigger: trigger) { view, pose in
-            view.scaleEffect(x: 1 / pose.stretch, y: pose.stretch, anchor: .bottom)
-                .offset(y: -pose.lift)
-        } keyframes: { _ in
-            KeyframeTrack(\.lift) {
-                LinearKeyframe(0, duration: delay + 0.12)
-                CubicKeyframe(22, duration: 0.17)
-                CubicKeyframe(0, duration: 0.17)
-                LinearKeyframe(0, duration: 0.3)
-            }
-            KeyframeTrack(\.stretch) {
-                LinearKeyframe(1, duration: delay)
-                CubicKeyframe(0.88, duration: 0.12)
-                CubicKeyframe(1.08, duration: 0.10)
-                CubicKeyframe(1, duration: 0.10)
-                CubicKeyframe(1.05, duration: 0.14)
-                CubicKeyframe(0.90, duration: 0.07)
-                SpringKeyframe(1, duration: 0.23, spring: .bouncy)
+    private var edge: some View {
+        Line().stroke(Color(white: 0.75), style: StrokeStyle(lineWidth: 2, dash: [7, 7])).frame(height: 2)
+    }
+
+    nonisolated private struct Line: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { path in
+                path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+                path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
             }
         }
     }
@@ -607,7 +565,6 @@ private struct HoldToMove: UIGestureRecognizerRepresentable {
 private struct LiftedSticker: View {
     let kind: StickerKind
     let width: CGFloat
-    let tilt: Tilt
     let viewport: HomeScreen.GridViewport
     let releasedAt: Date?
     /** Reduce Motion: no stick-down, just the sticker */
@@ -619,17 +576,17 @@ private struct LiftedSticker: View {
 
     @ViewBuilder private var sticker: some View {
         if plain {
-            StickerView(kind: kind, width: width, shadowed: false, lighting: tilt)
+            StickerView(kind: kind, width: width, shadowed: false)
         } else {
             let size = CGSize(width: width, height: width / StickerArt.shared.aspect(kind))
             let span = StickerLaydown.span(size)
             TimelineView(.animation(paused: releasedAt == nil)) { timeline in
                 let elapsed = releasedAt.map { max(0, timeline.date.timeIntervalSince($0)) }
                 let held = StickerLaydown.held(span: span)
-                let pose = elapsed.map { StickerLaydown.settling(from: held, elapsed: $0, span: span, kind: kind) } ?? held
-                let duration = StickerLaydown.dropTime + StickerLaydown.layTime(kind)
-                StickerView(kind: kind, width: width, shadowed: false, lighting: tilt)
-                    .modifier(StickerLaydownEffect(kind: kind, size: size, pose: pose, shadowed: false))
+                let pose = elapsed.map { StickerLaydown.settling(from: held, elapsed: $0, span: span) } ?? held
+                let duration = StickerLaydown.dropTime + StickerLaydown.layTime
+                StickerView(kind: kind, width: width, shadowed: false)
+                    .modifier(StickerLaydownEffect(size: size, pose: pose, shadowed: false))
                     .scaleEffect(1 + 0.08 * max(0, 1 - (elapsed ?? 0) / duration))
             }
         }
@@ -638,8 +595,16 @@ private struct LiftedSticker: View {
 
 #Preview {
     @Previewable @State var picked: Int?
-    HomeScreen(picked: $picked)
+    @Previewable @State var showingChest = false
+    HomeScreen(picked: $picked, showingChest: $showingChest)
         .environment(GushStore(previewSamples: true))
         .environment(RecordingLibrary())
         .preferredColorScheme(.light)
+}
+
+/** Home shaking under an overcharged bolt. On its own, so only this follows the bolt's clock, not all of Home. */
+private struct BoltQuake: ViewModifier {
+    let bolt: BoltReturn?
+
+    func body(content: Content) -> some View { content.offset(bolt?.quake ?? .zero) }
 }

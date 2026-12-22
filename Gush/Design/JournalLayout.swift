@@ -68,13 +68,6 @@ extension View {
     }
 }
 
-extension EnvironmentValues {
-    var hasVerticalToolbar: Bool {
-        if #available(iOS 27.1, *) { return toolbarVerticalEdge != nil }
-        return false
-    }
-}
-
 /// Where two whole views can move as a unit, let the system arrange them around the fold.
 /// The owner of the selection, recording or editing session stays outside this container.
 struct JournalPages<Primary: View, Secondary: View, Compact: View>: View {

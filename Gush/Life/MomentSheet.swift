@@ -1,4 +1,20 @@
 import SwiftUI
+import UniformTypeIdentifiers
+
+/// Share only the artwork. The share sheet never receives a LifeMoment or a recording URL.
+nonisolated private struct SharedSticker: Transferable {
+    let kind: StickerKind
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .png) { sticker in
+            guard let png = await MessagesStickerPublisher.render(sticker.kind) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            return png
+        }
+        .suggestedFileName("Gush.png")
+    }
+}
 
 /// Keep one player alive through a pose change. A larger window gives the artwork and
 /// transcript a page each, while a phone-sized sheet still lifts the sticker onto its edge.
@@ -6,7 +22,6 @@ struct MomentPresentation: View {
     let moment: LifeMoment
     let id: Int
     let lift: Namespace.ID
-    let tilt: Tilt
     var allowsPlayback = true
     let onClose: () -> Void
     @Environment(\.horizontalSizeClass) private var widthClass
@@ -40,7 +55,7 @@ struct MomentPresentation: View {
                     .journalFrame(sheet)
                     .transition(reduceMotion ? .opacity : .move(edge: panes?.axis == .horizontal ? .trailing : .bottom))
 
-                let sticker = StickerView(kind: moment.kind, width: width, shadowed: false, lighting: tilt)
+                let sticker = StickerView(kind: moment.kind, width: width, shadowed: false)
                 // With Reduce Motion the sticker fades in place instead of flying from its pile.
                 Group {
                     if reduceMotion { sticker } else { sticker.matchedGeometryEffect(id: id, in: lift) }
@@ -131,6 +146,18 @@ struct MomentSheet: View {
         .overlay(alignment: .topTrailing) {
             CloseButton(action: onClose)
                 .padding(16)
+        }
+        .overlay(alignment: .topLeading) {
+            ShareLink(item: SharedSticker(kind: moment.kind), preview: SharePreview("Gush sticker")) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 17, weight: .bold))
+                    .frame(width: 30, height: 30)
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .accessibilityLabel("Share sticker")
+            .accessibilityHint("Shares only the image, without your recording or transcript.")
+            .padding(16)
         }
         .offset(y: max(0, drag))
         .gesture(

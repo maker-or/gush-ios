@@ -22,7 +22,7 @@ final class WelcomeRevealUITests: XCTestCase {
         done.tap()
 
         let plans = app.buttons["start my free week"]
-        XCTAssertTrue(app.descendants(matching: .any)["taking that in"].waitForExistence(timeout: 3), "Done shows the loader while it saves")
+        XCTAssertTrue(app.descendants(matching: .any)["Preparing your sticker…"].waitForExistence(timeout: 3), "Done shows the loader while it saves")
         XCTAssertFalse(app.descendants(matching: .any)["selectedAppIcon"].exists, "The icon is chosen in Profile, not in the welcome")
 
         let back = app.descendants(matching: .any)["A new sticker, face down"]
@@ -40,16 +40,10 @@ final class WelcomeRevealUITests: XCTestCase {
         let sticker = app.buttons["daySticker-1000"]
         XCTAssertTrue(sticker.waitForExistence(timeout: 8), "The newly revealed sticker lands on Home")
         XCTAssertFalse(plans.exists, "Give the user a moment to see the sticker on Home")
-        let reward = app.descendants(matching: .any)["welcomeGemReveal"]
-        XCTAssertTrue(reward.waitForExistence(timeout: 6))
-        XCTAssertEqual(reward.label, "your first Spot")
-        XCTAssertFalse(plans.exists)
-        // once the Gem lands, the coach marks walk the ticket, the sticker and the mic before plans
+        // the coach marks walk the sticker and the mic before plans
         let next = app.buttons["next"]
-        XCTAssertTrue(next.waitForExistence(timeout: 9), "The tour waits for the Gem to land")
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
         XCTAssertFalse(plans.exists)
-        next.tap()
-        XCTAssertTrue(next.waitForExistence(timeout: 3))
         next.tap()
         let gotIt = app.buttons["got it"]
         XCTAssertTrue(gotIt.waitForExistence(timeout: 3))
@@ -58,9 +52,6 @@ final class WelcomeRevealUITests: XCTestCase {
         XCTAssertTrue(plans.waitForExistence(timeout: 5), "Plans follow the tour")
         app.buttons["Close"].tap()
         XCTAssertTrue(sticker.waitForExistence(timeout: 5))
-        let ticket = app.descendants(matching: .any)["todaysSpots"]
-        XCTAssertTrue(ticket.label.hasSuffix("1 of 2 spots."), ticket.label)
-        XCTAssertEqual(ticket.value as? String, "1 spot")
         XCTAssertFalse(plans.exists)
 
         sticker.tap()

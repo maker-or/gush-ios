@@ -24,7 +24,6 @@ struct LifeScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var lift
     @State private var picked: Int?
-    @State private var tilt = Tilt()
 
     var body: some View {
         GeometryReader { geometry in
@@ -47,7 +46,7 @@ struct LifeScreen: View {
                     .accessibilityHidden(!browsing || picked != nil)
 
                 if let day = displayed {
-                    DayCanvas(day: day, paired: panes != nil, tilt: tilt, lift: lift, picked: picked,
+                    DayCanvas(day: day, paired: panes != nil, lift: lift, picked: picked,
                               onClose: closeDay) { index in
                         withAnimation(zoom) {
                             open = day
@@ -65,7 +64,7 @@ struct LifeScreen: View {
                 }
 
                 if let picked, let open, open.moments.indices.contains(picked) {
-                    MomentPresentation(moment: open.moments[picked], id: picked, lift: lift, tilt: tilt) {
+                    MomentPresentation(moment: open.moments[picked], id: picked, lift: lift) {
                         withAnimation(zoom) { self.picked = nil }
                     }
                 }
@@ -315,21 +314,39 @@ private struct DayCell: View {
     /** how far each sticker under the top one is turned: the top one sits straight */
     private static let turns: [Double] = [0, -9, 8, -5, 11]
 
+    /** held: the stack fans out like a hand of cards, until it's let go */
+    @State private var fanned = false
+    /** that touch was a peek, so letting go doesn't open the day too */
+    @State private var peeked = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(spacing: 6) {
             GeometryReader { geo in
                 let side = geo.size.width
                 let stack = Array(day.moments.suffix(Self.stackDepth).enumerated())
+                // in an outer column the fan moves inward, so none of it leaves the page
+                let reach = side * (0.12 * Double(stack.count - 1) + 0.45) * 1.12
+                let page = geo.bounds(of: .scrollView) ?? CGRect(x: 0, y: 0, width: side, height: side)
+                let inward = max(0, reach - (side / 2 - page.minX)) - max(0, reach - (page.maxX - side / 2))
                 ZStack {
                     ForEach(stack, id: \.offset) { depth, moment in
                         // counted from the top: 0 is the latest
                         let under = stack.count - 1 - depth
                         let turn = Self.turns[under % Self.turns.count]
+                        // its place in the hand, left to right, -2 … 2
+                        let card = Double(depth) - Double(stack.count - 1) / 2
                         StickerThumbnail(kind: moment.kind, width: side * 0.74, fitSquare: true)
-                            .rotationEffect(.degrees(turn))
-                            .offset(x: turn * side * 0.006, y: -CGFloat(under) * side * 0.035)
+                            .rotationEffect(.degrees(fanned ? card * 13 : turn))
+                            .offset(x: fanned ? card * side * 0.24 : turn * side * 0.006,
+                                    y: fanned ? card * card * side * 0.035 - side * 0.1 : -CGFloat(under) * side * 0.035)
+                            // dealt one after another
+                            .animation(.spring(duration: 0.38, bounce: 0.35).delay(fanned ? Double(under) * 0.03 : 0), value: fanned)
                     }
                 }
+                .scaleEffect(fanned ? 1.12 : 1)
+                .offset(x: fanned ? inward : 0)
+                .animation(.spring(duration: 0.38, bounce: 0.35), value: fanned)
                 .frame(width: side, height: side)
             }
             .aspectRatio(1, contentMode: .fit)
@@ -337,11 +354,28 @@ private struct DayCell: View {
             dateLabel
                 .padding(.vertical, 3)
                 .frame(maxWidth: .infinity)
-                .background(selected ? Gush.glassViolet.opacity(0.18) : Color.clear, in: Capsule())
+                .background(selected ? DayBar.fill.opacity(0.18) : Color.clear, in: Capsule())
         }
         .opacity(day.moments.isEmpty ? 0.55 : 1)
         .contentShape(.rect)
-        .onTapGesture(perform: onOpen)
+        .onTapGesture { if peeked { peeked = false } else { onOpen() } }
+        .onLongPressGesture(minimumDuration: 0.28, maximumDistance: 24) {
+            guard !reduceMotion, !day.moments.isEmpty else { return }
+            fanned = true
+            peeked = true
+        } onPressingChanged: { pressing in
+            if pressing { peeked = false } else { fanned = false }
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: fanned) { _, now in now }
+        // over its neighbours
+        .zIndex(fanned ? 1 : 0)
+        .task {
+            guard Egg.demo("day"), Calendar.current.component(.day, from: day.date) == 4 else { return }
+            try? await Task.sleep(for: .seconds(4))
+            fanned = true
+            try? await Task.sleep(for: .seconds(2))
+            fanned = false
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(day.isToday || !day.moments.isEmpty ? .isButton : [])
@@ -380,7 +414,6 @@ private struct DayCell: View {
 private struct DayCanvas: View {
     let day: LifeDay
     let paired: Bool
-    let tilt: Tilt
     let lift: Namespace.ID
     let picked: Int?
     let onClose: () -> Void
@@ -418,7 +451,7 @@ private struct DayCanvas: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         // Keep scrolling rows inside the page, including at the system's bottom inset.
-        .background(paired ? Gush.glassViolet.opacity(0.09) : Color.clear)
+        .background(paired ? Color(white: 0.96) : Color.clear)
         .clipShape(.rect(cornerRadius: paired ? 34 : 0, style: .continuous))
         .contentShape(.rect)
         .simultaneousGesture(
@@ -437,7 +470,6 @@ private struct DayCanvas: View {
                     .padding(.top, 4)
             }
         }
-        .stickerLighting(tilt, active: day.moments.contains { $0.kind.usesMetal })
         .onAppear { spread = true }
     }
 
@@ -478,7 +510,7 @@ private struct DayCanvas: View {
             HStack(spacing: 12) {
                 ZStack {
                     if picked != index {
-                        StickerThumbnail(kind: moment.kind, width: side * 0.84 * spot.scale, fitSquare: true, lighting: tilt)
+                        StickerThumbnail(kind: moment.kind, width: side * 0.84 * spot.scale, fitSquare: true)
                             .matchedGeometryEffect(id: index, in: lift)
                             .rotationEffect(.degrees(spot.rotation * 0.7))
                     }
@@ -514,26 +546,26 @@ private struct DayCanvas: View {
 
 enum LifeSample {
     static let pool: [(StickerKind, String)] = [
-        (.candy("late pasta"), "pasta at ten at night because why not. no regrets, a little garlic."),
-        (.chrome(block: "flat", script: "day 16"), "sixteen days in the new flat. it finally smells like us."),
-        (.diecut("I ♥ NO"), "said no to the extra project. felt scary for a minute, then honestly great."),
-        (.chrome(block: "cafe", script: "with dad"), "dad tried oat milk. he will not be trying it again. we laughed so hard."),
-        (.label("best day|ever"), "got the call. i got it. best day ever, no notes."),
-        (.diecut("I ♥ GUSH"), "told everyone about it at dinner. couldn't stop talking."),
-        (.candy("waitlist"), "joined the pottery waitlist. future me is going to thank me."),
-        (.pixel("brb!"), "stepped out of the meeting to breathe for five minutes. needed that."),
-        (.badge("so good"), "the dumplings from the place near the station. so good i went back for more."),
-        (.candy("car cry"), "cried in the car before work. the good kind. that song came on and it just happened."),
-        (.label("window|seat"), "got the window seat on the train and watched the fields go gold."),
-        (.collage("forever|young"), "found old photos of us at nineteen. we looked so young and so sure."),
-        (.disc("weird huh?"), "ran into my old teacher at the supermarket. she remembered my name. weird, huh?"),
-        (.texts("omw|k"), "sam texted omw and then was forty minutes late. classic sam."),
-        (.arcade("high|score"), "beat my own record on the morning run. legs are jelly but i'm proud."),
-        (.candy("golden hour"), "walked home at golden hour and everything looked like a film."),
-        (.chrome(block: "rain", script: "again"), "rain again. stayed in, made soup, called mum. not a bad day."),
-        (.label("so much|sun"), "walked the long way. it was so sunny i forgot my headphones were off."),
-        (.pixel("yay!"), "the plant i thought was dead has a new leaf. yay!"),
-        (.diecut("I ♥ SUN"), "first warm morning in weeks. coffee on the step, eyes closed."),
+        (.crayon("late pasta"), "pasta at ten at night because why not. no regrets, a little garlic."),
+        (.knit("flat|day 16"), "sixteen days in the new flat. it finally smells like us."),
+        (.pastel("I ♥ NO"), "said no to the extra project. felt scary for a minute, then honestly great."),
+        (.knit("cafe|with dad"), "dad tried oat milk. he will not be trying it again. we laughed so hard."),
+        (.pastel("best day|ever"), "got the call. i got it. best day ever, no notes."),
+        (.pastel("I ♥ GUSH"), "told everyone about it at dinner. couldn't stop talking."),
+        (.crayon("waitlist"), "joined the pottery waitlist. future me is going to thank me."),
+        (.crayon("brb!"), "stepped out of the meeting to breathe for five minutes. needed that."),
+        (.pastel("so good"), "the dumplings from the place near the station. so good i went back for more."),
+        (.crayon("car cry"), "cried in the car before work. the good kind. that song came on and it just happened."),
+        (.pastel("window|seat"), "got the window seat on the train and watched the fields go gold."),
+        (.crayon("forever|young"), "found old photos of us at nineteen. we looked so young and so sure."),
+        (.pastel("weird huh?"), "ran into my old teacher at the supermarket. she remembered my name. weird, huh?"),
+        (.pastel("omw|k"), "sam texted omw and then was forty minutes late. classic sam."),
+        (.crayon("high|score"), "beat my own record on the morning run. legs are jelly but i'm proud."),
+        (.crayon("golden hour"), "walked home at golden hour and everything looked like a film."),
+        (.knit("rain|again"), "rain again. stayed in, made soup, called mum. not a bad day."),
+        (.pastel("so much|sun"), "walked the long way. it was so sunny i forgot my headphones were off."),
+        (.crayon("yay!"), "the plant i thought was dead has a new leaf. yay!"),
+        (.pastel("I ♥ SUN"), "first warm morning in weeks. coffee on the step, eyes closed."),
     ]
 
     static let times = ["7:40 am", "9:15 am", "12:30 pm", "3:05 pm", "6:20 pm", "9:45 pm"]

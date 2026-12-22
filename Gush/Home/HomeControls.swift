@@ -1,278 +1,561 @@
 import SwiftUI
 
-extension Gush {
-    /** Home's golden yellow: the chest's frame */
-    static let gold = Color(red: 1.0, green: 0.79, blue: 0.0)
-}
-
 // Home's own pieces, in its white-page look: the streak flame, the big countdown, the treasure
 // chest, the green mic and the tab bar.
 
 /**
  * The streak: a familiar flame and its count, as in Duolingo. The number is consecutive days
- * whose commitment was completed; it turns over with a little pop when it changes.
+ * whose commitment was completed; it turns over with a little pop when it changes. The flame is
+ * three soft, leaning blobs, peach round red-orange round pink, with a printed speckle. Once a
+ * minute (or when the streak grows), it gives a subtle campfire sway and releases three small
+ * embers from the tip, then returns completely to rest so nothing runs while idle.
  */
 struct StreakFlame: View {
     let count: Int
+    /** driven by Home's once-a-minute timeline so the flame sways softly without a constant timer */
+    var pulse: Date?
+    /** pauses the flicker while Home is behind another screen or sheet */
+    var isActive = true
+    /** flares when it changes: a full day bar, played end to end */
+    var flare = 0
 
-    static let size = CGSize(width: 64, height: 42)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var flickerCount = 0
+
+    /** drawn a little under its artwork size, to match the chest */
+    private static let scale: CGFloat = 0.82
+    private nonisolated static let flameSize = CGSize(width: 31, height: 40)
+    private nonisolated static let anchor = UnitPoint(x: 0.5, y: 0.96)
+    private static let duration: TimeInterval = 1.55
+    private nonisolated static let peach = Color(red: 0.96, green: 0.72, blue: 0.48)
+    private nonisolated static let ember = Color(red: 0.95, green: 0.32, blue: 0.04)
+    private nonisolated static let blush = Color(red: 0.99, green: 0.68, blue: 0.74)
+
+    private nonisolated static let embers: [FlameEmber] = [
+        FlameEmber(start: 0.08, span: 0.66, origin: CGPoint(x: 21, y: 3),
+                   rise: 15, drift: -2.5, sway: 2.2, diameter: 3.6, color: ember),
+        FlameEmber(start: 0.22, span: 0.70, origin: CGPoint(x: 15, y: 7),
+                   rise: 18, drift: -5.0, sway: 2.8, diameter: 2.8, color: peach),
+        FlameEmber(start: 0.36, span: 0.58, origin: CGPoint(x: 25, y: 6),
+                   rise: 12, drift: 3.5, sway: -1.8, diameter: 2.4, color: blush)
+    ]
 
     var body: some View {
-        HStack(spacing: 3) {
-            StreakFlameShape()
-                .fill(LinearGradient(colors: [Color(red: 1, green: 0.62, blue: 0.15),
-                                              Color(red: 1, green: 0.42, blue: 0.12)],
-                                     startPoint: .top, endPoint: .bottom))
-                .overlay {
-                    StreakFlameShape()
-                        .fill(Color(red: 1, green: 0.78, blue: 0.42))
-                        .frame(width: 15, height: 20)
-                        .offset(y: 7)
-                }
-                .frame(width: 27, height: 36)
+        HStack(spacing: 4) {
+            flame
+                .scaleEffect(Self.scale)
+                .frame(width: Self.flameSize.width * Self.scale, height: Self.flameSize.height * Self.scale)
+                .modifier(Stoked(flare: flare))
             Text(count, format: .number)
-                .font(.system(size: 24, weight: .heavy, design: .rounded))
+                .font(HomeLayout.statusFont)
                 .monospacedDigit()
-                .foregroundStyle(Color(red: 0.96, green: 0.45, blue: 0))
+                .foregroundStyle(HomeLayout.statusInk)
                 .contentTransition(.numericText(value: Double(count)))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
         }
-        .frame(minWidth: Self.size.width)
-        .frame(height: Self.size.height)
+        .frame(height: HomeLayout.countersHeight)
         .fixedSize(horizontal: true, vertical: false)
+        .onChange(of: pulse) { _, next in
+            guard next != nil, isActive, count > 0, !reduceMotion else { return }
+            flickerCount &+= 1
+        }
+        .onChange(of: count) { old, next in
+            guard next > old, isActive, !reduceMotion else { return }
+            flickerCount &+= 1
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("collectibleCount")
         .accessibilityLabel("Current streak")
         .accessibilityValue(Text(count, format: .number))
     }
+
+    private var flame: some View {
+        Color.clear
+            .frame(width: Self.flameSize.width, height: Self.flameSize.height)
+            .keyframeAnimator(initialValue: FlameMotion(), trigger: flickerCount) { _, motion in
+                let outer = motion.outer
+                let middle = motion.middle
+                let inner = motion.inner
+                ZStack {
+                    Self.flameLayer(.outer, color: Self.peach)
+                        .scaleEffect(x: outer.scaleX, y: outer.scaleY, anchor: Self.anchor)
+                        .rotationEffect(.degrees(outer.angle), anchor: Self.anchor)
+                    Self.flameLayer(.middle, color: Self.ember)
+                        .scaleEffect(x: middle.scaleX, y: middle.scaleY, anchor: Self.anchor)
+                        .rotationEffect(.degrees(middle.angle), anchor: Self.anchor)
+                    Self.flameLayer(.inner, color: Self.blush)
+                        .scaleEffect(x: inner.scaleX, y: inner.scaleY, anchor: Self.anchor)
+                        .rotationEffect(.degrees(inner.angle), anchor: Self.anchor)
+                }
+                .overlay(alignment: .topLeading) {
+                    ZStack(alignment: .topLeading) {
+                        ForEach(Self.embers.indices, id: \.self) { index in
+                            let spec = Self.embers[index]
+                            let pose = motion.ember(spec)
+                            Circle()
+                                .fill(spec.color)
+                                .frame(width: spec.diameter, height: spec.diameter)
+                                .scaleEffect(pose.scale)
+                                .opacity(pose.opacity)
+                                .offset(x: pose.position.x - spec.diameter / 2,
+                                        y: pose.position.y - spec.diameter / 2)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
+            } keyframes: { _ in
+                KeyframeTrack(\.phase) {
+                    LinearKeyframe(1, duration: Self.duration)
+                }
+            }
+    }
+
+    /** each blob keeps its own cached speckle texture so the grain moves with the flame without re-running Metal per frame */
+    private nonisolated static func flameLayer(_ layer: StreakFlameShape.Layer, color: Color) -> some View {
+        StreakFlameShape(layer: layer)
+            .fill(color)
+            .colorEffect(ShaderLibrary.grain(.float(0.34)))
+            .frame(width: Self.flameSize.width, height: Self.flameSize.height)
+            .drawingGroup()
+    }
 }
 
-/** a soft teardrop flame, leaning a little to the right */
+nonisolated private struct FlameLayerPose {
+    var angle: Double
+    var scaleX: CGFloat
+    var scaleY: CGFloat
+}
+
+nonisolated private struct FlameEmber: Sendable {
+    let start: Double
+    let span: Double
+    let origin: CGPoint
+    let rise: CGFloat
+    let drift: CGFloat
+    let sway: CGFloat
+    let diameter: CGFloat
+    let color: Color
+}
+
+nonisolated private struct FlameEmberPose {
+    var position: CGPoint
+    var scale: CGFloat
+    var opacity: Double
+}
+
+/** One-shot campfire progress (0…1) driving all three flame layers and the rising embers together. */
+nonisolated private struct FlameMotion {
+    var phase: Double = 0
+
+    private static func unit(_ t: Double, from start: Double, to end: Double) -> Double {
+        guard end > start else { return 0 }
+        return min(max((t - start) / (end - start), 0), 1)
+    }
+
+    private func layer(from start: Double, to end: Double, angle: Double, angleCycles: Double,
+                       angleShift: Double, stretch: Double, stretchCycles: Double, stretchShift: Double) -> FlameLayerPose {
+        let u = Self.unit(phase, from: start, to: end)
+        let envelope = sin(.pi * u)
+        // soft anticipation dip, gentle lick upward, then slow ease back to rest
+        let sy = 1 + stretch * envelope * sin(u * .pi * stretchCycles - stretchShift)
+        let sx = 1 - (sy - 1) * 0.45
+        let deg = angle * envelope * sin(u * .pi * angleCycles - angleShift)
+        return FlameLayerPose(angle: deg, scaleX: sx, scaleY: sy)
+    }
+
+    var outer: FlameLayerPose {
+        layer(from: 0.00, to: 0.80, angle: 4.2, angleCycles: 2.5, angleShift: 0.35,
+              stretch: 0.075, stretchCycles: 2.2, stretchShift: 0.45)
+    }
+
+    var middle: FlameLayerPose {
+        layer(from: 0.04, to: 0.84, angle: 3.4, angleCycles: 2.7, angleShift: 0.50,
+              stretch: 0.085, stretchCycles: 2.4, stretchShift: 0.55)
+    }
+
+    var inner: FlameLayerPose {
+        layer(from: 0.08, to: 0.86, angle: 2.2, angleCycles: 2.3, angleShift: 0.40,
+              stretch: 0.070, stretchCycles: 2.2, stretchShift: 0.45)
+    }
+
+    func ember(_ spec: FlameEmber) -> FlameEmberPose {
+        let p = (phase - spec.start) / spec.span
+        guard p > 0, p < 1 else {
+            return FlameEmberPose(position: spec.origin, scale: 0.4, opacity: 0)
+        }
+        let lift = CGFloat(1 - pow(1 - p, 1.8))
+        let x = spec.origin.x + spec.drift * CGFloat(p) + spec.sway * CGFloat(sin(p * .pi * 2))
+        let y = spec.origin.y - spec.rise * lift
+        let fadeIn = min(1, p / 0.18)
+        let fadeOut = min(1, (1 - p) / 0.45)
+        let opacity = fadeIn * fadeOut * fadeOut * 0.9
+        let scale = CGFloat((0.5 + 0.5 * fadeIn) * (0.3 + 0.7 * (1 - p)))
+        return FlameEmberPose(position: CGPoint(x: x, y: y), scale: scale, opacity: opacity)
+    }
+}
+
+/** one of the flame's three blobs: a blunt, leaning slab, a centred ember, and a pink core */
 nonisolated struct StreakFlameShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: rect.minX + x * rect.width / 100, y: rect.minY + y * rect.height / 100)
+    enum Layer { case outer, middle, inner }
+    var layer: Layer = .outer
+
+    /** points around each blob, clockwise from the tip, on a 100 × 100 grid */
+    private var points: [CGPoint] {
+        switch layer {
+        case .outer:
+            [CGPoint(x: 70, y: 1), CGPoint(x: 88, y: 3), CGPoint(x: 97, y: 14), CGPoint(x: 99, y: 36),
+             CGPoint(x: 100, y: 62), CGPoint(x: 97, y: 82), CGPoint(x: 90, y: 91), CGPoint(x: 56, y: 99),
+             CGPoint(x: 18, y: 99), CGPoint(x: 2, y: 93), CGPoint(x: 5, y: 74), CGPoint(x: 16, y: 49),
+             CGPoint(x: 30, y: 36), CGPoint(x: 55, y: 11)]
+        case .middle:
+            [CGPoint(x: 68, y: 25), CGPoint(x: 78, y: 27), CGPoint(x: 82, y: 40), CGPoint(x: 82, y: 62),
+             CGPoint(x: 79, y: 81), CGPoint(x: 70, y: 86), CGPoint(x: 25, y: 88), CGPoint(x: 20, y: 82),
+             CGPoint(x: 23, y: 68), CGPoint(x: 32, y: 56), CGPoint(x: 42, y: 47), CGPoint(x: 61, y: 29)]
+        case .inner:
+            [CGPoint(x: 51, y: 47), CGPoint(x: 60, y: 49), CGPoint(x: 61, y: 62), CGPoint(x: 58, y: 81),
+             CGPoint(x: 26, y: 84), CGPoint(x: 23, y: 78), CGPoint(x: 30, y: 66), CGPoint(x: 42, y: 52)]
         }
-        var path = Path()
-        path.move(to: point(52, 98))
-        path.addCurve(to: point(84, 80), control1: point(68, 96), control2: point(82, 92))
-        path.addCurve(to: point(80, 50), control1: point(88, 66), control2: point(84, 58))
-        path.addCurve(to: point(57, 5), control1: point(76, 36), control2: point(68, 18))
-        path.addCurve(to: point(37, 33), control1: point(49, 17), control2: point(39, 25))
-        path.addCurve(to: point(19, 57), control1: point(25, 43), control2: point(13, 51))
-        path.addCurve(to: point(52, 98), control1: point(17, 73), control2: point(29, 92))
-        path.closeSubpath()
-        return path
-    }
-}
-
-/** a ticket with a square step cut out of each corner, every corner (in and out) softly rounded */
-nonisolated struct SteppedTicket: InsettableShape {
-    var notch: CGSize
-    var radius: CGFloat
-    var inset: CGFloat = 0
-
-    func inset(by amount: CGFloat) -> SteppedTicket {
-        SteppedTicket(notch: notch, radius: radius, inset: inset + amount)
     }
 
     func path(in rect: CGRect) -> Path {
-        let r = rect.insetBy(dx: inset, dy: inset)
-        let nx = min(notch.width, r.width / 3), ny = min(notch.height, r.height / 3)
-        let points = [
-            CGPoint(x: r.minX + nx, y: r.minY), CGPoint(x: r.maxX - nx, y: r.minY),
-            CGPoint(x: r.maxX - nx, y: r.minY + ny), CGPoint(x: r.maxX, y: r.minY + ny),
-            CGPoint(x: r.maxX, y: r.maxY - ny), CGPoint(x: r.maxX - nx, y: r.maxY - ny),
-            CGPoint(x: r.maxX - nx, y: r.maxY), CGPoint(x: r.minX + nx, y: r.maxY),
-            CGPoint(x: r.minX + nx, y: r.maxY - ny), CGPoint(x: r.minX, y: r.maxY - ny),
-            CGPoint(x: r.minX, y: r.minY + ny), CGPoint(x: r.minX + nx, y: r.minY + ny)
-        ]
-        let corner = max(0, min(radius, nx / 2, ny / 2))
+        let corners = points.map {
+            CGPoint(x: rect.minX + $0.x * rect.width / 100, y: rect.minY + $0.y * rect.height / 100)
+        }
+        // a closed Catmull-Rom curve through the points, so every blob is round with no corners
         var path = Path()
-        // start halfway along the last edge, then round every corner on the way past it
-        let last = points[points.count - 1], first = points[0]
-        path.move(to: CGPoint(x: (last.x + first.x) / 2, y: (last.y + first.y) / 2))
-        for i in points.indices {
-            path.addArc(tangent1End: points[i], tangent2End: points[(i + 1) % points.count], radius: corner)
+        path.move(to: corners[0])
+        for i in corners.indices {
+            let p0 = corners[(i + corners.count - 1) % corners.count]
+            let p1 = corners[i]
+            let p2 = corners[(i + 1) % corners.count]
+            let p3 = corners[(i + 2) % corners.count]
+            path.addCurve(to: p2,
+                          control1: CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6),
+                          control2: CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6))
         }
         path.closeSubpath()
         return path
     }
 }
 
-/**
- * The sticker tray, as a treasure chest: a gold frame whose lid slants out to a wide band across the
- * middle, then tapers in to a flat base. Brown boards are set into the lid and the body, and an
- * octagonal lock with a keyhole sits on the band. The gold stands proud of the boards and shades
- * them; tip the phone and that shade shifts. Tapping it opens the tray. VoiceOver hears what's inside.
- */
+/// Today's talks, one piece each, across the page: hold the green mic, fill the green bar, earn
+/// the orange flame. It's a shallow groove, sunken where the mic is puffy, so it reads as something
+/// to look at rather than press.
+struct DayBar: View {
+    let kept: Int
+    let goal: Int
+    /** Home is in view. A piece earned behind Talk waits, so its fill is seen. */
+    var isActive = true
+    /** the last talk's bolt: while it plays, the newest piece's jump and fill run off its clock */
+    var bolt: BoltReturn?
+    /** every piece full, and played in order from first to last */
+    var onFlourish: () -> Void = {}
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /** the pieces filled on screen; nil until the first layout, which shows them already full */
+    @State private var shown: Int?
+    // a finger run along it plays the full pieces like a xylophone
+    @State private var width: CGFloat = 0
+    @State private var hops: [Int: Int] = [:]
+    @State private var under: Int?
+    @State private var run = 0
+
+    private struct Progress: Equatable {
+        var kept: Int
+        var isActive: Bool
+    }
+
+    static let height: CGFloat = 32
+    private static let gap: CGFloat = 3
+    /** the pieces' inner corners; the bar's two ends are fully round */
+    static let corner: CGFloat = 6
+    static let fill = Color(red: 0.01, green: 0.68, blue: 0.26)
+    private static let track = Color(red: 0.83, green: 0.94, blue: 0.87)
+    /** the groove's top edge, in shade */
+    private static let shade = Color(red: 0, green: 0.35, blue: 0.15).opacity(0.28)
+
+    var body: some View {
+        HStack(spacing: Self.gap) {
+            ForEach(0..<goal, id: \.self) { index in
+                let piece = shape(index)
+                let amount = amount(index)
+                let jolt = strike.map { Self.jolt($0, force: bolt?.charge.force ?? 1) } ?? Jolt()
+                // the struck piece jumps and squashes; the ones beside it are shoved aside
+                let away = index - (min(kept, goal) - 1)
+                piece
+                    .fill(Self.track.shadow(.inner(color: Self.shade, radius: 1.5, y: 1.5)))
+                    .overlay {
+                        Spill(amount: amount).fill(Self.fill)
+                        // light along the top, like liquid in a tube
+                        Spill(amount: amount, shine: (index == 0 ? 15 : 8, index == goal - 1 ? 15 : 8))
+                            .fill(.white.opacity(0.36))
+                    }
+                    .clipShape(piece)
+                    .scaleEffect(x: away == 0 ? 1 - jolt.squash * 0.25 : 1, y: away == 0 ? 1 + jolt.squash : 1)
+                    .offset(x: abs(away) == 1 ? CGFloat(away) * jolt.shove : 0,
+                            y: away == 0 ? -jolt.lift : abs(away) == 1 ? -jolt.lift * 0.3 : 0)
+                    .keyframeAnimator(initialValue: 0.0, trigger: hops[index, default: 0]) { piece, hop in
+                        piece.scaleEffect(y: 1 + hop * 0.012, anchor: .bottom).offset(y: -hop)
+                    } keyframes: { _ in
+                        CubicKeyframe(9, duration: 0.09)
+                        SpringKeyframe(0, duration: 0.45, spring: .init(duration: 0.28, bounce: 0.5))
+                    }
+            }
+        }
+        .frame(height: Self.height)
+        .onChange(of: Progress(kept: kept, isActive: isActive), initial: true) {
+            guard shown != nil else { shown = kept; return }
+            guard isActive, shown != kept else { return }
+            // the bolt has already drawn it full
+            withAnimation(reduceMotion || strike != nil ? nil : .spring(duration: 0.42, bounce: 0.15)) { shown = kept }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .contentShape(.rect.inset(by: -6))
+        .gesture(DragGesture(minimumDistance: 0)
+            .onChanged { slide(to: $0.location.x) }
+            .onEnded { _ in (under, run) = (nil, 0) })
+        .task {
+            guard Egg.demo("bar") else { return }
+            try? await Task.sleep(for: .seconds(3))
+            for index in 0..<goal {
+                slide(to: width * (CGFloat(index) + 0.5) / CGFloat(goal))
+                try? await Task.sleep(for: .seconds(0.16))
+            }
+            (under, run) = (nil, 0)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("dayBar")
+        .accessibilityLabel("Today's talks")
+        .accessibilityValue("\(kept) of \(goal)")
+    }
+
+    private func slide(to x: CGFloat) {
+        guard isActive, strike == nil, width > 0 else { return }
+        let index = min(goal - 1, max(0, Int(x / width * CGFloat(goal))))
+        guard index != under else { return }
+        // still going up, one piece at a time?
+        run = index == 0 ? 1 : under == index - 1 && run == index ? run + 1 : 0
+        under = index
+        guard index < (shown ?? kept) else { return }
+        play(index)
+        if run == goal { flourish() }
+    }
+
+    private func play(_ index: Int, volume: Double = 0.5) {
+        EggSounds.note(index, volume: volume)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        if !reduceMotion { hops[index, default: 0] += 1 }
+    }
+
+    /// A finished day, played end to end: a wave runs back along it and sets off the flame.
+    private func flourish() {
+        Task {
+            try? await Task.sleep(for: .seconds(0.22))
+            for index in 0..<goal {
+                play(index, volume: 0.32)
+                try? await Task.sleep(for: .seconds(0.07))
+            }
+            onFlourish()
+        }
+    }
+
+    /// Where one piece is, given the whole bar's frame. Out-of-range pieces give the nearest one.
+    static func piece(_ index: Int, of goal: Int, in bar: CGRect) -> CGRect {
+        let goal = max(1, goal)
+        let width = (bar.width - gap * CGFloat(goal - 1)) / CGFloat(goal)
+        let x = bar.minX + CGFloat(min(max(0, index), goal - 1)) * (width + gap)
+        return CGRect(x: x, y: bar.minY, width: width, height: bar.height)
+    }
+
+    /// Seconds since the bolt hit the bar, negative on its way; nil when there's no bolt.
+    private var strike: Double? {
+        guard let bolt, !bolt.isReduced, !bolt.finished else { return nil }
+        return bolt.t - BoltBeats.hit
+    }
+
+    /// How full a piece is, 0–1.
+    private func amount(_ index: Int) -> CGFloat {
+        guard let strike else { return index < (shown ?? kept) ? 1 : 0 }
+        if index < kept - 1 { return 1 }
+        guard index == kept - 1, strike >= 0 else { return 0 }
+        return max(0.001, Spring(duration: 0.42, bounce: 0.15).value(target: 1, time: strike))
+    }
+
+    private struct Jolt {
+        var lift: CGFloat = 0
+        var squash: CGFloat = 0
+        var shove: CGFloat = 0
+    }
+
+    /// The struck piece's frame as it jumps, this long after the hit.
+    static func jumping(_ piece: CGRect, since strike: Double, force: Double) -> CGRect {
+        let jolt = jolt(strike, force: force)
+        return piece.insetBy(dx: piece.width * jolt.squash * 0.125, dy: -piece.height * jolt.squash / 2)
+            .offsetBy(dx: 0, dy: -jolt.lift)
+    }
+
+    private static func jolt(_ strike: Double, force: Double) -> Jolt {
+        guard strike >= 0 else { return Jolt() }
+        let jolt = jump.value(time: strike)
+        return Jolt(lift: jolt.lift * force, squash: jolt.squash * force, shove: jolt.shove * force)
+    }
+
+    private static let jump = KeyframeTimeline(initialValue: Jolt()) {
+        KeyframeTrack(\.lift) {
+            CubicKeyframe(7, duration: 0.09)
+            SpringKeyframe(0, duration: 0.5, spring: .init(duration: 0.32, bounce: 0.45))
+        }
+        KeyframeTrack(\.squash) {
+            CubicKeyframe(0.2, duration: 0.09)
+            SpringKeyframe(0, duration: 0.5, spring: .init(duration: 0.3, bounce: 0.5))
+        }
+        KeyframeTrack(\.shove) {
+            CubicKeyframe(4, duration: 0.11)
+            SpringKeyframe(0, duration: 0.5, spring: .init(duration: 0.34, bounce: 0.4))
+        }
+    }
+
+    /// Green spreading out from where the bolt struck: a ball as tall as the bar, then all of it.
+    nonisolated private struct Spill: Shape {
+        var amount: CGFloat
+        /** draws the light on it instead, this far in from its two ends once full */
+        var shine: (left: CGFloat, right: CGFloat)?
+        var animatableData: CGFloat {
+            get { amount }
+            set { amount = newValue }
+        }
+
+        func path(in rect: CGRect) -> Path {
+            guard amount > 0 else { return Path() }
+            let k = min(1, amount)
+            let width = rect.height + (rect.width - rect.height) * k
+            let spill = CGRect(x: rect.midX - width / 2, y: rect.minY, width: width, height: rect.height)
+            if let shine {
+                // on the ball it sits clear of the round edge, then runs out to the ends
+                let left = 9 + (shine.left - 9) * k, right = 9 + (shine.right - 9) * k
+                return Path(roundedRect: CGRect(x: spill.minX + left, y: spill.minY + 6.5, width: width - left - right, height: 6),
+                            cornerRadius: 3)
+            }
+            // the ends stay round until they reach the piece's own
+            return Path(roundedRect: spill, cornerRadius: rect.height / 2 * (1 - k))
+        }
+    }
+
+    private func shape(_ index: Int) -> UnevenRoundedRectangle {
+        let left = index == 0 ? Self.height / 2 : Self.corner
+        let right = index == goal - 1 ? Self.height / 2 : Self.corner
+        return UnevenRoundedRectangle(topLeadingRadius: left, bottomLeadingRadius: left,
+                                      bottomTrailingRadius: right, topTrailingRadius: right)
+    }
+}
+
+struct StickerWaitState {
+    private let remaining: TimeInterval?
+
+    init(slot: DaySlot, now: Date) {
+        let deadline = slot.countdownDeadline
+        remaining = slot.isGenerating && (deadline ?? .distantPast) <= now ? nil : deadline?.timeIntervalSince(now)
+    }
+
+    var dialTime: String? {
+        guard let remaining, remaining > 0 else { return nil }
+        let seconds = Int(remaining.rounded(.up))
+        if seconds >= 3600 { return "\((seconds + 3599) / 3600)h" }
+        if seconds >= 300 { return "\((seconds + 59) / 60)m" }
+        return VoiceRecording.clock(TimeInterval(seconds))
+    }
+
+    var status: String {
+        guard let remaining else { return "making your sticker…" }
+        let seconds = max(1, Int(remaining.rounded(.up)))
+        if seconds >= 3600 { return "\(seconds / 3600)h \(seconds % 3600 / 60)m left" }
+        if seconds >= 60 { return "\(seconds / 60)m \(seconds % 60)s left" }
+        return "\(seconds)s left"
+    }
+}
+
+/// The Home chest, with the time to the next sticker beside it. It stays quiet until a sticker is
+/// ready; then it says "Open" in the chest's blue and gives a small wiggle now and then.
 struct TreasureChest: View {
     let slots: [DaySlot]
+    var onDialCenter: (CGPoint) -> Void = { _ in }
     var tilt: Tilt?
+    /** off while the chest is still flying here from the seal */
+    var showsChest = true
+    /** Home is in front, so shaking the phone rattles it */
+    var isActive = true
     let onTap: () -> Void
 
-    static let size = CGSize(width: 46, height: 43)
-    private static let gold = Gush.gold
-    private static let goldDeep = Color(red: 0.86, green: 0.62, blue: 0.0)
-    private static let wood = Color(red: 0.69, green: 0.34, blue: 0.16)
-    private static let woodLight = Color(red: 0.83, green: 0.44, blue: 0.21)
-    private static let ink = Color(red: 0.30, green: 0.13, blue: 0.03)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var wiggles = 0
+
+    private static let size = CGSize(width: 40, height: 40)
+    private static let wiggleEvery: TimeInterval = 20
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
             let ready = slots.count { ($0.until ?? .distantFuture) <= timeline.date }
             let timer = slots.first { ($0.countdownDeadline ?? .distantPast) > timeline.date }
-            let status = [ready > 0 ? "\(ready) ready to peel" : nil,
-                          (ready == 0 ? timer : nil).map { StickerWaitState(slot: $0, now: timeline.date).status }]
+            let wait = timer.map { StickerWaitState(slot: $0, now: timeline.date) }
+            let status = [ready > 0 ? "\(ready) ready" : nil,
+                          (ready == 0 ? wait : nil).map(\.status)]
                 .compactMap { $0 }.joined(separator: ", ")
+            let beat = ready > 0 ? Int(timeline.date.timeIntervalSinceReferenceDate / Self.wiggleEvery) : nil
             Button(action: onTap) {
-                chest
-                    .frame(width: 48, height: 48)
-                    .contentShape(.rect)
+                HStack(spacing: 6) {
+                    chest.opacity(showsChest ? 1 : 0)
+                    label(ready > 0 ? "Open" : slots.isEmpty ? "+1" : wait?.dialTime,
+                          color: ready > 0 ? SealColour.clock.color : HomeLayout.statusInk)
+                }
+                .frame(height: HomeLayout.countersHeight)
+                .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .onChange(of: beat) { _, beat in
+                if beat != nil, !reduceMotion { wiggles += 1 }
+            }
             .accessibilityIdentifier("pendingStickerQueue")
-            .accessibilityLabel("Sticker tray")
+            .accessibilityLabel("View chest")
             .accessibilityValue(slots.isEmpty ? "empty"
                 : "\(slots.count) \(slots.count == 1 ? "sticker" : "stickers"), \(status.isEmpty ? "making your sticker…" : status)")
-            .accessibilityHint("Opens the sticker tray")
+            .accessibilityHint("Opens the chest")
         }
     }
 
     private var chest: some View {
-        // -1…1: x leans right, y leans towards you; the light stays put, so the shade falls the other way
-        let lean = tilt.map { CGSize(width: CGFloat($0.lean.x), height: CGFloat($0.lean.y)) } ?? .zero
-        let fall = CGSize(width: 0.8 - lean.width * 1.5, height: 1.6 - lean.height * 1.5)
-        let boards = Self.wood
-            .shadow(.inner(color: Self.ink.opacity(0.55), radius: 2, x: fall.width, y: fall.height))
-            .shadow(.inner(color: Self.woodLight, radius: 1.2, x: -0.8, y: -0.4))
-        return ZStack {
-            RoundedPolygon(points: ChestOutline.frame, radius: 2.5)
-                .fill(Self.gold.shadow(.inner(color: Self.goldDeep, radius: 1.5, y: 1)))
-            // the boards, set back: the gold's edge shades them from above
-            RoundedPolygon(points: ChestOutline.lid, radius: 0.8).fill(boards)
-            RoundedPolygon(points: ChestOutline.body, radius: 0.8).fill(boards)
-            // the lock stands proud of the band, so it casts a little shade below it
-            RoundedPolygon(points: ChestOutline.lock, radius: 1)
-                .fill(Self.gold.shadow(.inner(color: Self.goldDeep, radius: 1, y: 0.8)))
-                .shadow(color: Self.ink.opacity(0.35), radius: 1, x: fall.width * 0.6, y: fall.height * 0.6)
-            Keyhole()
-                .fill(Self.wood)
-                .frame(width: Self.size.width * 0.08, height: Self.size.height * 0.15)
-                .offset(y: Self.size.height * (0.455 - 0.5))
+        let lean = tilt?.lean
+        let shadow = CGSize(width: -CGFloat(lean?.x ?? 0) * 36, height: -CGFloat(lean?.y ?? 0) * 36)
+        return Canvas { context, size in
+            context.translateBy(x: size.width / 2, y: size.height / 2)
+            ChestRenderer.dial.draw(context, width: ChestRenderer.homeWidth, shadowOffset: shadow)
         }
         .frame(width: Self.size.width, height: Self.size.height)
-    }
-}
-
-/** the chest's pieces, as points from 0 to 1 across and down it (traced from the drawing) */
-nonisolated enum ChestOutline {
-    /** all of it: the lid's slanted posts (open between them at the top), the wide band, the body
-        tapering to its base */
-    static let frame: [CGPoint] = [
-        CGPoint(x: 0.164, y: 0), CGPoint(x: 0.836, y: 0), CGPoint(x: 1, y: 0.29), CGPoint(x: 0.975, y: 0.46),
-        CGPoint(x: 0.836, y: 1), CGPoint(x: 0.164, y: 1), CGPoint(x: 0.025, y: 0.46), CGPoint(x: 0, y: 0.29)
-    ]
-    /** the lid's boards, between the slanted posts and above the band, reaching the top edge so
-        the lid reads open between the posts */
-    static let lid: [CGPoint] = [
-        CGPoint(x: 0.29, y: 0), CGPoint(x: 0.71, y: 0), CGPoint(x: 0.875, y: 0.366), CGPoint(x: 0.125, y: 0.366)
-    ]
-    /** the body's boards, below the band, narrowing to the base */
-    static let body: [CGPoint] = [
-        CGPoint(x: 0.181, y: 0.549), CGPoint(x: 0.819, y: 0.549), CGPoint(x: 0.752, y: 0.876), CGPoint(x: 0.248, y: 0.876)
-    ]
-    /** the lock: an octagon on the band */
-    static let lock: [CGPoint] = {
-        let left = 0.342, right = 0.658, top = 0.284, bottom = 0.609, cutX = 0.085, cutY = 0.088
-        return [
-            CGPoint(x: left + cutX, y: top), CGPoint(x: right - cutX, y: top),
-            CGPoint(x: right, y: top + cutY), CGPoint(x: right, y: bottom - cutY),
-            CGPoint(x: right - cutX, y: bottom), CGPoint(x: left + cutX, y: bottom),
-            CGPoint(x: left, y: bottom - cutY), CGPoint(x: left, y: top + cutY)
-        ]
-    }()
-}
-
-/** a polygon from points 0…1 across and down its frame, every corner softly rounded */
-nonisolated struct RoundedPolygon: Shape {
-    let points: [CGPoint]
-    var radius: CGFloat = 0
-
-    func path(in rect: CGRect) -> Path {
-        let p = points.map { CGPoint(x: rect.minX + $0.x * rect.width, y: rect.minY + $0.y * rect.height) }
-        guard p.count > 2 else { return Path() }
-        var path = Path()
-        // start halfway along the last edge, then round every corner on the way past it
-        path.move(to: CGPoint(x: (p[p.count - 1].x + p[0].x) / 2, y: (p[p.count - 1].y + p[0].y) / 2))
-        for i in p.indices {
-            path.addArc(tangent1End: p[i], tangent2End: p[(i + 1) % p.count], radius: radius)
+        .keyframeAnimator(initialValue: 0.0, trigger: wiggles) { chest, angle in
+            chest.rotationEffect(.degrees(angle), anchor: .bottom)
+        } keyframes: { _ in
+            CubicKeyframe(-7, duration: 0.10)
+            CubicKeyframe(6, duration: 0.13)
+            CubicKeyframe(-3, duration: 0.13)
+            SpringKeyframe(0, duration: 0.25)
         }
-        path.closeSubpath()
-        return path
+        .modifier(Rattle(isFull: !slots.isEmpty, isActive: isActive && showsChest))
+        .onGeometryChange(for: CGPoint.self) { geo in
+            let bounds = geo.frame(in: .global)
+            return CGPoint(x: bounds.midX, y: bounds.midY)
+        } action: { onDialCenter($0) }
     }
-}
 
-/** a keyhole: a round head over a foot that widens to the bottom */
-nonisolated struct Keyhole: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width
-        var head = Path(ellipseIn: CGRect(x: rect.minX, y: rect.minY, width: w, height: w))
-        var foot = Path()
-        foot.move(to: CGPoint(x: rect.midX - w * 0.18, y: rect.minY + w * 0.7))
-        foot.addLine(to: CGPoint(x: rect.midX + w * 0.18, y: rect.minY + w * 0.7))
-        foot.addLine(to: CGPoint(x: rect.midX + w * 0.42, y: rect.maxY))
-        foot.addLine(to: CGPoint(x: rect.midX - w * 0.42, y: rect.maxY))
-        foot.closeSubpath()
-        head = head.union(foot)
-        return head
-    }
-}
-
-/**
- * The next sticker's countdown, big and bold in the corner. When one's ready it says "Peel".
- * Tapping opens the sticker tray. With nothing on its way it's empty.
- */
-struct StickerCountdown: View {
-    let slots: [DaySlot]
-    let onTap: () -> Void
-
-    var body: some View {
-        if !slots.isEmpty {
-            TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                let ready = slots.count { ($0.until ?? .distantFuture) <= timeline.date }
-                // the store orders waiting stickers by deadline
-                let timer = slots.first { ($0.countdownDeadline ?? .distantPast) > timeline.date }
-                let clock = timer?.countdownDeadline.map { Self.clock($0.timeIntervalSince(timeline.date)) }
-                let status = [ready > 0 ? "\(ready) ready to peel" : nil,
-                              (ready == 0 ? timer : nil).map { StickerWaitState(slot: $0, now: timeline.date).status }]
-                    .compactMap { $0 }.joined(separator: ", ")
-                Button(action: onTap) {
-                    Text(ready > 0 ? "Peel" : clock ?? "Making…")
-                        .font(.system(size: ready > 0 || clock != nil ? 46 : 28, weight: .heavy))
-                        .monospacedDigit()
-                        .foregroundStyle(.black)
-                        .contentTransition(.numericText(countsDown: true))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .accessibilityIdentifier("stickerQueueTime")
-                }
-                .buttonStyle(.plain)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("pendingStickerQueue")
-                .accessibilityLabel("Sticker tray")
-                .accessibilityValue("\(slots.count) \(slots.count == 1 ? "sticker" : "stickers"), \(status.isEmpty ? "making your sticker…" : status)")
-                .accessibilityHint("Opens the sticker tray")
-            }
+    @ViewBuilder
+    private func label(_ text: String?, color: Color) -> some View {
+        if let text {
+            Text(text)
+                .font(HomeLayout.statusFont)
+                .monospacedDigit()
+                .foregroundStyle(color)
+                .contentTransition(.numericText(countsDown: true))
+                .fixedSize()
         }
-    }
-
-    /** 2:00, or 1:05:00 past an hour */
-    static func clock(_ interval: TimeInterval) -> String {
-        let seconds = max(0, Int(interval.rounded(.up)))
-        let h = seconds / 3600, m = seconds % 3600 / 60, s = seconds % 60
-        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
     }
 }
 

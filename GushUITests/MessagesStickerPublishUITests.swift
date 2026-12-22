@@ -5,17 +5,13 @@ final class MessagesStickerPublishUITests: XCTestCase {
     func testPlacedStickerIsExportedFromAnIsolatedJournal() {
         let app = XCUIApplication()
         let fixture = UUID().uuidString
-        app.launchArguments = ["-test-journal", "-test-messages-publish", fixture, "-screen", "firstday"]
+        app.launchArguments = ["-test-journal", "-test-messages-publish", fixture, "-test-peel", "-screen", "firstday"]
         app.launch()
 
-        let tray = app.buttons["pendingStickerQueue"]
-        XCTAssertTrue(tray.waitForExistence(timeout: 5))
-        let exported = app.staticTexts["publishedMessagesFixture"]
-        XCTAssertFalse(exported.exists, "Unopened stickers must not be exported")
-        tray.tap()
-        app.buttons["readyStickerRow"].tap()
         let back = app.descendants(matching: .any)["A new sticker, face down"]
         XCTAssertTrue(back.waitForExistence(timeout: 5))
+        let exported = app.staticTexts["publishedMessagesFixture"]
+        XCTAssertFalse(exported.exists, "Unopened stickers must not be exported")
         back.tap()
         let front = app.descendants(matching: .any)["Your sticker, on its backing paper"]
         XCTAssertTrue(front.waitForExistence(timeout: 5))

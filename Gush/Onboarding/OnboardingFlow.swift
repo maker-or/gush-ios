@@ -5,8 +5,8 @@ private let onboardingLog = Logger(subsystem: "dev.pipper.gush", category: "Onbo
 
 /**
  * The welcome, in the playbook's order:
- *   1. the splash: the app icon as a whole screen, then it scales up into the welcome
- *   2. a woman leaning out of a car window at dusk and the line “for the days you'll want back.”;
+ *   1. the launch screen: plain white
+ *   2. an optional film and the “for the days you'll want back” poster;
  *      the button explains on-device storage
  *   3. your name
  *   4. your birthday
@@ -16,29 +16,30 @@ private let onboardingLog = Logger(subsystem: "dev.pipper.gush", category: "Onbo
  *   8. record their first moment
  *   9. reveal and place their sticker on Home (the app icon is chosen later, in Profile)
  * The plans are presented by Home after the first sticker lands.
- * Every step sits on plain white paper, with ink and ink buttons to match.
+ * After the film, each step sits on the tick flow's warm paper and speaks in its voice: a bold ink lead, the key
+ * words heavier in the sealed-&-safe orange, quieter lines in warm grey, and its ink Continue.
  * Purchases are simulated.
  */
 struct OnboardingFlow: View {
-    var startAt: Step = .name
+    var startAt: Step = .promise
+    /** open straight on the poster the film ends on */
+    var skipsFilm = false
     var startAtNudgeTimes = false
     let onDone: (Int?) -> Void
 
-    enum Step: Int, CaseIterable { case name, promise, yourName, birthday, hello, intro, nudges, committed, moment, done }
+    enum Step: Int, CaseIterable { case promise, yourName, birthday, hello, intro, nudges, committed, moment, done }
 
-    @State private var step: Step = .name
+    @State private var step: Step = .promise
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var forward = true
-    @State private var fromSplash = false
     @State private var choosingNudgeTimes = false
 
     var body: some View {
         ZStack {
-            OnboardingPaper.color.ignoresSafeArea()
+            Light.paper.ignoresSafeArea()
             Group {
                 switch step {
-                case .name: NameSplash { go(.promise) }
-                case .promise: Promise { go(.yourName) }
+                case .promise: WelcomeFilm(showPoster: skipsFilm || !forward) { go(.yourName) }
                 case .yourName: YourName { go(.birthday) }
                 case .birthday: Birthday { go(.hello) }
                 case .hello: Hello { go(.intro) }.grayscale(1)
@@ -51,12 +52,10 @@ struct OnboardingFlow: View {
             }
             .id(step)
             .transition(pageTransition)
-            // the splash stays on top as it scales away, so the welcome shows through it
-            .zIndex(step == .name ? 2 : 1)
         }
         .overlay(alignment: .top) {
-            // Temporary for previewing the full flow, including the splash.
-            if step != .name {
+            // Temporary for previewing the full flow.
+            if step != .promise {
                 HStack {
                     Button { back() } label: {
                         Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)).frame(width: 30, height: 30)
@@ -74,20 +73,12 @@ struct OnboardingFlow: View {
             step = startAt
             choosingNudgeTimes = startAt == .nudges && startAtNudgeTimes
         }
-        .tint(Gush.ink)
+        .tint(Light.ink)
         .sensoryFeedback(.selection, trigger: step)
     }
 
     private var pageTransition: AnyTransition {
-        // the splash leaves by scaling up and fading, as if you're moving through it
-        if step == .name {
-            return .asymmetric(insertion: .opacity,
-                               removal: reduceMotion ? .opacity : .scale(scale: 2.4).combined(with: .opacity))
-        }
         if reduceMotion { return .opacity }
-        // the welcome simply appears underneath the splash as it goes
-        if step == .promise && fromSplash { return .asymmetric(insertion: .opacity, removal: .opacity) }
-
         let insertion = AnyTransition.move(edge: forward ? .trailing : .leading).combined(with: .opacity)
         let removal = AnyTransition.move(edge: forward ? .leading : .trailing).combined(with: .opacity)
         return .asymmetric(insertion: insertion, removal: removal)
@@ -95,9 +86,7 @@ struct OnboardingFlow: View {
 
     private func go(_ next: Step) {
         forward = true
-        fromSplash = step == .name && next == .promise
-        let duration = fromSplash && !reduceMotion ? 0.6 : 0.5
-        withAnimation(.easeInOut(duration: duration)) { step = next }
+        withAnimation(.easeInOut(duration: 0.5)) { step = next }
     }
 
     private func back() {
@@ -108,13 +97,8 @@ struct OnboardingFlow: View {
         }
         if previous == .nudges { choosingNudgeTimes = true }
         forward = false
-        fromSplash = false
         withAnimation(.smooth(duration: 0.5)) { step = previous }
     }
-}
-
-extension OnboardingFlow.Step {
-    var isLight: Bool { rawValue >= Self.yourName.rawValue }
 }
 
 extension GushStore {
@@ -122,10 +106,17 @@ extension GushStore {
     var callName: String { name.trimmingCharacters(in: .whitespaces).lowercased() }
 }
 
-/** The light steps' page and ink: black, never navy. */
-private enum Light {
-    static let ink = Gush.ink
-    static let confetti = [Color(white: 0.2), Color(white: 0.5), Color(white: 0.75), Color(white: 0.9)]
+/**
+ * The light steps' palette, the tick flow's (`SealColour`, `CoinWords`): its warm paper and ink, the
+ * orange the seal says "sealed & safe" in for key words, and its warm grey for quieter lines.
+ */
+enum Light {
+    static let paper = ARGB.paper.color
+    static let ink = ARGB.ink.color
+    static let key = SealColour.ringTop.color
+    static let muted = SealColour.muted.color
+    /** the flow's own inks: the ring's orange and amber, the chest's gold, the coin's green, the cheer's berry */
+    static let confetti = [SealColour.ringTop, SealColour.ringBottom, SealColour.chestGold, ARGB(0xFF087128), ARGB(0xFF9D004B)].map(\.color)
 }
 
 /** The paper every screen but Home sits on. */
@@ -138,27 +129,46 @@ private struct LightHeadline: View {
     let text: String
 
     var body: some View {
-        OnboardingHeadline(text: text, size: 34, ink: Light.ink)
+        OnboardingHeadline(text: text, ink: Light.ink)
     }
 }
 
-/** A question or headline in the welcome: SF Pro, never SF Rounded, set tight like the welcome's line. */
+/**
+ * A question or headline in the welcome, set like the seal's "Today's thoughts are / sealed & safe":
+ * SF Pro, never SF Rounded. Two lines: a bold ink lead, then the key words, heavier and bigger in
+ * the flow's orange. One line: heavy ink on its own.
+ */
 private struct OnboardingHeadline: View {
     let text: String
-    var size: CGFloat = 34
-    var ink: Color = Gush.ink
+    var size: CGFloat = 36
+    var ink: Color = Light.ink
 
     var body: some View {
-        Text(text)
-            .font(.system(size: size, weight: .semibold))
-            .tracking(-size * 0.024)
-            .foregroundStyle(ink)
-            .multilineTextAlignment(.center)
-            .accessibilityAddTraits(.isHeader)
+        let lines = text.split(separator: "\n", maxSplits: 1).map(String.init)
+        Group {
+            if lines.count == 2 {
+                VStack(spacing: 0) {
+                    Text(lines[0])
+                        .font(.system(size: size * 0.78, weight: .bold))
+                        .foregroundStyle(ink)
+                    Text(lines[1])
+                        .font(.system(size: size, weight: .black))
+                        .foregroundStyle(Light.key)
+                }
+            } else {
+                Text(text)
+                    .font(.system(size: size, weight: .black))
+                    .foregroundStyle(ink)
+            }
+        }
+        .tracking(-size * 0.012)
+        .multilineTextAlignment(.center)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
-/** A light step's button: an ink capsule, the welcome's white one turned over. */
+/** A light step's button: the seal's Continue, an ink capsule with bold paper letters. */
 private struct InkButton: View {
     let title: String
     let action: () -> Void
@@ -168,133 +178,32 @@ private struct InkButton: View {
             action()
         } label: {
             Text(title)
-                .font(.headline)
-                .foregroundStyle(Gush.onInk)
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(Light.paper)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 17)
                 .background(Light.ink, in: Capsule())
+                .contentShape(Capsule())
         }
-    }
-}
-
-// MARK: - 1. the name
-
-/**
- * 1. The splash: the app icon as a whole screen, its pale sky edge to edge and the
- * jelly ring in the middle, exactly where the launch screen put them, so nothing jumps. It rests for
- * a moment, then scales up and fades into the welcome.
- */
-private struct NameSplash: View {
-    let onDone: () -> Void
-
-    var body: some View {
-        ZStack {
-            Color(.splashSky)
-            Image(.splashRing)
-                .accessibilityLabel("Gush")
-        }
-        .ignoresSafeArea()
-        .task {
-            try? await Task.sleep(for: .milliseconds(900))
-            guard !Task.isCancelled else { return }
-            onDone()
-        }
+        .buttonStyle(.plain)
     }
 }
 
 // MARK: - 2. welcome
 
-private struct Promise: View {
-    let onContinue: () -> Void
-
-    @State private var showingPrivacy = false
-    @State private var acceptedPrivacy = false
-    private let navy = Color(red: 0.02, green: 0.07, blue: 0.15)
-
-    var body: some View {
-        JournalPages {
-            photograph
-        } secondary: {
-            JournalPage { invitation.padding(.vertical, 20) }
-        } compact: {
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                invitation
-            }
-            .background {
-                photograph.overlay {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0.45),
-                            .init(color: navy.opacity(0.55), location: 0.68),
-                            .init(color: navy.opacity(0.95), location: 1),
-                        ],
-                        startPoint: .top, endPoint: .bottom
-                    )
-                    .ignoresSafeArea()
-                }
-            }
-        }
-        .background(navy.ignoresSafeArea())
-        .sheet(isPresented: $showingPrivacy, onDismiss: { if acceptedPrivacy { onContinue() } }) {
-            PrivacySheet {
-                acceptedPrivacy = true
-                showingPrivacy = false
-            }
-            .presentationDetents([.height(375), .large])
-            .presentationDragIndicator(.visible)
-        }
-    }
-
-    private var photograph: some View {
-        Color.clear
-            .overlay { Image(.welcomeWindow).resizable().scaledToFill() }
-            .clipped()
-            .ignoresSafeArea()
-            .accessibilityLabel("A woman leaning out of a car window, laughing at the sky")
-    }
-
-    private var invitation: some View {
-        VStack(spacing: 28) {
-            Text("for the days\nyou'll want back.")
-                .font(.system(size: 36, weight: .semibold))
-                .tracking(-0.9)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.white)
-                .padding(.horizontal, 16)
-
-            Button { showingPrivacy = true } label: {
-                Text("let's begin")
-                    .font(.headline)
-                    .foregroundStyle(Gush.ink)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 17)
-                    .background(.white, in: Capsule())
-            }
-            .padding(.horizontal, 28)
-            .padding(.bottom, 12)
-        }
-        .opacity(showingPrivacy ? 0 : 1)
-        .animation(.easeOut(duration: 0.25), value: showingPrivacy)
-    }
-}
-
-private struct PrivacySheet: View {
+struct PrivacySheet: View {
     let onContinue: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                Text("yours, and only yours.")
-                    .font(.system(size: 28, weight: .semibold))
-                    .tracking(-0.7)
-                    .foregroundStyle(Gush.ink)
-                    .accessibilityAddTraits(.isHeader)
+                OnboardingHeadline(text: "yours,\nand only yours.", size: 32)
+                    .accessibilityLabel("yours, and only yours.")
                     .padding(.top, 30)
-                Text("Your recordings stay on this iPhone. Apple’s on-device models transcribe your voice and make your stickers. Gush doesn’t upload your journal.")
-                    .font(.system(size: 16))
-                    .foregroundStyle(Gush.ink.opacity(0.6))
-                    .padding(.top, 8)
+                Text("Your recordings \(Text("stay on this iPhone").fontWeight(.black).foregroundStyle(Light.ink)). Apple’s on-device models transcribe your voice and make your stickers. Gush doesn’t upload your journal.")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Light.muted)
+                    .padding(.top, 10)
                 PrivacySticker()
                     .padding(.top, 12)
                     .padding(.bottom, 16)
@@ -305,7 +214,7 @@ private struct PrivacySheet: View {
             .padding(.horizontal, 28)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .presentationBackground { OnboardingPaper.color }
+        .presentationBackground { Light.paper }
     }
 }
 
@@ -381,8 +290,8 @@ struct YourName: View {
 
     var body: some View {
         WelcomeQuestion(title: "what should we\ncall you?") {
-            TextField("", text: $typed, prompt: Text("first name").foregroundStyle(Light.ink.opacity(0.3)))
-                .font(.system(size: typed.count > 12 ? 26 : 32, weight: .semibold))
+            TextField("", text: $typed, prompt: Text("first name").foregroundStyle(Light.muted.opacity(0.6)))
+                .font(.system(size: typed.count > 12 ? 26 : 32, weight: .bold))
                 .foregroundStyle(Light.ink)
                 .multilineTextAlignment(.center)
                 .textInputAutocapitalization(.words)
@@ -400,7 +309,7 @@ struct YourName: View {
             // only near the end, so it's clear why the field stops taking letters
             Text("\(typed.count) of \(Self.limit)")
                 .font(.system(size: 13, weight: .medium).monospacedDigit())
-                .foregroundStyle(typed.count >= Self.limit ? Gush.ink : Light.ink.opacity(0.4))
+                .foregroundStyle(typed.count >= Self.limit ? Light.key : Light.muted)
                 .opacity(typed.count >= Self.limit - 5 ? 1 : 0)
                 .animation(.easeOut(duration: 0.2), value: typed.count >= Self.limit - 5)
                 .accessibilityHidden(typed.count < Self.limit - 5)
@@ -472,7 +381,7 @@ private struct Birthday: View {
  * Welcome to the gush club, pasted up like a poster. Their name sticker lands and only its bottom
  * half takes: the top half curls up off the screen. A paint roller comes up from below and presses
  * it flat. The bottom half starts curling as the roller nears the top, and the roller comes back
- * down over it. A shine runs across the sticker, "welcome" fades in above it, paper confetti falls
+ * down over it. "welcome" fades in above it, paper confetti falls
  * and the button arrives. Everything is a function of the time since the screen appeared, so it's one continuous
  * shot. Only their sticker: it's the one thing here that's theirs. No back arrow or progress.
  */
@@ -485,7 +394,6 @@ private struct Hello: View {
     @State private var start: Date?
     @State private var rolling = 0
     @State private var pressedFlat = 0
-    @State private var tilt = Tilt()
     @State private var finished = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.conservePower) private var conservePower
@@ -498,8 +406,7 @@ private struct Hello: View {
     private static let letGo = rollUp.from + rollUp.over * 0.75
     private static let rollDown = (from: rollUp.from + rollUp.over, over: 1.0)
     private static let rollerOut = (from: rollDown.from + rollDown.over, over: 0.45)
-    private static let shine = (from: rollerOut.from + 0.10, over: 0.85)
-    private static let words = (from: shine.from + 0.45, over: 0.9)
+    private static let words = (from: rollerOut.from + 0.55, over: 0.9)
     private static let confetti = words.from + 0.3
     private static let button = words.from + 1.2
     /** the sticker's slight lean, which the roller follows */
@@ -517,7 +424,6 @@ private struct Hello: View {
         }
         .sensoryFeedback(.impact(weight: .light), trigger: rolling)
         .sensoryFeedback(.impact(weight: .heavy), trigger: pressedFlat)
-        .stickerLighting(tilt, active: pressedFlat == 2)
         .task { await play() }
     }
 
@@ -550,7 +456,7 @@ private struct Hello: View {
             guard !Task.isCancelled else { return }
             pressedFlat += 1
         }
-        // Once the confetti and the damp roller trail have faded only tilt can change.
+        // Stop drawing once the confetti and the roller trail have faded.
         await wait(until: 11)
         if !Task.isCancelled { finished = true }
     }
@@ -560,7 +466,7 @@ private struct Hello: View {
         let art = panes?.first ?? canvas
         let w = art.width
         let h = art.height
-        let kind = StickerKind.candy(name)
+        let kind = StickerKind.crayon(name)
         let sw = min(w * 0.8, h * (panes == nil ? 0.19 : 0.32) * StickerArt.shared.aspect(kind))
         let sh = sw / StickerArt.shared.aspect(kind)
         let mid = sh / 2
@@ -583,13 +489,6 @@ private struct Hello: View {
         let bottomHinge = t < Self.rollDown.from ? mid : t < Self.rollDown.from + Self.rollDown.over ? max(mid, rollerOn) : sh
         let topFlap = t >= landedAt - 0.3 && topHinge > 0.5
         let bottomFlap = t >= Self.letGo && bottomHinge < sh - 0.5
-
-        // the shine runs down it once it's stuck, then the light follows the phone. It fades in and
-        // out of the resting light rather than jumping to a new one (a jump read as a twitch)
-        let sweep = Motion.progress(t, from: Self.shine.from, over: Self.shine.over)
-        let settle = Float(Motion.easeInOut(Motion.progress(t, from: Self.shine.from + Self.shine.over, over: 0.8)))
-        let pass = SIMD2<Float>(-0.3, Float(-1.4 + 2.8 * Motion.easeInOut(sweep))) * Float(sin(.pi * sweep))
-        let light: SIMD2<Float> = sweep < 1 ? pass : settle < 1 ? tilt.lean * settle : .zero
 
         // the roller: up from below, up the sticker, back down it, and away below
         let rw = sw * 1.12 / PasteRoller.rollerLength
@@ -649,7 +548,7 @@ private struct Hello: View {
             // one view from first frame to last (swapping views as it lands made it flicker): it comes
             // down lifted and its lift eases off as it lands, and the curl is there all along, flat
             // until a half comes loose
-            StickerView(kind: kind, width: sw, tilt: light, lift: 0.9 * (1 - lay), lighting: settle == 1 ? tilt : nil)
+            StickerView(kind: kind, width: sw, lift: 0.9 * (1 - lay))
                 .padding(pad)
                 .layerEffect(Self.peel(line: topHinge + pad, radius: curlRadius(topCurl), dir: 1, flap: topHinge),
                              maxSampleOffset: sampleOffset, isEnabled: topFlap)
@@ -671,7 +570,7 @@ private struct Hello: View {
             }
             let words = Motion.progress(t, from: Self.words.from, over: Self.words.over)
             let action = panes?.second ?? canvas
-            OnboardingHeadline(text: "welcome", size: 34, ink: Light.ink)
+            OnboardingHeadline(text: "welcome", ink: Light.ink)
                 .opacity(words)
                 .offset(y: (1 - Motion.easeOutCubic(words)) * 8)
                 .position(x: action.midX, y: panes == nil ? top - 30 : action.midY)
@@ -733,30 +632,41 @@ private enum Motion {
 
 // MARK: - 6–12. From a moment to a week worth keeping
 
+/**
+ * A story page's headline in the tick flow's voice: bold ink, with the key words (their name, or
+ * `key`) heavier in the flow's orange.
+ */
 private struct StoryHeadline: View {
     let title: String
     var highlightedName: String? = nil
+    /** the words in `title` to set in the key colour */
+    var key: String? = nil
 
-    @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 38.0
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 36.0
 
     var body: some View {
         heading
-            .font(.system(size: titleSize, weight: .semibold))
-            .tracking(-titleSize * 0.025)
+            .font(.system(size: titleSize, weight: .bold))
+            .tracking(-titleSize * 0.015)
             .accessibilityAddTraits(.isHeader)
-            .foregroundStyle(Gush.ink)
+            .foregroundStyle(Light.ink)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /** how strong the words after their name are: the name leads, the rest sits back */
-    static let restOpacity = 0.55
+    private func keyed(_ words: String) -> Text {
+        Text(words).fontWeight(.black).foregroundStyle(Light.key)
+    }
 
     private var heading: Text {
         let sentence = Self.keepingLastWordsTogether(title)
-        guard let highlightedName, !highlightedName.isEmpty else { return Text(sentence) }
-        let rest = Text(", \(sentence)").foregroundStyle(Gush.ink.opacity(Self.restOpacity))
-        return Text("\(Text(highlightedName))\(rest)")
+        if let highlightedName, !highlightedName.isEmpty {
+            return Text("\(keyed(highlightedName)), \(sentence)")
+        }
+        guard let key, let range = sentence.range(of: Self.keepingLastWordsTogether(key)) ?? sentence.range(of: key) else {
+            return Text(sentence)
+        }
+        return Text("\(String(sentence[..<range.lowerBound]))\(keyed(String(sentence[range])))\(String(sentence[range.upperBound...]))")
     }
 
     /** a no-break space before the last word, so it never sits alone on the last line ("…say / hi?") */
@@ -784,6 +694,7 @@ private struct WelcomePage<Content: View, Footer: View>: View {
 private struct StoryPage<Art: View, Footer: View>: View {
     let title: String
     var highlightedName: String? = nil
+    var key: String? = nil
     @ViewBuilder let art: () -> Art
     @ViewBuilder let footer: () -> Footer
 
@@ -809,7 +720,7 @@ private struct StoryPage<Art: View, Footer: View>: View {
     }
 
     private var heading: some View {
-        StoryHeadline(title: title, highlightedName: highlightedName)
+        StoryHeadline(title: title, highlightedName: highlightedName, key: key)
             .padding(.horizontal, 26)
     }
 }
@@ -848,16 +759,16 @@ private struct JournalIntro: View {
     private var heading: some View {
         VStack(alignment: .leading, spacing: 12) {
             quotation("quote.opening")
-            StoryHeadline(title: "remember your life.")
+            StoryHeadline(title: "remember your life.", key: "your life.")
         }
     }
 
     private var explanation: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Each recording becomes a sticker that reflects your memory. Peel it, then tap it to hear your voice again.")
-                .font(.title2)
+            Text("Each recording becomes a sticker that reflects your memory. Peel it, then tap it to \(Text("hear your voice again").fontWeight(.black).foregroundStyle(Light.ink)).")
+                .font(.title2.weight(.semibold))
                 .lineSpacing(3)
-                .foregroundStyle(Gush.ink)
+                .foregroundStyle(Light.muted)
                 .fixedSize(horizontal: false, vertical: true)
             quotation("quote.closing")
                 .frame(maxWidth: .infinity, alignment: .trailing)
@@ -867,7 +778,7 @@ private struct JournalIntro: View {
     private func quotation(_ symbol: String) -> some View {
         Image(systemName: symbol)
             .font(.system(size: quotationSize, weight: .semibold))
-            .foregroundStyle(Gush.ink.opacity(0.3))
+            .foregroundStyle(Light.key.opacity(0.35))
             .accessibilityHidden(true)
     }
 }
@@ -942,14 +853,16 @@ private struct NudgeFrequency: View {
     /** 7a: choose the daily commitment before choosing reminder times. */
     private var frequency: some View {
         let count = selection ?? GushStore.defaultDailyTalkGoal
-        return StoryPage(title: "how many recordings a day?") {
+        return StoryPage(title: "how many recordings a day?", key: "a day?") {
             VStack(spacing: 28) {
                 Text(count, format: .number)
-                    .font(.system(size: 150, weight: .regular))
+                    .font(.system(size: 150, weight: .black))
                     .monospacedDigit()
                     .tracking(-6)
                     .contentTransition(.numericText(value: Double(count)))
-                    .foregroundStyle(Gush.ink.opacity(0.5))
+                    // the seal's headline colour: orange at the top running into amber
+                    .foregroundStyle(LinearGradient(colors: [SealColour.ringTop.color, SealColour.ringBottom.color],
+                                                    startPoint: .top, endPoint: .bottom))
                     .accessibilityHidden(true)
 
                 HStack(spacing: 8) {
@@ -959,11 +872,11 @@ private struct NudgeFrequency: View {
                             withAnimation(.snappy) { selection = n }
                         } label: {
                             Text("\(n)")
-                                .font(.system(size: 22, weight: .semibold))
+                                .font(.system(size: 22, weight: .bold))
                                 .monospacedDigit()
-                                .foregroundStyle(on ? Gush.onInk : Gush.ink)
+                                .foregroundStyle(on ? Light.paper : Light.ink)
                                 .frame(width: 54, height: 54)
-                                .background(on ? Gush.ink : Gush.ink.opacity(0.06), in: Circle())
+                                .background(on ? Light.ink : Light.ink.opacity(0.06), in: Circle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("\(n) recordings a day")
@@ -983,7 +896,7 @@ private struct NudgeFrequency: View {
 
     /// Keep the confirmation within reach while people scroll through the routine choices.
     private func schedule(count: Int) -> some View {
-        let title = StoryHeadline(title: "pick \(count.formatted(.number)) times a day.")
+        let title = StoryHeadline(title: "pick \(count.formatted(.number)) times a day.", key: "\(count.formatted(.number)) times")
         return JournalPages {
             JournalPage { title.padding(.horizontal, 26).padding(.vertical, 60) }
         } secondary: {
@@ -1032,16 +945,16 @@ private struct NudgeFrequency: View {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle.fill")
                         .font(.system(size: 22, weight: .medium))
                         // unchosen: a faint filled dot, an empty place for the check
-                        .foregroundStyle(Gush.ink.opacity(selected ? 1 : 0.14))
+                        .foregroundStyle(selected ? Light.key : Light.ink.opacity(0.14))
                         .contentTransition(.symbolEffect(.replace))
                     Text(routine.title)
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(Gush.ink)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Light.ink)
                     Spacer(minLength: 0)
                     if !selected && !dynamicTypeSize.isAccessibilitySize {
                         Text(time(for: routine).wrappedValue, style: .time)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Light.muted)
                     }
                 }
                 .frame(minHeight: 48)
@@ -1055,12 +968,12 @@ private struct NudgeFrequency: View {
                     .datePickerStyle(.compact)
                     .labelsHidden()
                     .fixedSize()
-                    .tint(Gush.ink)
+                    .tint(Light.key)
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 5)
-        .background(Gush.ink.opacity(selected ? 0.08 : 0.035), in: .rect(cornerRadius: 17))
+        .background(Light.ink.opacity(selected ? 0.07 : 0.035), in: .rect(cornerRadius: 17))
         .opacity(available ? 1 : 0.45)
     }
 
@@ -1083,7 +996,7 @@ private struct NudgeFrequency: View {
     }
 }
 
-/// A promise to yourself. The first Gem still comes from saving a recording.
+/// A promise to yourself. The first sticker still comes from saving a recording.
 private struct CommitmentConfirmation: View {
     @AppStorage(GushStore.dailyTalkGoalKey) private var goal = GushStore.defaultDailyTalkGoal
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1108,7 +1021,8 @@ private struct CommitmentConfirmation: View {
 
     private var check: some View {
         Image(systemName: "checkmark")
-            .font(.system(size: 52, weight: .medium))
+            .font(.system(size: 52, weight: .heavy))
+            .foregroundStyle(Light.key)
             .symbolEffect(.drawOn, isActive: !confirmed && !reduceMotion)
             .accessibilityHidden(true)
     }
@@ -1117,13 +1031,8 @@ private struct CommitmentConfirmation: View {
         WelcomePage {
             VStack(spacing: 24) {
                 if showCheck { check }
-                Text("\(goal) moments a day.\njust for you.")
-                    .font(.largeTitle.weight(.semibold))
-                    .tracking(-0.9)
-                    .multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
+                OnboardingHeadline(text: "\(goal) moments a day.\njust for you.")
             }
-            .foregroundStyle(Gush.ink)
             .padding(.top, showCheck ? 40 : 0)
         } footer: {
             InkButton(title: "let’s start", action: onNext)
@@ -1180,14 +1089,14 @@ private struct HoldHint: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drawn: CGFloat = 0
 
-    private let ink = Gush.ink.opacity(0.78)
+    private let ink = Light.ink.opacity(0.78)
 
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
-            // the mic is centred under this, TalkPill.micSize.width wide
-            let pillLeft = w / 2 - TalkPill.micSize.width / 2
+            // the mic is centred under this, GreenMic.size.width wide
+            let pillLeft = w / 2 - GreenMic.size.width / 2
             ZStack(alignment: .topLeading) {
                 Text("press and hold\nit to talk")
                     .font(.custom("BradleyHandITCTT-Bold", size: 25, relativeTo: .title3))
@@ -1295,6 +1204,7 @@ struct Paywall: View {
                 }
             }
         }
+        .background(Light.paper.ignoresSafeArea())
         .sensoryFeedback(.selection, trigger: selected)
     }
 
@@ -1311,8 +1221,8 @@ struct Paywall: View {
     private var terms: some View {
         VStack(spacing: 8) {
             Text("7 days free, then \(selected.price) per \(selected.period) starting \(ProfileScreen.date(7)). Cancel in Settings before then to avoid being charged.")
-                .font(.footnote)
-                .foregroundStyle(Gush.ink.opacity(0.72))
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Light.muted)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             InkButton(title: "start my free week", action: onNext)
@@ -1322,7 +1232,7 @@ struct Paywall: View {
                 Button("Privacy") {}
             }
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(Gush.ink.opacity(0.72))
+            .foregroundStyle(Light.muted)
             .controlSize(.small)
         }
     }
@@ -1335,7 +1245,7 @@ struct Paywall: View {
             HStack(spacing: 12) {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle.fill")
                     // unchosen: a faint filled dot, an empty place for the check
-                    .foregroundStyle(isSelected ? Gush.ink : Gush.ink.opacity(0.18))
+                    .foregroundStyle(isSelected ? Light.key : Light.ink.opacity(0.18))
                     .accessibilityHidden(true)
                 Text(plan.title)
                     .fontWeight(.semibold)
@@ -1346,14 +1256,14 @@ struct Paywall: View {
                     .multilineTextAlignment(.trailing)
             }
             .font(.subheadline)
-            .foregroundStyle(Gush.ink)
+            .foregroundStyle(Light.ink)
             .padding(.horizontal, 14)
             .padding(.vertical, 14)
             .frame(minHeight: 52)
-            .background(Gush.ink.opacity(isSelected ? 0.06 : 0.02), in: .rect(cornerRadius: 12))
+            .background(Light.ink.opacity(isSelected ? 0.06 : 0.02), in: .rect(cornerRadius: 12))
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(Gush.ink.opacity(isSelected ? 0.85 : 0.19), lineWidth: 1)
+                    .strokeBorder(isSelected ? Light.key : Light.ink.opacity(0.19), lineWidth: isSelected ? 2 : 1)
             }
         }
         .buttonStyle(.plain)
@@ -1390,7 +1300,7 @@ private struct YoureIn: View {
     private var sticker: some View {
         GeometryReader { geometry in
             let width = min(300, geometry.size.width * 0.88)
-            StickerView(kind: .chrome(block: "early", script: String(store.name.lowercased().prefix(9))), width: width)
+            StickerView(kind: .pastel("early|\(store.name.lowercased().prefix(9))"), width: width)
                 .rotationEffect(.degrees(shown ? -7 : -25))
                 .scaleEffect(shown ? 1 : 0.3)
                 .opacity(shown ? 1 : 0)
@@ -1405,8 +1315,8 @@ private struct YoureIn: View {
                 .padding(.horizontal, 20)
             if showSticker { sticker }
             Text("one of the very first to say it out loud. this one's yours to keep.")
-                .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(Light.ink.opacity(0.82))
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Light.muted)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
             ShareLink(item: "I'm early on gush, the voice journal that's fun to use") {

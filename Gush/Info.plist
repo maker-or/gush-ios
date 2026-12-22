@@ -5,13 +5,6 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Gush transcribes your voice notes on this device to make stickers from what you said.</string>
 	<key>UILaunchScreen</key>
-	<dict>
-		<key>UIColorName</key>
-		<string>SplashSky</string>
-		<key>UIImageName</key>
-		<string>SplashRing</string>
-		<key>UIImageRespectsSafeAreaInsets</key>
-		<false/>
-	</dict>
+	<dict/>
 </dict>
 </plist>

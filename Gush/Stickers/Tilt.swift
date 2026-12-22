@@ -2,11 +2,7 @@ import CoreMotion
 import Observation
 import SwiftUI
 
-/**
- * Where the light leans: the phone's tilt, from where you held it when home opened. The website
- * moves the stickers' light with the pointer; on iPhone, tipping the phone does it, so the candy
- * glints and the chrome's rainbow slides. Still when Reduce Motion is on (and in the simulator).
- */
+/// The Home chest leans with the phone unless Reduce Motion is enabled.
 @Observable
 final class Tilt {
     /** -1…1 each way: x leans right, y leans towards you */
