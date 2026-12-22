@@ -46,6 +46,8 @@ nonisolated struct ChestRenderer {
         ]
     }
 
+    /** the chest's width on Home, where the full-screen chest flies from */
+    static let homeWidth = 34.0
     static let dial = ChestRenderer(.init(), time: 0, flat: true)
 
     // The same outlines also clip the sweep of light after the countdown appears.
@@ -207,12 +209,12 @@ nonisolated struct ChestRenderer {
             let top = pts[0].1 + step * Double(i)
             let bottom = top + step
             let plank = polygon([point(0, top), point(1000, top), point(1000, bottom), point(0, bottom)])
-            let mid = ARGB(i % 2 == 0 ? 0xffb0_5729 : 0xffaa_5226)
+            let mid = i % 2 == 0 ? SealColour.chestWood : ARGB(0xff0a_61ba)
             c.fill(
                 plank,
-                with: Draw.linear([ARGB(0xffbe_612e), mid, ARGB(0xff98_451e)], point(500, top), point(500, bottom)))
-            Draw.line(c, ARGB(0xffd4_7036), point(0, top + 7), point(1000, top + 7), width: 7)
-            Draw.line(c, ARGB(0xff75_3615), point(0, bottom), point(1000, bottom), width: 10)
+                with: Draw.linear([ARGB(0xff0d_70d6), mid, ARGB(0xff09_58a8)], point(500, top), point(500, bottom)))
+            Draw.line(c, SealColour.chestWoodLight, point(0, top + 7), point(1000, top + 7), width: 7)
+            Draw.line(c, ARGB(0xff06_4382), point(0, bottom), point(1000, bottom), width: 10)
             for j in 0..<4 {
                 let seed = Double(i * 4 + j)
                 let x = 70 + CM.hash(seed, 3) * 490
@@ -220,16 +222,16 @@ nonisolated struct ChestRenderer {
                 var wave = Path()
                 wave.move(to: point(x, y))
                 wave.addQuadCurve(to: point(x + 320, y + 4), control: point(x + 140, y - 24))
-                c.stroke(wave, with: .color(ARGB(0xff83_3f1a).alpha(0.4).color), lineWidth: 5.5)
+                c.stroke(wave, with: .color(ARGB(0xff07_4c92).alpha(0.4).color), lineWidth: 5.5)
             }
             if roof { continue }
             let k = point(i % 2 == 0 ? 625 : 345, top + step * 0.55)
             c.stroke(
                 Path(ellipseIn: CGRect(x: k.x - 21, y: k.y - 8, width: 42, height: 16)),
-                with: .color(ARGB(0xff7a_3515).alpha(0.6).color), lineWidth: 5)
+                with: .color(ARGB(0xff07_4788).alpha(0.6).color), lineWidth: 5)
         }
         if !lid {
-            c.fill(path, with: Draw.linear([ARGB(0x884d_2108), ARGB(0x004d_2108)], point(500, 513), point(500, 569)))
+            c.fill(path, with: Draw.linear([ARGB(0x8804_2d56), ARGB(0x0004_2d56)], point(500, 513), point(500, 569)))
         }
         // The projected roof becomes nearly edge-on as the lid opens. A miter
         // here would extend far past the gold corner.
@@ -243,27 +245,27 @@ nonisolated struct ChestRenderer {
         let inner = lid ? plane(208, 68, 195, lid: true) : plane(124, 760, 210, lid: false)
         let opening = polygon(rim)
         let c = Draw.clipped(g, opening)
-        c.fill(opening, with: .color(ARGB(0xff1e_0b03).color))
+        c.fill(opening, with: .color(ARGB(0xff02_1222).color))
         c.fill(
             polygon(inner),
             with: Draw.vertical(
-                [ARGB(0xff2b_1105), ARGB(0xff1e_0b03)],
+                [ARGB(0xff03_1a31), ARGB(0xff02_1222)],
                 opening.boundingRect.minY, opening.boundingRect.maxY))
         let walls: [[UInt32]] =
             lid
             ? [
-                [0xff4f_2309, 0xff28_1004], [0xff2c_1205, 0xff45_1d07], [0xff5c_290b, 0xff2e_1305],
-                [0xff63_2d0c, 0xff3d_1a07],
+                [0xff05_2f59, 0xff03_182d], [0xff03_1a32, 0xff04_294e], [0xff06_3668, 0xff03_1b34],
+                [0xff06_3b70, 0xff04_2445],
             ]
             : [
-                [0xff46_1d07, 0xff28_1004, 0xff17_0802], [0xff5a_280a, 0xff3b_1806, 0xff1e_0b03],
-                [0xff55_2509, 0xff32_1405, 0xff1b_0902], [0xff15_0600, 0xff32_1405],
+                [0xff04_294f, 0xff03_182d, 0xff01_0e1a], [0xff06_3566, 0xff04_2343, 0xff02_1222],
+                [0xff05_3260, 0xff03_1d38, 0xff02_101f], [0xff01_0d18, 0xff03_1d38],
             ]
         for i in 0..<4 {
             let j = (i + 1) % 4
             let wall = polygon([rim[i], rim[j], inner[j], inner[i]])
             c.fill(wall, with: Draw.linear(walls[i].map { ARGB($0) }, rim[i], inner[i]))
-            Draw.line(c, ARGB(0x5518_0700), rim[i], inner[i], width: 3)
+            Draw.line(c, ARGB(0x5502_0e1b), rim[i], inner[i], width: 3)
         }
         let bounds = opening.boundingRect
         let center = CGPoint(x: bounds.midX, y: lid ? bounds.maxY : bounds.midY + 28)
@@ -277,7 +279,7 @@ nonisolated struct ChestRenderer {
                     ARGB(0xffff_9614).alpha(glow * (lid ? 0.16 : 0.34)),
                     ARGB(0x004d_1800),
                 ], center: center, radius: radius))
-        g.stroke(opening, with: .color(ARGB(0x663d_1800).color), lineWidth: 3.5)
+        g.stroke(opening, with: .color(ARGB(0x6603_2445).color), lineWidth: 3.5)
     }
 
     private func crest(_ context: GraphicsContext, width: Double, scale multiplier: Double, shadowOffset: CGSize) {

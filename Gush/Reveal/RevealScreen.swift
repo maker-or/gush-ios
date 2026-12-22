@@ -96,8 +96,8 @@ struct RevealScreen: View {
     @Environment(\.conservePower) private var conservePower
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(GushStore.self) private var store
-    /** the free spot home has made for it, if home's showing one */
-    private var landingSpot: CGRect? { store.landingSpot }
+    /** the free row home has made for it, if home's showing one */
+    private var landingRow: LandingRow? { store.landingRow }
 
     /** the corner it shows turned back before you touch it: a dog-ear, so you know where to take it */
     fileprivate static let corner: CGFloat = 0.24
@@ -224,7 +224,7 @@ struct RevealScreen: View {
         .sensoryFeedback(.impact(weight: .light), trigger: caughtCount)
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: touched)
         .sensoryFeedback(.impact(weight: .medium), trigger: stuck)
-        .onChange(of: landingSpot) { updateDestination() }
+        .onChange(of: landingRow) { updateDestination() }
         .onChange(of: cardSpace) { updateDestination() }
         .onChange(of: dragActive) { _, active in
             guard !active, fingerDown else { return }
@@ -498,7 +498,7 @@ struct RevealScreen: View {
             if !fingerDown {
                 // Without a finger to track, open toward the waiting cell
                 // instead of returning to the card centre and doubling back.
-                if let spot = landingSpot, !reduceMotion {
+                if let spot = landingRow?.frame, !reduceMotion {
                     let side = cardSpace.width
                     let here = landing(side: side)
                     dragOffset.width += spot.midX - here.x
@@ -559,16 +559,17 @@ struct RevealScreen: View {
     /** how wide it is on home, where it ends up */
     private var homeWidth: CGFloat {
         if let placedWidth { return placedWidth }
-        let cell = landingSpot?.width ?? StickerGridLayout(width: screen.width).cell
+        let cell = landingRow?.cell ?? StickerGridLayout(width: screen.width).cell
         return StickerGridLayout.stickerWidth(cell: cell, aspect: StickerArt.shared.aspect(slot.kind))
     }
 
-    /// The ticket, sheet and card can all move while the sticker is in flight.
+    /// The status row, grid and card can all move while the sticker is in flight.
     private func updateDestination() {
-        guard stage == .off, !handedOff, let spot = landingSpot, !cardSpace.isEmpty else { return }
+        guard stage == .off, !handedOff, let landingRow, !cardSpace.isEmpty else { return }
         let here = landing(side: cardSpace.width)
-        dragOffset.width += spot.midX - here.x
-        dragOffset.height += spot.midY - here.y
+        let spot = landingRow.landing(under: here.x, sticker: homeWidth)
+        dragOffset.width += spot.x - here.x
+        dragOffset.height += spot.y - here.y
     }
 
     // As the sticker shrinks around the held corner, more of the drag
@@ -621,15 +622,17 @@ struct RevealScreen: View {
         }
         let side = cardSpace.width
         flightStart = dragOffset
-        if let spot = landingSpot {
+        if let landingRow {
+            // it stays as far across the row as you let it go
             let now = landing(side: side)
-            dragOffset = CGSize(width: dragOffset.width + spot.midX - now.x,
-                                height: dragOffset.height + spot.midY - now.y)
+            let spot = landingRow.landing(under: now.x, sticker: homeWidth)
+            dragOffset = CGSize(width: dragOffset.width + spot.x - now.x,
+                                height: dragOffset.height + spot.y - now.y)
         } else if !reduceMotion {
             dragOffset = CGSize(width: dragOffset.width + impulse.width, height: dragOffset.height + impulse.height)
             impulse = .zero
         }
-        if landingSpot == nil {
+        if landingRow == nil {
             dragOffset = visibleOffset(dragOffset, scale: homeWidth / stickerWidth(side: side))
         }
         let at = landing(side: side)
@@ -653,7 +656,8 @@ struct RevealScreen: View {
             try? await Task.sleep(for: .seconds(reduceMotion ? 0.2 : 0.6))
             guard run == current else { return }
             // home takes it, right where it is, and this screen just lets its confetti finish
-            let destination = landingSpot.map { CGPoint(x: $0.midX, y: $0.midY) } ?? at
+            let here = landing(side: cardSpace.width)
+            let destination = landingRow?.landing(under: here.x, sticker: homeWidth) ?? at
             let width = homeWidth
             placedWidth = width
             await onPlace(destination, width)

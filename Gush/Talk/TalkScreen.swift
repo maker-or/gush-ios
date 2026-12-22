@@ -18,15 +18,18 @@ struct TalkScreen: View {
     var isPreview = false
     /** Welcome records a real sticker, ready for its reveal after setup. */
     var onWelcomeRecording: ((Int) -> Void)? = nil
+    /** Continue after the seal: hands the screen over to Home, which plays the bolt into the day bar. */
+    var onContinue: ((BoltReturn) -> Void)? = nil
+    /** the states gallery: already sealed, and presses Continue by itself */
+    var startSealed = false
 
-    /** sealed: the tick flow (seal, coin, cheer) the session ends on, while the recording is saved underneath */
+    /** sealed: the chest shuts on it, while the recording is saved underneath */
     enum Phase: Equatable { case talking, settling, words, sealed }
 
     @State private var phase: Phase = .talking
     @State private var started = Date.now
-    @State private var previewPaused = false
+    @State private var previewPaused = ProcessInfo.processInfo.arguments.contains("-talkPaused")
     @State private var previewAccumulated: TimeInterval = 0
-    @State private var previewKept = 0
     @State private var listener = VoiceListener()
     @State private var loadingStarted = Date.now
     @State private var generator: StickerGeneration?
@@ -40,10 +43,8 @@ struct TalkScreen: View {
     @State private var recordingError: String?
     /** leaving the app stopped the recording, not Done, so it isn't kept until they say so */
     @State private var cutOff = false
-    /** the seal, coin and cheer after the tick */
+    /** the seal after the tick */
     @State private var tickFlow: TickFlowModel?
-    @AppStorage(GushStore.dailyTalkGoalKey) private var savedGoal = 0
-    @AppStorage(GushStore.reminderCountKey) private var legacyReminders = 0
 
     /** what this pretend talk was, and what the phone made of it */
     static let script = [
@@ -69,13 +70,13 @@ struct TalkScreen: View {
                 WordsBack(lines: Self.script, lit: Self.litLine, ink: talkInk, onDone: beginSettling)
                     .transition(.opacity)
             case .settling:
-                StickerPreparation(start: loadingStarted)
+                StickerPreparation()
                 .transition(.opacity)
                 // the recording is already safe; wait for Gush to be on screen before dismissing
                 .task(id: saved && scenePhase == .active) {
                     guard saved, scenePhase == .active else { return }
-                    // Allow the iris to open and one full stirring cycle to play.
-                    let minimum: TimeInterval = 2.35
+                    // long enough to read, so it never just flashes past
+                    let minimum: TimeInterval = 1.4
                     let shown = Date.now.timeIntervalSince(loadingStarted)
                     if shown < minimum {
                         do { try await Task.sleep(for: .seconds(minimum - shown)) } catch { return }
@@ -87,8 +88,7 @@ struct TalkScreen: View {
                 if let tickFlow {
                     // the recording screen stays behind the chest until it has shut over it
                     if !tickFlow.recordingCovered { talking.allowsHitTesting(false) }
-                    TickFlowView(model: tickFlow, done: talksDone, of: talksADay, onTalkAgain: talkAgain,
-                                 onClose: saved ? { dismiss() } : nil)
+                    TickFlowView(model: tickFlow, saved: saved, pressesItself: startSealed) { leave(tickFlow, tap: $0) }
                 }
             }
         }
@@ -102,7 +102,9 @@ struct TalkScreen: View {
         }
         .onAppear {
             started = .now
+            if !isPreview { store.askNextQuestion() }
             if startKeeping { phase = .words }
+            if startSealed { beginSettling() }
         }
         .task(id: scenePhase == .background ? nil : captureRequest) {
             guard !isPreview, !micOff, scenePhase != .background, !permissionDenied,
@@ -159,15 +161,8 @@ struct TalkScreen: View {
         .statusBarHidden(phase == .words || phase == .sealed)
     }
 
-    /** the recording is being saved, under the loader or the coin */
+    /** the recording is being saved, under the loader or the seal */
     private var isKeeping: Bool { phase == .settling || phase == .sealed }
-
-    /// Only confirmed saves count toward the daily goal. Preview recordings stay out of the journal.
-    private var talksDone: Int { store.talks(on: .now, calendar: .current) + previewKept }
-    private var talksADay: Int {
-        let fallback = GushStore.dailyTalkGoal(saved: savedGoal, legacyReminders: legacyReminders)
-        return store.commitment(on: .now, calendar: .current, fallback: fallback)
-    }
 
     private var isPaused: Bool { isPreview ? previewPaused : capture.isPaused }
 
@@ -195,12 +190,9 @@ struct TalkScreen: View {
     private var talking: some View {
         let paused = isPaused || scenePhase != .active || (!isPreview && capture.startedAt == nil)
         return JournalPages {
-            VStack(spacing: 16) {
-                clock(paused: paused)
-                voiceField(paused: paused)
-                    .frame(maxHeight: .infinity)
-                    .padding(.bottom, 16)
-            }
+            voiceField(paused: paused)
+                .frame(maxHeight: .infinity)
+                .padding(.vertical, 16)
         } secondary: {
             VStack(spacing: 16) {
                 JournalPage { question }
@@ -209,9 +201,8 @@ struct TalkScreen: View {
             .padding(.vertical, 20)
         } compact: {
             VStack(spacing: 0) {
-                clock(paused: paused)
-                Spacer().frame(height: 28)
                 question
+                    .padding(.top, 36)
                 voiceField(paused: paused)
                     .frame(maxHeight: .infinity)
                 controls
@@ -220,29 +211,21 @@ struct TalkScreen: View {
         .transition(.opacity)
     }
 
-    private func clock(paused: Bool) -> some View {
-        TimelineView(.animation(minimumInterval: 1, paused: paused)) { timeline in
-            let t = elapsedTalkTime(at: timeline.date)
-            Text(isPaused ? "\(Self.clock(t)) · paused" : Self.clock(t))
-                .font(.system(size: 20, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(talkInk.opacity(0.62))
-                .padding(.top, 18)
-                .accessibilityIdentifier("recordingClock")
-        }
-    }
-
+    /// No timer on this screen, on purpose: a running clock makes people watch themselves talk.
     private func voiceField(paused: Bool) -> some View {
-        // Sampling and drawing are local to the drawing. The question, glass buttons
-        // and clock don't need to be rebuilt for every microphone reading.
+        // Sampling and drawing are local to the drawing. The question and glass
+        // buttons don't need to be rebuilt for every microphone reading.
         TimelineView(.animation(minimumInterval: conservePower ? 1 / 15 : 1 / 30, paused: paused)) { timeline in
-            VoiceDrawing(level: paused ? 0 : listener.level, ambient: listener.ambient)
+            VoiceGlow(level: paused ? 0 : listener.level, ambient: listener.ambient, waves: listener.waves)
                 .onChange(of: timeline.date) { old, new in
                     guard !paused else { return }
                     let t = elapsedTalkTime(at: new)
                     listener.step(dt: new.timeIntervalSince(old), heard: isPreview ? Self.voice(t) : capture.voiceLevel())
                 }
         }
+        // paused, it's still there but resting
+        .opacity(isPaused ? 0.4 : 1)
+        .animation(.easeOut(duration: 0.25), value: isPaused)
     }
 
     private var question: some View {
@@ -257,13 +240,26 @@ struct TalkScreen: View {
     }
 
     private var controls: some View {
+        VStack(spacing: 14) {
+            // always has its place, so nothing shifts when it comes and goes
+            Text("take your time")
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .foregroundStyle(talkInk.opacity(0.62))
+                .opacity(isPaused ? 1 : 0)
+                .accessibilityHidden(!isPaused)
+                .animation(.easeOut(duration: 0.2), value: isPaused)
+            buttons
+        }
+    }
+
+    private var buttons: some View {
         HStack {
-            TalkCircleButton(systemImage: "xmark", label: "Close", size: 58, symbolColor: talkInk) {
+            TalkCircleButton(glyph: .close, label: "Close", size: 58, symbolColor: talkInk) {
                 dismiss()
             }
             Spacer()
             TalkCircleButton(
-                systemImage: "checkmark",
+                glyph: .done,
                 label: "Done",
                 size: 66,
                 symbolColor: Color(red: 0.04, green: 0.38, blue: 0.16),
@@ -278,7 +274,7 @@ struct TalkScreen: View {
             .disabled(!isPreview && capture.startedAt == nil)
             Spacer()
             TalkCircleButton(
-                systemImage: isPaused ? "play.fill" : "pause.fill",
+                glyph: isPaused ? .resume : .pause,
                 label: isPaused ? "Resume recording" : "Pause recording",
                 size: 58,
                 symbolColor: talkInk
@@ -334,7 +330,7 @@ struct TalkScreen: View {
     /**
      * Done: the recording is saved straight away, underneath what comes next.
      * Welcome's first recording gets the loader, then setup and its own reveal;
-     * every other one is sealed in the chest and ends on the coin.
+     * every other one is sealed in the chest and ends on the day bar.
      */
     private func beginSettling() {
         loadingStarted = .now
@@ -347,18 +343,12 @@ struct TalkScreen: View {
         }
     }
 
-    /** Tap anywhere once the coin has settled: a fresh talk, once this one is safely kept. */
-    private func talkAgain() {
+    /** Continue, once the recording is safely kept: Home takes over from the seal's last frame. */
+    private func leave(_ flow: TickFlowModel, tap: ContinueTap) {
         guard saved else { return }
-        tickFlow?.stop()
-        tickFlow = nil
-        saved = false
-        listener = VoiceListener()
-        started = .now
-        previewPaused = false
-        previewAccumulated = 0
-        phase = .talking
-        captureRequest += 1
+        guard let onContinue else { dismiss(); return }
+        flow.handOver()
+        onContinue(BoltReturn(sealed: flow.since, tap: tap, output: flow.output))
     }
 
     private func saveRecording() {
@@ -372,7 +362,6 @@ struct TalkScreen: View {
 
     private func commitRecording() async {
         if isPreview {
-            previewKept += 1
             store.keepPreview(Self.sticker, said: Self.script.joined(separator: " "), followUp: Self.followUp)
         } else {
             guard let draft, let generator else {
@@ -412,16 +401,34 @@ struct TalkScreen: View {
         let syllables = abs(sin(t * 9.1) * sin(t * 5.3 + 1))
         return min(1, phrase * (0.25 + syllables * 0.85))
     }
+}
 
-    static func clock(_ t: Double) -> String {
-        let s = Int(t)
-        return "\(s / 60):\(String(format: "%02d", s % 60))"
+/** The controls' signs, all drawn with one line so none looks heavier than the others. */
+nonisolated private struct TalkGlyph: Shape {
+    enum Kind { case close, done, pause, resume }
+    let kind: Kind
+
+    static let line = StrokeStyle(lineWidth: 3.2, lineCap: .round, lineJoin: .round)
+
+    func path(in rect: CGRect) -> Path {
+        let strokes: [[(CGFloat, CGFloat)]] = switch kind {
+        case .close: [[(-7, -7), (7, 7)], [(7, -7), (-7, 7)]]
+        case .done: [[(-9, 1), (-3, 8), (9, -8)]]
+        case .pause: [[(-5, -8), (-5, 8)], [(5, -8), (5, 8)]]
+        case .resume: [[(-5, -8), (9, 0), (-5, 8), (-5, -8)]]
+        }
+        return Path { path in
+            for stroke in strokes {
+                path.addLines(stroke.map { CGPoint(x: rect.midX + $0.0, y: rect.midY + $0.1) })
+                if kind == .resume { path.closeSubpath() }
+            }
+        }
     }
 }
 
 /** Circular Liquid Glass control button for the talking controls bar. */
 private struct TalkCircleButton: View {
-    let systemImage: String
+    let glyph: TalkGlyph.Kind
     let label: String
     var size: CGFloat = 58
     var symbolColor: Color = Gush.text
@@ -430,9 +437,8 @@ private struct TalkCircleButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: size * 0.36, weight: .semibold))
-                .foregroundStyle(symbolColor)
+            TalkGlyph(kind: glyph)
+                .stroke(symbolColor, style: TalkGlyph.line)
                 .frame(width: size, height: size)
                 .contentShape(.circle)
         }
@@ -442,7 +448,7 @@ private struct TalkCircleButton: View {
             in: .circle
         )
         .accessibilityLabel(label)
-        .sensoryFeedback(.impact(weight: .light), trigger: systemImage)
+        .sensoryFeedback(.impact(weight: .light), trigger: glyph)
     }
 }
 

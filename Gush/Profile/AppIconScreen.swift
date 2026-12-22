@@ -43,6 +43,7 @@ struct AppIconScreen: View {
         VStack(spacing: 8) {
             GushIcon(style: icon, size: 120)
                 .shadow(color: Gush.ink.opacity(0.18), radius: 14, y: 8)
+                .modifier(Wobble())
                 .id(icon)
                 .transition(.scale(scale: 0.9).combined(with: .opacity))
             Text("Gush")

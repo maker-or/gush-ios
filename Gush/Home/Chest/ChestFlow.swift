@@ -82,7 +82,7 @@ struct ChestFlow: View {
             } label: {
                 Text(hint)
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(SealColour.chestInk.color)
+                    .foregroundStyle(ARGB(0xff0b_3a7a).color)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
                     .opacity(motion.pose.hint * (0.86 + 0.14 * bob))

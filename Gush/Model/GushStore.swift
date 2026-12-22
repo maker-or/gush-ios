@@ -29,7 +29,6 @@ nonisolated struct DaySlot: Identifiable, Codable, Sendable {
     var said: String = ""
     var recording: VoiceRecording?
     /** from when Gush asked how a talk felt; kept only so older recordings don't lose it */
-    var mood: String?
     var keptAt: Date?
     var generatedAt: Date?
     var isWelcomeRecording: Bool?
@@ -102,8 +101,8 @@ final class GushStore {
         return days
     }
 
-    func ticketStreak(asOf date: Date, calendar: Calendar, fallbackGoal: Int) -> Int {
-        var streak = TicketStreak(calendar: calendar)
+    func dayStreak(asOf date: Date, calendar: Calendar, fallbackGoal: Int) -> Int {
+        var streak = DayStreak(calendar: calendar)
         for slot in entries where slot.recording != nil {
             guard let saved = slot.keptAt ?? slot.date else { continue }
             streak.record(at: saved, goal: slot.commitment ?? fallbackGoal)
@@ -137,7 +136,7 @@ final class GushStore {
 
     static let dailyTalkGoalKey = "dailyTalkGoal"
     static let reminderCountKey = "nudgesPerDay"
-    static let dailyTalkGoals = 2...5
+    static let dailyTalkGoals = 2...4
     static let defaultDailyTalkGoal = 2
 
     static func dailyTalkGoal(saved: Int, legacyReminders: Int) -> Int {
@@ -174,6 +173,8 @@ final class GushStore {
     private static let sampleKey = "gushShowTestData"
     private static let profileNameKey = "gushProfileName"
     private static let welcomeRevealKey = "gushWelcomeRevealID"
+    private static let questionTurnKey = "gushQuestionTurn"
+    private static let gridAcrossKey = "gushHomeGridAcross"
     private static let gridOrderKey = "gushHomeGridOrder"
     private let profileDefaults: UserDefaults
     private let journalURL: URL
@@ -189,8 +190,15 @@ final class GushStore {
             try data.write(to: url, options: .atomic)
         }
     }
-    /** the day's question above "hold to talk": general at first, personal once there's a recording */
-    var question = "how's your day going?"
+    /** what Talk asks; a new one each time it opens */
+    private(set) var question = TalkQuestions.question(at: .now, turn: 0)
+
+    func askNextQuestion(at date: Date = .now) {
+        let turn = profileDefaults.integer(forKey: Self.questionTurnKey)
+        question = TalkQuestions.question(at: date, turn: turn)
+        profileDefaults.set(turn + 1, forKey: Self.questionTurnKey)
+    }
+
     var milestones: [Milestone]
     /** every moment ever kept: only ever goes up */
     var moments: Int { entries.count + previews.count }
@@ -199,7 +207,7 @@ final class GushStore {
     /** Center of the Home chest, where the reveal animation begins. */
     @ObservationIgnored var revealOrigin: CGPoint?
     /** where on screen (global) home has made room for the sticker being opened, so it lands there */
-    var landingSpot: CGRect?
+    var landingRow: LandingRow?
     /** stickers stuck down by hand as they were opened, where they were put */
     var placed: [Int: Placed] = [:]
     /**
@@ -209,6 +217,14 @@ final class GushStore {
     var gridOrder: [Int] = [] {
         // previews (negative ids) last only this session, and the next one reuses their ids
         didSet { profileDefaults.set(gridOrder.filter { $0 >= 0 }, forKey: Self.gridOrderKey) }
+    }
+
+    /** how far across its row each sticker's middle is, 0 to 1; the middle if it was never put anywhere */
+    var gridAcross: [Int: Double] = [:] {
+        didSet {
+            let kept = gridAcross.filter { $0.key >= 0 }.map { (String($0.key), $0.value) }
+            profileDefaults.set(Dictionary(uniqueKeysWithValues: kept), forKey: Self.gridAcrossKey)
+        }
     }
 
     var onboarded: Bool { profileDefaults.bool(forKey: "onboarded") }
@@ -249,6 +265,8 @@ final class GushStore {
         self.profileDefaults = profileDefaults
         profileName = profileDefaults.string(forKey: Self.profileNameKey)
         welcomeRevealID = profileDefaults.object(forKey: Self.welcomeRevealKey) as? Int
+        let across = profileDefaults.dictionary(forKey: Self.gridAcrossKey) as? [String: Double] ?? [:]
+        gridAcross = Dictionary(uniqueKeysWithValues: across.compactMap { key, value in Int(key).map { ($0, value) } })
         gridOrder = (profileDefaults.array(forKey: Self.gridOrderKey) as? [Int] ?? []).filter { $0 >= 0 }
         journalURL = directory.appending(path: "journal.json")
         self.previewSamples = previewSamples
@@ -578,6 +596,7 @@ final class GushStore {
         still.disablesAnimations = true
         defer { withTransaction(still) { opening = nil } }
         let placement = Placed(center: center, width: width, date: .now)
+        if let landingRow { gridAcross[id] = landingRow.across(center.x) }
         if var slot = entries.first(where: { $0.id == id }) {
             let time = slot.date ?? .now
             slot.state = .open(at: time.formatted(date: .omitted, time: .shortened).lowercased())

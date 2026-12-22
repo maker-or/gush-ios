@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Gush's logo: the jelly ring from the loader (`jellyRing` in Gush/Talk/GemSurface.metal), fatter and
-brighter so it holds up at home screen sizes. Writes AppIcon.icon and the launch screen's ring.
+"""Gush's logo: the jelly ring, bright and fat enough to hold up at home screen sizes. Writes AppIcon.icon.
 Needs numpy and Pillow. Run Scripts/generate-app-icons.js afterwards to refresh the picker's preview."""
 import json
 from pathlib import Path
@@ -96,12 +95,3 @@ write_json(icon / "icon.json", {
     }],
     "supported-platforms": {"circles": ["watchOS"], "squares": "shared"},
 })
-
-splash = GUSH / "Assets.xcassets" / "SplashRing.imageset"
-splash.mkdir(exist_ok=True)
-images = []
-for scale in (1, 2, 3):
-    name = "SplashRing.png" if scale == 1 else f"SplashRing@{scale}x.png"
-    ring(200 * scale, .70).save(splash / name)
-    images.append({"filename": name, "idiom": "universal", "scale": f"{scale}x"})
-write_json(splash / "Contents.json", {"images": images, "info": {"author": "xcode", "version": 1}})

@@ -24,13 +24,13 @@ struct JournalLayoutTests {
         #expect(grid.cell <= layout.sheet.width - 2 * StickerGridLayout.padding)
         #expect(StickerGridLayout.topMargin + grid.center(of: 1).y < viewport - StickerGridLayout.bottomMargin)
         #expect(viewport >= StickerGridLayout.topMargin + grid.row + StickerGridLayout.bottomMargin)
-        #expect(layout.ticket.height == HomeLayout.statusHeight)
+        #expect(layout.status.height == HomeLayout.statusHeight)
     }
 
     @Test func aTinyWindowStillKeepsTheStatusAndARow() {
         let size = CGSize(width: 320, height: 420)
         let layout = HomeLayout(size: size, panes: nil)
-        #expect(layout.ticket.height >= HomeLayout.statusHeight)
+        #expect(layout.status.height >= HomeLayout.statusHeight)
         let viewport = layout.sheet.height - HomeLayout.barHeight
         let grid = StickerGridLayout(width: layout.sheet.width, height: viewport)
         #expect(viewport >= StickerGridLayout.topMargin + grid.row + StickerGridLayout.bottomMargin)
@@ -43,7 +43,7 @@ struct JournalLayoutTests {
             let panes = try #require(JournalPanes(size: size, regularWidth: true, division: divider))
             let layout = HomeLayout(size: size, panes: panes)
             #expect(layout.sideBySide)
-            #expect(layout.ticket.maxX == divider.minX)
+            #expect(layout.status.maxX == divider.minX)
             #expect(layout.sheet.minX == divider.maxX)
             #expect(layout.sheet.maxX == size.width)
             #expect(layout.sheet.width == size.width - divider.maxX)
@@ -56,7 +56,7 @@ struct JournalLayoutTests {
         let panes = try #require(JournalPanes(size: size, regularWidth: true, division: fold))
         let layout = HomeLayout(size: size, panes: panes)
         #expect(!layout.sideBySide)
-        #expect(layout.ticket.maxY == fold.minY)
+        #expect(layout.status.maxY == fold.minY)
         #expect(layout.sheet.minY == fold.maxY)
         #expect(layout.sheet.maxY == size.height)
         let grid = StickerGridLayout(width: layout.sheet.width, height: layout.sheet.height - HomeLayout.barHeight)
@@ -102,7 +102,7 @@ struct JournalLayoutTests {
         let grid = StickerGridLayout(width: CGFloat(width))
         for index in 0..<13 {
             let center = grid.center(of: index)
-            #expect(center.x == grid.cell / 2)
+            #expect(center.x == CGFloat(width) / 2)
             #expect(center.y == grid.row / 2 + CGFloat(index) * (grid.row + StickerGridLayout.spacing))
             #expect(grid.index(at: center, visibleTop: 0, count: 13) == index)
             #expect(center.x + grid.cell / 2 <= CGFloat(width) - StickerGridLayout.padding + 0.01)
@@ -113,6 +113,19 @@ struct JournalLayoutTests {
         let tall = StickerGridLayout.stickerWidth(cell: grid.cell, aspect: 0.5)
         let wide = StickerGridLayout.stickerWidth(cell: grid.cell, aspect: 2)
         #expect(tall * 2 == wide)
+    }
+
+    @Test func aStickerStaysWhereItWasDroppedAcrossItsRow() {
+        let row = LandingRow(frame: CGRect(x: 40, y: 200, width: 400, height: 276), cell: 320)
+        let sticker = StickerGridLayout.stickerWidth(cell: 320, aspect: 0.5)
+        #expect(row.landing(under: 180, sticker: sticker) == CGPoint(x: 180, y: 338))
+        // dropped past either end, all of it still lands on the page
+        #expect(row.landing(under: -500, sticker: sticker).x == 40 + StickerGridLayout.edge + sticker / 2)
+        #expect(row.landing(under: 900, sticker: sticker).x == 440 - StickerGridLayout.edge - sticker / 2)
+        // Home then draws it in the same place
+        let grid = StickerGridLayout(width: 400)
+        #expect(abs(40 + grid.x(across: row.across(180), aspect: 0.5) - 180) < 0.01)
+        #expect(grid.x(across: 0.5, aspect: 2) == 200)
     }
 
     @Test func aShortGridFadesOnlyTheSpaceAboveTheLastSticker() {

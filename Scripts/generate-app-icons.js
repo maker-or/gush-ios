@@ -13,7 +13,6 @@ const colors = {
     Coral: ['461911', 'FF896D'],
     Amber: ['3D2907', 'FFDA69'],
     Sky: ['102B46', '81D6FF'],
-    Lilac: ['2F2148', 'CDB3FF'],
     Pink: ['451834', 'FF9BD5'],
 };
 const sourceJSON = fs.readFileSync(path.join(source, 'icon.json'), 'utf8');

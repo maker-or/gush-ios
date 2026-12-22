@@ -13,6 +13,7 @@ struct ProfileScreen: View {
     @State private var personal = true
     @State private var lockScreen = true
     @State private var editingName = false
+    @State private var greatSpins = 0
     /** read again on the way back from choosing one */
     @State private var appIcon = AppIconStyle.current
 
@@ -37,6 +38,7 @@ struct ProfileScreen: View {
         .background(OnboardingPaper.color.ignoresSafeArea())
         .navigationTitle("profile")
         .navigationBarTitleDisplayMode(.inline)
+        .overlay { Confetti(trigger: greatSpins, origin: UnitPoint(x: 0.5, y: 0.22)) }
         .sensoryFeedback(.selection, trigger: nudges)
         .onAppear { appIcon = .current }
         .sheet(isPresented: $editingName) {
@@ -66,9 +68,9 @@ struct ProfileScreen: View {
             }
             .accessibilityIdentifier("performanceReportRow")
             #if DEBUG
-            NavigationLink(value: RootView.Route.coinMoment) {
-                LabeledContent("coin moment (debug)") {
-                    Image(systemName: "play.circle").foregroundStyle(Gush.accent)
+            NavigationLink(value: RootView.Route.boltLab) {
+                LabeledContent("bolt lab (debug)") {
+                    Image(systemName: "bolt.circle").foregroundStyle(Gush.accent)
                 }
             }
             #endif
@@ -150,6 +152,7 @@ struct ProfileScreen: View {
                 StickerView(kind: kind, width: min(230, 120 * StickerArt.shared.aspect(kind)))
                     .id(name)
                     .frame(height: 120)
+                    .modifier(Spinnable { greatSpins += 1 })
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(name)
                     .accessibilityIdentifier("savedProfileName")

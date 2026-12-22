@@ -1,6 +1,12 @@
 # Gush for iPhone
 
-Gush is a SwiftUI voice journal. Hold the mic to record a memory. Each saved recording earns one Gem and a sticker that reflects that memory. The calendar icon opens Your Life, where you can revisit past days and play saved recordings.
+Gush is a sticker journal you talk to. Hold the mic to record a memory. Each saved recording earns one Gem and a sticker that reflects that memory. Open a sticker to replay the moment or share its artwork. The calendar icon opens Your Life, where you can revisit past days.
+
+## Welcome film
+
+Launch with `-screen onboarding` for the full welcome or `-screen promise` for the final invitation. The app bundles [V3](Gush/Onboarding/Welcome.mp4). [V1](Scripts/WelcomeFilm/v1/Welcome.mp4), [V2](Scripts/WelcomeFilm/v2/Welcome.mp4) and their source files stay outside the app target.
+
+To rebuild V3 on macOS, install FFmpeg, Pillow, NumPy and opencv-python, then run `python3 Scripts/WelcomeFilm/render.py`. The sticker PNGs come from the named attachments in `StickerSharingTests`. The renderer uses 12 frames per beat at 24 fps.
 
 ## Try the v0 prototype
 
@@ -13,7 +19,7 @@ Gush is a SwiftUI voice journal. Hold the mic to record a memory. Each saved rec
 - Run the fast [ticket streak checks](Scripts/check-ticket-streak.swift) using the command at the top of the file.
 - **Profile → Show test stickers** toggles sample stickers and archive dates without changing saved moments. Other screenshot fixtures are listed in [`RootView.swift`](Gush/RootView.swift).
 
-The primary icon is the jelly ring in `Gush/AppIcon.icon`, drawn by `python3 Scripts/render-logo.py` along with the launch screen's ring. The icon picker in Profile also offers the handwritten gush (`Scripts/Wordmark.icon`) in generated colorways. Edit their palette in `Scripts/generate-app-icons.js`, then run `node Scripts/generate-app-icons.js` to regenerate them and the previews. iOS applies the selected bundled icon when you tap "use this icon".
+The primary icon is the jelly ring in `Gush/AppIcon.icon`, drawn by `python3 Scripts/render-logo.py`. The icon picker in Profile also offers the handwritten gush (`Scripts/Wordmark.icon`) in generated colorways. Edit their palette in `Scripts/generate-app-icons.js`, then run `node Scripts/generate-app-icons.js` to regenerate them and the previews. iOS applies the selected bundled icon when you tap "use this icon".
 
 ## Trying Gush on iPhone Duo
 
@@ -67,6 +73,8 @@ For anonymized release trends, use **Xcode → Window → Organizer → Gush** a
 The [report schema](Gush/Monitoring/PerformanceReport.swift) allows fixed categories, timings, totals, device model, OS and app versions, and the daily reporting period. It excludes names, unique identifiers, audio, transcripts, sticker text, raw errors and stack traces. Run the [performance report checks](Scripts/check-performance-report.swift) on macOS using the command at the top of that file.
 
 ## Gush in Messages
+
+Open a moment and tap **Share sticker** to send a transparent PNG through the iOS share sheet. Apps such as WhatsApp can receive the image if their share extension accepts it. The sticker may contain words from the recording. The recording and full transcript stay in Gush.
 
 After revealing and placing a sticker, open an iMessage conversation and choose **+ → Gush** (scroll the app menu if needed). The tray uses the native sticker browser: tap to put a sticker in the composer, or drag it onto a message. Previously placed stickers are exported the next time Gush opens. Only the transparent PNGs live in the shared container; audio and journal metadata stay in Gush.
 

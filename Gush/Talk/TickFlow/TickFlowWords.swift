@@ -15,120 +15,113 @@ private extension View {
 
 private let ink = ARGB.ink.color
 
+/** Continue, let go: where it was on screen, how far across it the finger was, and the power it had built. */
+struct ContinueTap {
+    let button: CGRect
+    let x: Double
+    /// just full, unless it was held: VoiceOver only presses it
+    var charge = Charge(power: 1)
+}
+
 /** The words over the sealing, and Continue: they come in once the chest has locked itself. */
 struct SealWords: View {
     let since: Double
     let continueEnabled: Bool
-    let onContinue: () -> Void
+    var showsContinue = true
+    /// the hold on Continue; without one it's only a picture
+    var hold: PowerHold?
+    /// the states gallery: Continue is held by itself, a moment after it appears
+    var pressesItself = false
+    /// let go with enough power; hands over where the button is on screen, for the bolt it fires
+    var onContinue: (ContinueTap) -> Void = { _ in }
+    @State private var button = CGRect.zero
+    @GestureState private var touching = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /** room around the button for its glow, shake and sparks */
+    private static let room: CGFloat = 64
+    /** how long it's held by itself: `-boltHold 3.3`, or a middling one */
+    private static var pretendHold: Double {
+        let set = UserDefaults.standard.double(forKey: "boltHold")
+        return set > 0 ? set : 1.8
+    }
 
     private func appear(_ at: Double) -> Double { CM.easeOutCubic(CM.remap(since, at, at + 0.4)) }
 
     var body: some View {
         GeometryReader { geo in
-            let chestY = geo.size.height * Flow.chestY
-            ZStack(alignment: .top) {
-                // sits just above the ring (its top is 105 above the chest's centre)
-                VStack(spacing: 0) {
-                    // first: what you said is safe
-                    Text("Today's thoughts are")
-                        .font(.system(size: 28, weight: .bold))
-                        .foregroundStyle(ink)
-                        .rises(appear(Flow.words), travel: 18)
-                    Text("sealed & safe")
-                        .font(.system(size: 36, weight: .black))
-                        .foregroundStyle(SealColour.ringTop.color)
-                        .rises(appear(Flow.words + 0.12), travel: 18)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.top, chestY - 205)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-
-                // then: yours alone, and it'll wait here. No time or sticker here: the timer
-                // above already says when.
-                Text("\(Text("Only you").fontWeight(.black).foregroundStyle(ink)) can open this.\nIt'll be here when you come back.")
-                    .font(.system(size: 18, weight: .semibold))
+            // under the chest's feet, so the page reads straight down: the chest, that it's safe, when
+            VStack(spacing: 10) {
+                Text("Sealed & safe")
+                    .font(.system(size: 38, weight: .heavy).width(.expanded))
+                    .tracking(-0.8)
+                    .foregroundStyle(ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .rises(appear(Flow.words), travel: 18)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Yours to open in \(Text(Flow.clockText(since: since)).fontWeight(.heavy).foregroundStyle(ink))")
+                    .font(.system(size: 20, weight: .semibold))
+                    .monospacedDigit()
                     .foregroundStyle(SealColour.muted.color)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 28)
-                    .padding(.top, chestY + 105 * Flow.ringPop / 1.7 + 62)
-                    .rises(appear(Flow.body), travel: 18)
+                    .rises(appear(Flow.clockIn), travel: 18)
             }
+            .padding(.horizontal, 24)
+            .padding(.top, geo.size.height * Flow.chestY + SealColour.chestWidth * Flow.chestPop * 0.47 + 40)
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
         .ignoresSafeArea()
         .overlay(alignment: .bottom) {
-            if since >= Flow.button {
-                Button {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    onContinue()
-                } label: {
-                    Text("Continue")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(ARGB.paper.color)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 17)
-                        .background(ink, in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 28)
-                .padding(.bottom, 12)
-                .rises(appear(Flow.button), travel: 18)
-                .disabled(!continueEnabled)
-                .allowsHitTesting(continueEnabled)
+            if showsContinue, since >= Flow.button {
+                // sizes the button; `PowerPill` draws it
+                Text("Hold to continue")
+                    .font(.system(size: 18, weight: .bold))
+                    .hidden()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 17)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { button = $0 }
+                    .overlay {
+                        Canvas { g, size in
+                            let rect = CGRect(origin: .zero, size: size).insetBy(dx: Self.room, dy: Self.room)
+                            PowerPill(rect: rect, x: (hold?.x ?? 0) - button.minX + Self.room, charge: hold?.charge ?? Charge(),
+                                      refused: hold?.refused, still: reduceMotion).draw(g)
+                        }
+                        .padding(-Self.room)
+                        .allowsHitTesting(false)
+                    }
+                    .contentShape(Capsule())
+                    .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                        .updating($touching) { _, touching, _ in touching = true }
+                        .onChanged { touch in
+                            if hold?.holding == true { hold?.move(x: touch.location.x) } else { hold?.begin(x: touch.location.x) }
+                        }
+                        .onEnded { _ in letGo() })
+                    // a cancelled touch never reaches `onEnded`
+                    .onChange(of: touching) { if !touching { hold?.cancel() } }
+                    // VoiceOver, Switch Control and Voice Control just press it
+                    .accessibilityRepresentation {
+                        Button("Continue") { onContinue(ContinueTap(button: button, x: button.midX)) }
+                            .disabled(!continueEnabled)
+                    }
+                    .padding(.horizontal, 28)
+                    .padding(.bottom, 12)
+                    .rises(appear(Flow.button), travel: 18)
+                    .allowsHitTesting(continueEnabled)
+                    .task {
+                        guard pressesItself else { return }
+                        do {
+                            try await Task.sleep(for: .seconds(1.2))
+                            hold?.begin(x: button.midX)
+                            try await Task.sleep(for: .seconds(Self.pretendHold))
+                        } catch { return }
+                        letGo()
+                    }
             }
         }
     }
-}
 
-/// Daily progress stays on the red field after the beam recedes.
-struct CoinWords: View {
-    let t: Double
-    let done: Int
-    let of: Int
-    var showsHint = true
-    @Environment(\.verticalSizeClass) private var heightClass
-
-    @ScaledMetric(relativeTo: .largeTitle) private var headlineSize: CGFloat = 58
-    private let yellow = ComicBeamPalette.blast.body.color
-    private func rise(_ at: Double) -> Double { CM.easeOutCubic(CM.remap(t, at, at + 0.2)) }
-
-    var body: some View {
-        let start = CMTime.cheer + 0.12
-        let left = of - done
-        VStack(spacing: 12) {
-            Text(left <= 0 ? "TODAY’S DONE!" : "MEMORY KEPT")
-                .font(Font(StickerFonts.font(.block, size: headlineSize)))
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .shadow(color: ARGB(0xFF710016).color, radius: 0, y: 4)
-                .rises(rise(start), travel: 16)
-                .accessibilityAddTraits(.isHeader)
-            Text("\(Text("\(done) of \(of)").fontWeight(.black).foregroundStyle(yellow)) talks done today")
-                .font(.system(size: 22, weight: .semibold))
-                .rises(rise(start + 0.06), travel: 16)
-            Group {
-                if left <= 0 {
-                    Text("Every talk today, kept")
-                } else {
-                    Text("\(left == 1 ? "One more" : "\(left) more") and today is complete")
-                }
-            }
-            .font(.system(size: 18, weight: .semibold))
-            .rises(rise(start + 0.12), travel: 16)
-            if showsHint {
-                Text("Tap anywhere to talk again")
-                    .font(.system(size: 15, weight: .medium))
-                    .padding(.top, 8)
-                    .rises(rise(CMTime.cheer + 0.55), travel: 16)
-            }
-        }
-        .foregroundStyle(.white)
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, 24)
-        .padding(.bottom, heightClass == .compact ? 0 : 56)
-        .allowsHitTesting(false)
+    private func letGo() {
+        guard let hold, hold.release() else { return }
+        onContinue(ContinueTap(button: button, x: hold.x, charge: hold.charge))
     }
 }

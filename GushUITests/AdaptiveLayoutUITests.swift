@@ -58,18 +58,18 @@ final class AdaptiveLayoutUITests: XCTestCase {
         pause.tap()
         let resume = app.buttons["Resume recording"]
         assertReachable(resume, in: app)
-        let clock = app.staticTexts["recordingClock"]
-        XCTAssertTrue(clock.label.contains("paused"))
+        XCTAssertTrue(app.staticTexts["take your time"].exists)
         resume.tap()
         assertReachable(pause, in: app)
-        XCTAssertFalse(clock.label.contains("paused"))
+        XCTAssertFalse(app.staticTexts["take your time"].exists)
     }
 
     func testDailyGoalKeepsContinueVisibleWithLargeText() {
         let app = launch("nudges", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
-        let goal = app.buttons["5 recordings a day"]
+        let goal = app.buttons["4 recordings a day"]
         let proceed = app.buttons["continue"]
         assertReachable(goal, in: app)
+        XCTAssertFalse(app.buttons["5 recordings a day"].exists)
         goal.tap()
         XCTAssertTrue(goal.isSelected)
         assertReachable(proceed, in: app)
@@ -87,7 +87,18 @@ final class AdaptiveLayoutUITests: XCTestCase {
         XCTAssertFalse(talk.frame.intersects(streak.frame))
         XCTAssertFalse(chest.frame.intersects(streak.frame))
         XCTAssertTrue((chest.value as? String)?.contains("ready") == true)
-        XCTAssertLessThan(chest.frame.height, chest.frame.width, "The action should fit on one line")
+        let bar = app.descendants(matching: .any)["dayBar"].firstMatch
+        XCTAssertTrue(bar.exists)
+        XCTAssertLessThanOrEqual(chest.frame.maxY, bar.frame.minY)
+        XCTAssertLessThanOrEqual(streak.frame.maxY, bar.frame.minY)
+    }
+
+    func testShareStickerOpensShareSheet() {
+        let app = launch("life-moment")
+        let share = app.buttons["Share sticker"]
+        assertReachable(share, in: app)
+        share.tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 8))
     }
 
     func testArchivedMomentReturnsToItsDay() {

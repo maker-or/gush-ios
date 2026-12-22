@@ -18,9 +18,17 @@ struct HomeScreen: View {
     var isFront = true
     /// Launch directly into the chest for simulator previews, even with stickers waiting.
     var previewChest = false
+    /// a talk just ended: its bolt is on the way to the day bar, drawn over Home
+    var bolt: BoltReturn?
+    var previewTalks = 0
+    /// the bolt lab: today's talks and goal, instead of the journal's
+    var previewDay: (kept: Int, goal: Int)?
     var tourID: Int?
     var onTourTarget: (HomeTip, CGRect) -> Void = { _, _ in }
     @State private var dialCenter = CGPoint.zero
+    @State private var barFrame = CGRect.zero
+    /** the day bar was played end to end */
+    @State private var flourishes = 0
 
     @State private var tilt = Tilt()
     @State private var talking = false
@@ -71,7 +79,7 @@ struct HomeScreen: View {
     private static let gridSpace = "stickerGrid"
     @State private var scroll = ScrollPosition(edge: .top)
     // Only the mask observes the fade. Keep the full offset for drag bounds without invalidating
-    // Home, the ticket or the grid on every scroll tick.
+    // Home, the status row or the grid on every scroll tick.
     private struct ScrollMetrics: Equatable {
         var grid: StickerGridLayout
         var height: CGFloat
@@ -161,7 +169,13 @@ struct HomeScreen: View {
                     .onEnded { _ in pinchFired = false }
             )
         }
+        .modifier(BoltQuake(bolt: bolt))
         .background { Self.page.ignoresSafeArea() }
+        .overlay {
+            if let bolt, !bolt.finished {
+                BoltReturnView(model: bolt, chest: dialCenter, piece: DayBar.piece(keptToday(.now) - 1, of: goal(.now), in: barFrame), bar: barFrame)
+            }
+        }
         // the status row and the tab bar do the navigation bar's work
         .toolbarVisibility(.hidden, for: .navigationBar)
         .sensoryFeedback(.impact(weight: .light), trigger: picked)
@@ -215,6 +229,13 @@ struct HomeScreen: View {
         .accessibilityAction { open(slot.id) }
         .accessibilityAction(named: "Move earlier") { step(slot.id, by: -1) }
         .accessibilityAction(named: "Move later") { step(slot.id, by: 1) }
+        .position(x: x(of: slot, grid: grid), y: grid.row / 2)
+        .frame(width: grid.width, height: grid.row)
+        .background { if moving == slot.id { FreeRow() } }
+    }
+
+    private func x(of slot: DaySlot, grid: StickerGridLayout) -> CGFloat {
+        grid.x(across: store.gridAcross[slot.id] ?? 0.5, aspect: art.aspect(slot.kind))
     }
 
     // MARK: - moving stickers around the grid
@@ -230,6 +251,7 @@ struct HomeScreen: View {
                 liveOrder = order
                 movingGrid = grid
                 movingFrom = grid.center(of: order.firstIndex(of: id) ?? 0)
+                if let held = slot(id) { movingFrom.x = x(of: held, grid: grid) }
                 viewport.movingAt = CGPoint(x: movingFrom.x, y: max(minimumY, movingFrom.y))
                 movingGrip = finger
                 withAnimation(.spring(duration: 0.25, bounce: 0.3)) { moving = id }
@@ -239,7 +261,7 @@ struct HomeScreen: View {
             // held off-centre, it stays under the same part of the finger instead of jumping to it
             viewport.movingAt = CGPoint(x: movingFrom.x + finger.x - movingGrip.x,
                                         y: max(minimumY, movingFrom.y + finger.y - movingGrip.y))
-            // A finger above the sheet mustn't reorder into a row hidden behind the ticket.
+            // A finger above the grid mustn't reorder into a row hidden behind the status row.
             let target = grid.index(at: finger, visibleTop: viewport.visibleTop, count: liveOrder?.count ?? 0)
             if var order = liveOrder, let from = order.firstIndex(of: id), from != target {
                 order.remove(at: from)
@@ -256,14 +278,16 @@ struct HomeScreen: View {
     private func putDown() {
         guard let id = moving, let order = liveOrder else { return }
         // it left today's grid while it was held (midnight passed): there's nothing to put down
-        guard slot(id) != nil else {
+        guard let held = slot(id), movingGrid.width > 0 else {
             liveOrder = nil
             moving = nil
             return
         }
         store.gridOrder = order
         liveOrder = nil
-        let landing = movingGrid.center(of: order.firstIndex(of: id) ?? 0)
+        // it stays as far across its row as it was let go
+        store.gridAcross[id] = min(max(viewport.movingAt.x / movingGrid.width, 0), 1)
+        let landing = CGPoint(x: x(of: held, grid: movingGrid), y: movingGrid.center(of: order.firstIndex(of: id) ?? 0).y)
         guard !reduceMotion else {
             viewport.movingAt = landing
             moving = nil
@@ -298,15 +322,12 @@ struct HomeScreen: View {
         withAnimation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.2)) { store.gridOrder = order }
     }
 
-    /** The place kept free at the top for the sticker in your fingers: it lands right here. */
+    /** The row kept free at the top for the sticker in your fingers: it lands in here, wherever along it you let go. */
     private func spotView(grid: StickerGridLayout) -> some View {
-        RoundedRectangle(cornerRadius: 28, style: .continuous)
-            .strokeBorder(Color(white: 0.75), style: StrokeStyle(lineWidth: 2, dash: [7, 7]))
-            .padding(.horizontal, grid.cell * (1 - StickerGridLayout.fill) / 2)
-            .padding(.vertical, 6)
-            .frame(width: grid.cell, height: grid.row)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { store.landingSpot = $0 }
-            .onDisappear { store.landingSpot = nil }
+        FreeRow()
+            .frame(width: grid.width, height: grid.row)
+            .onGeometryChange(for: LandingRow.self) { LandingRow(frame: $0.frame(in: .global), cell: grid.cell) } action: { store.landingRow = $0 }
+            .onDisappear { store.landingRow = nil }
             .accessibilityHidden(true)
     }
 
@@ -316,22 +337,38 @@ struct HomeScreen: View {
 
     /** `-dayNoteKept N` at launch stands in for today's count, to preview progress on the simulator */
     private func keptToday(_ date: Date) -> Int {
+        if let previewDay { return previewDay.kept }
         let defaults = UserDefaults.standard
-        if defaults.object(forKey: "dayNoteKept") != nil { return defaults.integer(forKey: "dayNoteKept") }
-        return store.talks(on: date, calendar: .current)
+        if defaults.object(forKey: "dayNoteKept") != nil { return defaults.integer(forKey: "dayNoteKept") + previewTalks }
+        return store.talks(on: date, calendar: .current) + previewTalks
+    }
+
+    private func goal(_ date: Date) -> Int {
+        previewDay?.goal ?? store.commitment(on: date, calendar: .current, fallback: configuredGoal)
     }
 
     private var statusRow: some View {
-        HStack(alignment: .center) {
-            chestDial
-            Spacer(minLength: 12)
-            TimelineView(.everyMinute) { context in
-                StreakFlame(count: store.ticketStreak(asOf: context.date, calendar: .current,
-                                                       fallbackGoal: configuredGoal))
+        let isActive = isFront && picked == nil && !showingChest
+        return VStack(spacing: HomeLayout.barGap) {
+            HStack {
+                chestDial
+                Spacer(minLength: 12)
+                TimelineView(.everyMinute) { context in
+                    StreakFlame(count: store.dayStreak(asOf: context.date, calendar: .current,
+                                                           fallbackGoal: configuredGoal),
+                                pulse: context.date, isActive: isActive, flare: flourishes)
+                }
             }
+            .frame(height: HomeLayout.countersHeight)
+            TimelineView(.everyMinute) { context in
+                DayBar(kept: keptToday(context.date),
+                       goal: goal(context.date),
+                       isActive: isActive && bolt?.landed != false,
+                       bolt: bolt) { flourishes += 1 }
+            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if bolt?.quake ?? .zero == .zero { barFrame = $0 } }
         }
-        .frame(height: HomeLayout.statusHeight)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 24)
     }
 
     private func journal(_ layout: HomeLayout) -> some View {
@@ -341,13 +378,9 @@ struct HomeScreen: View {
                 Spacer(minLength: 0)
             }
             .padding(.top, 4)
-            .journalFrame(layout.ticket)
+            .journalFrame(layout.status)
 
             VStack(spacing: 0) {
-                TimelineView(.everyMinute) { timeline in
-                    let goal = store.commitment(on: timeline.date, calendar: .current, fallback: configuredGoal)
-                    DayNote(kept: keptToday(timeline.date), goal: goal)
-                }
                 GeometryReader { space in
                     stickerPanel(grid: StickerGridLayout(width: space.size.width, height: space.size.height))
                 }
@@ -374,7 +407,7 @@ struct HomeScreen: View {
                     }
                 }
             }
-            .frame(width: cell)
+            .frame(width: grid.width)
             .coordinateSpace(.named(Self.gridSpace))
             // the sticker in your fingers, lifted over the grid
             .overlay(alignment: .topLeading) {
@@ -444,7 +477,7 @@ struct HomeScreen: View {
 
     /** the mic: the green pill in the tab bar's corner */
     private var talkButton: some View {
-        TalkPill(pressing: $talking, onTalk: onTalk, customFace: { AnyView(GreenMic(progress: $0)) })
+        TalkPill(pressing: $talking, onTalk: onTalk)
             .onGeometryChange(for: CGRect?.self) { geo in
                 tourID == nil ? nil : geo.frame(in: .global)
             } action: { if let rect = $0 { onTourTarget(.mic, rect) } }
@@ -453,10 +486,11 @@ struct HomeScreen: View {
     private var chestDial: some View {
         TreasureChest(slots: store.waiting, onDialCenter: { center in
             let firstLayout = dialCenter == .zero
-            dialCenter = center
+            if bolt?.quake ?? .zero == .zero { dialCenter = center }
             store.revealOrigin = center
             if previewChest && firstLayout { showingChest = true }
-        }, tilt: tilt) { showingChest = true }
+        }, tilt: tilt, showsChest: bolt?.chestHome != false,
+                      isActive: isFront && picked == nil && !showingChest) { showingChest = true }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: store.waiting.isEmpty)
     }
 
@@ -473,6 +507,28 @@ struct HomeScreen: View {
 
     private func put() {
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.15)) { picked = nil }
+    }
+}
+
+/** A row a sticker can be stuck in, anywhere along it: light grey, edge to edge. */
+private struct FreeRow: View {
+    var body: some View {
+        Color(white: 0.94)
+            .overlay(alignment: .top) { edge }
+            .overlay(alignment: .bottom) { edge }
+    }
+
+    private var edge: some View {
+        Line().stroke(Color(white: 0.75), style: StrokeStyle(lineWidth: 2, dash: [7, 7])).frame(height: 2)
+    }
+
+    nonisolated private struct Line: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { path in
+                path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+                path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+            }
+        }
     }
 }
 
@@ -544,4 +600,11 @@ private struct LiftedSticker: View {
         .environment(GushStore(previewSamples: true))
         .environment(RecordingLibrary())
         .preferredColorScheme(.light)
+}
+
+/** Home shaking under an overcharged bolt. On its own, so only this follows the bolt's clock, not all of Home. */
+private struct BoltQuake: ViewModifier {
+    let bolt: BoltReturn?
+
+    func body(content: Content) -> some View { content.offset(bolt?.quake ?? .zero) }
 }

@@ -14,14 +14,14 @@ mockup disagree, the rule wins until we change the rule.
 3. Gamify on purpose, Duolingo-style, never bolted on. Every reward points back at the real goal:
    talking about your day and coming back to relive it.
 4. No dark patterns. No guilt trips, fake scarcity, shaming copy or punishment for a missed day. A
-   streak or a mascot can be disappointed with you only in a warm, funny way, never a mean one.
+   streak can be disappointed with you only in a warm, funny way, never a mean one.
 
 ### The principles we use, and where
 
 | Principle | What it does in Gush | Evidence |
 |---|---|---|
 | Feedback / visibility of system status (Nielsen) | The crayon scribble draws while you talk, so you always know the phone hears you | Strong |
-| Doherty threshold (respond in under ~400 ms) | Pressing the talk button answers at once: the mascot squashes, the button presses | Strong |
+| Doherty threshold (respond in under ~400 ms) | Pressing the talk button answers at once: it squashes and fills | Strong |
 | Fitts's law | The talk button is big and sits under the thumb, bottom right | Strong |
 | Hick's law | One main action per screen (talk); everything else is quiet | Strong |
 | Goal-gradient effect | The day note counts down what's left today ("four more") | Moderate |
@@ -41,7 +41,7 @@ mockup disagree, the rule wins until we change the rule.
 1. **Never describe the mechanic.** Never say "you talk, you get a sticker" anywhere. Sell the feeling.
 2. **Visuals and copy each tell the story.** The image alone and the words alone must each carry the
    message. Offer several emotions, not one scenario.
-3. **Build from Gush's own elements:** stickers, confetti, paper, the jaguar. Never invent foreign
+3. **Build from Gush's own elements:** stickers, confetti, paper, the chest. Never invent foreign
    objects (cards, envelopes). Celebrations use the full screen.
 4. **No spoilers before the reveal.** Every wrapper looks the same; no hint of shape, colour or size.
 5. **Light only.** No dark theme. Home keeps its white page.
@@ -80,24 +80,7 @@ mockup disagree, the rule wins until we change the rule.
 4. Loved and kept: the paper wave on landing. Gone for good: the dash field and the gem/flip ticket.
 5. Waves over bouncing-icon loaders.
 
-## 6. The mascot
-
-1. A chubby watercolour black jaguar with a coral nose, deadpan. He's a style, not a theme: never
-   force jungle or panther metaphors into the app.
-2. He never just stands there. He reacts to context:
-   - **time of day:** stretches and yawns in the morning, settles in the evening, sleepy late at night;
-   - **progress today:** nudges toward the talk button while talks are owed, more eagerly as the day
-     runs out, never nagging;
-   - **goal met:** celebrates once, then relaxes, proud;
-   - **freeze day:** snug and calm, shivering a little, with no guilt about the missed day;
-   - **holding the talk button:** squashes down and leans in to listen.
-3. He reinforces (rewards a talk, shows the app is listening); he never shames.
-4. He'll be animated in Rive from layered art (separate head, eyes, eyelids, nose, mouth, ears, arms,
-   body, tail, whiskers), driven by the app's context as state-machine inputs. Until then a
-   placeholder acts the same moods with simple motion on the single picture.
-5. His face must read at button size: eyes and expressions drawn large enough to see.
-
-## 7. How we work
+## 6. How we work
 
 1. Iterate in the SwiftUI app, not in speculative Figma redesigns. Ask before any big speculative
    redesign; the flat riso "Riso Diary" direction was rejected and stays rejected.

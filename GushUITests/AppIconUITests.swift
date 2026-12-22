@@ -10,7 +10,7 @@ final class AppIconUITests: XCTestCase {
         let selected = app.descendants(matching: .any)["selectedAppIcon"].firstMatch
         guard selected.waitForExistence(timeout: 5) else { return XCTFail("Icon picker didn't open") }
         let original = String(selected.label.dropFirst("Gush icon, ".count))
-        let alternate = original == "lilac" ? "jelly" : "lilac"
+        let alternate = original == "pink" ? "jelly" : "pink"
 
         for color in [alternate, original] {
             app.buttons[color].tap()
@@ -35,7 +35,7 @@ final class AppIconUITests: XCTestCase {
         let selected = app.descendants(matching: .any)["selectedAppIcon"].firstMatch
         XCTAssertTrue(selected.waitForExistence(timeout: 5))
         let startingIcon = selected.label
-        for color in ["jelly", "coral", "amber", "sky", "lilac", "pink"] {
+        for color in ["jelly", "coral", "amber", "sky", "pink"] {
             app.buttons[color].tap()
             XCTAssertEqual(selected.label, "Gush icon, \(color)")
         }

@@ -2,9 +2,9 @@ import SwiftUI
 
 /**
  * The mic button, the same on Home and in the welcome, so the control people learn first is the
- * one they use every day. Hold it and a grey fills it from the side while it squishes down like
- * jelly; full, it pops back and starts listening.
- * A quick tap wobbles it and lifts a little grey, a nudge to keep holding. VoiceOver starts
+ * one they use every day. Hold it and a deeper mint fills it from the side while it squishes down;
+ * full, it pops back and starts listening.
+ * A quick tap wobbles it and lifts a little of the fill, a nudge to keep holding. VoiceOver starts
  * talking on a plain double-tap.
  */
 struct TalkPill: View {
@@ -13,9 +13,6 @@ struct TalkPill: View {
     @Binding var pressing: Bool
     var accessibilityID = "holdToTalk"
     var onTalk: () -> Void = {}
-    /** draws the button instead of the glass or candy pill, from how far the hold has filled (0…1).
-        It comes after `onTalk` so a trailing closure still means `onTalk`. */
-    var customFace: ((CGFloat) -> AnyView)? = nil
     @State private var progress: CGFloat = 0
     @State private var finished = 0
     /** bumped on a tap too short to count: wobbles the pill */
@@ -24,11 +21,9 @@ struct TalkPill: View {
     @State private var fillReset: Task<Void, Never>?
     @State private var warmup: Task<Void, Never>?
 
-    static let micSize = CGSize(width: 96, height: 84)
-
     var body: some View {
-        face
-        // pressed like jelly: wider and shorter the longer you hold, sitting on its base
+        GreenMic(progress: progress)
+        // pressed: wider and shorter the longer you hold, sitting on its base
         .scaleEffect(x: 1 + 0.08 * progress, y: 1 - 0.08 * progress, anchor: .bottom)
         // full: it springs back up past where it was, then settles
         .keyframeAnimator(initialValue: CGFloat(1), trigger: finished) { view, scale in
@@ -93,39 +88,6 @@ struct TalkPill: View {
         .accessibilityAction { completeHold() }
     }
 
-    @ViewBuilder private var face: some View {
-        if let customFace {
-            customFace(progress)
-        } else {
-            pillFace
-        }
-    }
-
-    private var pillFace: some View {
-        micGlass
-            .background { Capsule().fill(Gush.glassViolet) }
-            .overlay {
-                Image(systemName: "mic.fill")
-                    .font(.title3.weight(.medium))
-                    .foregroundStyle(.white)
-            }
-            .frame(width: Self.micSize.width, height: Self.micSize.height)
-    }
-
-    private var micGlass: some View {
-        Color.clear
-            .glassEffect(.regular.interactive(), in: .capsule)
-            .overlay {
-                GeometryReader { geometry in
-                    Rectangle()
-                        .fill(.primary.opacity(0.16))
-                        .frame(width: geometry.size.width * progress)
-                }
-                .clipShape(.capsule)
-                .allowsHitTesting(false)
-            }
-    }
-
     private func completeHold() {
         // Talk takes over the warmed session (or warms it itself, after a VoiceOver start).
         warmup?.cancel()
@@ -139,7 +101,7 @@ struct TalkPill: View {
         resetFill(after: .milliseconds(350))
     }
 
-    /** Lift a little grey and let it fall, with a wobble: this one wants holding. */
+    /** Lift a little of the fill and let it fall, with a wobble: this one wants holding. */
     private func nudge() {
         nudges += 1
         withAnimation(.spring(duration: 0.22)) { progress = 0.28 }

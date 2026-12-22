@@ -3,7 +3,7 @@ import UIKit
 
 /// The jelly ring is the primary icon; the rest are the handwritten gush in different colours.
 enum AppIconStyle: String, CaseIterable, Identifiable {
-    case jelly, coral, amber, sky, lilac, pink
+    case jelly, coral, amber, sky, pink
 
     var id: Self { self }
     var title: String { rawValue }

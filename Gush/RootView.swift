@@ -9,11 +9,12 @@ import UIKit
  *
  * Launching with `-screen <name>` opens one screen straight away (for screenshots): home,
  * firstday, spread, waiting, ready, ticking (ready in 6 seconds), talk, micoff, keep, reveal, life, life-moment, profile, or onboarding,
- * packs (the sticker wrapper concept), intro, nudges, nudge-times, moment, icon, paywall, youre-in.
+ * intro, nudges, nudge-times, moment, icon, paywall, youre-in.
  * Add `-reveal-slot <id>` to `-screen reveal` to preview a specific sticker from today's sheet.
  */
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.calendar) private var calendar
     @State private var power = AppPower.current
 
@@ -21,6 +22,10 @@ struct RootView: View {
     @State private var recordings: RecordingLibrary
     @State private var path: [Route] = []
     @State private var talk: TalkMode?
+    /** the bolt on its way from the last talk's Continue into the day bar */
+    @State private var bolt: BoltReturn?
+    /** pretend talks aren't in the journal; the day bar counts them for this session */
+    @State private var previewTalks = 0
     @State private var revealing: DaySlot?
     @State private var onboarding: OnboardingFlow.Step?
     @State private var tourID: Int?
@@ -38,7 +43,7 @@ struct RootView: View {
     enum Route: Hashable {
         case profile, appIcon, performance
         #if DEBUG
-        case coinMoment
+        case boltLab
         #endif
     }
 
@@ -48,7 +53,7 @@ struct RootView: View {
     }
 
     enum TalkMode: String, Identifiable {
-        case talk, previewTalk, micOff, keep
+        case talk, previewTalk, micOff, keep, sealed
         var id: String { rawValue }
     }
 
@@ -108,7 +113,7 @@ struct RootView: View {
            ProcessInfo.processInfo.arguments.contains("-test-sticker-load") {
             store.seedStickerLoad(ready: ProcessInfo.processInfo.arguments.contains("-test-ready-sticker"))
         }
-        // Preview the entire peel → Gem → plans handoff only in an isolated journal and profile.
+        // Preview the entire peel → tour → plans handoff only in an isolated journal and profile.
         if Self.screen == "welcome-peel", directory != RecordingLibrary.defaultDirectory,
            Self.profileDefaults !== UserDefaults.standard {
             store.seedReadyFixture(id: UUID(), welcome: true)
@@ -179,17 +184,19 @@ struct RootView: View {
         .tint(Gush.accent)
         .environment(store)
         .environment(recordings)
-        .fullScreenCover(item: $talk) { mode in
+        .fullScreenCover(item: $talk, onDismiss: { bolt?.start(reduced: reduceMotion) }) { mode in
             TalkScreen(
                 micOff: mode == .micOff,
                 startKeeping: mode == .keep,
-                isPreview: mode != .talk
+                isPreview: mode != .talk,
+                onContinue: { goHome(with: $0, preview: mode != .talk) },
+                startSealed: mode == .sealed
             )
                 .environment(store)
                 .environment(recordings)
         }
         .fullScreenCover(item: $onboarding) { step in
-            OnboardingFlow(startAt: step, startAtNudgeTimes: Self.screen == "nudge-times", onDone: finishOnboarding)
+            OnboardingFlow(startAt: step, skipsFilm: Self.screen == "promise", startAtNudgeTimes: Self.screen == "nudge-times", onDone: finishOnboarding)
                 .environment(store)
                 .environment(recordings)
         }
@@ -245,20 +252,22 @@ struct RootView: View {
                 onZoomOut: { withAnimation(zoom) { life = true } },
                 isFront: isHomeInFront,
                 previewChest: Self.screen == "chest-flow",
+                bolt: bolt,
+                previewTalks: previewTalks,
                 tourID: tourID,
                 onTourTarget: { tourTargets[$0] = $1 }
             )
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .profile:
-                    ProfileScreen(onReplayOnboarding: { onboarding = .name })
+                    ProfileScreen(onReplayOnboarding: { onboarding = .promise })
                 case .appIcon:
                     AppIconScreen()
                 case .performance:
                     PerformanceScreen()
                 #if DEBUG
-                case .coinMoment:
-                    CoinMomentScreen()
+                case .boltLab:
+                    BoltLabScreen { path.removeLast() }
                 #endif
                 }
             }
@@ -303,7 +312,7 @@ struct RootView: View {
     /// Resume unfinished exports after the interaction or when the phone cools.
     private var canExport: Bool {
         !power.hot && scenePhase == .active && !firstRun && onboarding == nil
-            && talk == nil && revealing == nil
+            && talk == nil && revealing == nil && (bolt?.finished ?? true)
     }
 
     private func publishMessagesStickers() async {
@@ -335,6 +344,16 @@ struct RootView: View {
         await MessagesStickerPublisher.publish(store.messagesStickers, to: directory)
     }
 
+    /** Home draws the seal's last frame over itself, then Talk goes without a slide: no cut to see. */
+    private func goHome(with bolt: BoltReturn, preview: Bool) {
+        self.bolt?.stop()
+        self.bolt = bolt
+        if preview { previewTalks += 1 }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { talk = nil }
+    }
+
     private var zoom: Animation { .spring(duration: 0.5, bounce: 0.15) }
 
     /** Open a sticker over home: it's off the countdown (and the pile) until it's stuck down. */
@@ -354,9 +373,12 @@ struct RootView: View {
         case "talk": talk = .previewTalk
         case "micoff": talk = .micOff
         case "keep": talk = .keep
+        case "bolt": talk = .sealed
         case "reveal":
             let slotID = UserDefaults.standard.string(forKey: "reveal-slot").flatMap(Int.init)
             reveal(store.slots.first { $0.id == slotID } ?? store.slots.first ?? GushStore.midDaySlots[0])
+        // Home as it looks while a sticker's in your fingers, with its place kept free
+        case "spot": store.opening = .max
         case "tour":
             Task {
                 do { try await Task.sleep(for: .seconds(1.5)) } catch { return }

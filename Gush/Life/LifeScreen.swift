@@ -314,21 +314,39 @@ private struct DayCell: View {
     /** how far each sticker under the top one is turned: the top one sits straight */
     private static let turns: [Double] = [0, -9, 8, -5, 11]
 
+    /** held: the stack fans out like a hand of cards, until it's let go */
+    @State private var fanned = false
+    /** that touch was a peek, so letting go doesn't open the day too */
+    @State private var peeked = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(spacing: 6) {
             GeometryReader { geo in
                 let side = geo.size.width
                 let stack = Array(day.moments.suffix(Self.stackDepth).enumerated())
+                // in an outer column the fan moves inward, so none of it leaves the page
+                let reach = side * (0.12 * Double(stack.count - 1) + 0.45) * 1.12
+                let page = geo.bounds(of: .scrollView) ?? CGRect(x: 0, y: 0, width: side, height: side)
+                let inward = max(0, reach - (side / 2 - page.minX)) - max(0, reach - (page.maxX - side / 2))
                 ZStack {
                     ForEach(stack, id: \.offset) { depth, moment in
                         // counted from the top: 0 is the latest
                         let under = stack.count - 1 - depth
                         let turn = Self.turns[under % Self.turns.count]
+                        // its place in the hand, left to right, -2 … 2
+                        let card = Double(depth) - Double(stack.count - 1) / 2
                         StickerThumbnail(kind: moment.kind, width: side * 0.74, fitSquare: true)
-                            .rotationEffect(.degrees(turn))
-                            .offset(x: turn * side * 0.006, y: -CGFloat(under) * side * 0.035)
+                            .rotationEffect(.degrees(fanned ? card * 13 : turn))
+                            .offset(x: fanned ? card * side * 0.24 : turn * side * 0.006,
+                                    y: fanned ? card * card * side * 0.035 - side * 0.1 : -CGFloat(under) * side * 0.035)
+                            // dealt one after another
+                            .animation(.spring(duration: 0.38, bounce: 0.35).delay(fanned ? Double(under) * 0.03 : 0), value: fanned)
                     }
                 }
+                .scaleEffect(fanned ? 1.12 : 1)
+                .offset(x: fanned ? inward : 0)
+                .animation(.spring(duration: 0.38, bounce: 0.35), value: fanned)
                 .frame(width: side, height: side)
             }
             .aspectRatio(1, contentMode: .fit)
@@ -336,11 +354,28 @@ private struct DayCell: View {
             dateLabel
                 .padding(.vertical, 3)
                 .frame(maxWidth: .infinity)
-                .background(selected ? Gush.glassViolet.opacity(0.18) : Color.clear, in: Capsule())
+                .background(selected ? DayBar.fill.opacity(0.18) : Color.clear, in: Capsule())
         }
         .opacity(day.moments.isEmpty ? 0.55 : 1)
         .contentShape(.rect)
-        .onTapGesture(perform: onOpen)
+        .onTapGesture { if peeked { peeked = false } else { onOpen() } }
+        .onLongPressGesture(minimumDuration: 0.28, maximumDistance: 24) {
+            guard !reduceMotion, !day.moments.isEmpty else { return }
+            fanned = true
+            peeked = true
+        } onPressingChanged: { pressing in
+            if pressing { peeked = false } else { fanned = false }
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: fanned) { _, now in now }
+        // over its neighbours
+        .zIndex(fanned ? 1 : 0)
+        .task {
+            guard Egg.demo("day"), Calendar.current.component(.day, from: day.date) == 4 else { return }
+            try? await Task.sleep(for: .seconds(4))
+            fanned = true
+            try? await Task.sleep(for: .seconds(2))
+            fanned = false
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(day.isToday || !day.moments.isEmpty ? .isButton : [])
@@ -416,7 +451,7 @@ private struct DayCanvas: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         // Keep scrolling rows inside the page, including at the system's bottom inset.
-        .background(paired ? Gush.glassViolet.opacity(0.09) : Color.clear)
+        .background(paired ? Color(white: 0.96) : Color.clear)
         .clipShape(.rect(cornerRadius: paired ? 34 : 0, style: .continuous))
         .contentShape(.rect)
         .simultaneousGesture(

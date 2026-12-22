@@ -90,7 +90,7 @@ enum MessagesStickerPublisher {
         try data.write(to: marker, options: .atomic)
     }
 
-    private static func render(_ kind: StickerKind) async -> Data? {
+    static func render(_ kind: StickerKind) async -> Data? {
         await StickerArt.shared.prepare(kind)
         guard !Task.isCancelled else { return nil }
         let width = MessagesPNG.artSize * min(1, StickerArt.shared.aspect(kind))

@@ -5,8 +5,8 @@ private let onboardingLog = Logger(subsystem: "dev.pipper.gush", category: "Onbo
 
 /**
  * The welcome, in the playbook's order:
- *   1. the splash: the app icon as a whole screen, then it scales up into the welcome
- *   2. a woman leaning out of a car window at dusk and the line “for the days you'll want back.”;
+ *   1. the launch screen: plain white
+ *   2. an optional film and the “for the days you'll want back” poster;
  *      the button explains on-device storage
  *   3. your name
  *   4. your birthday
@@ -16,21 +16,22 @@ private let onboardingLog = Logger(subsystem: "dev.pipper.gush", category: "Onbo
  *   8. record their first moment
  *   9. reveal and place their sticker on Home (the app icon is chosen later, in Profile)
  * The plans are presented by Home after the first sticker lands.
- * Every step sits on the tick flow's warm paper and speaks in its voice: a bold ink lead, the key
+ * After the film, each step sits on the tick flow's warm paper and speaks in its voice: a bold ink lead, the key
  * words heavier in the sealed-&-safe orange, quieter lines in warm grey, and its ink Continue.
  * Purchases are simulated.
  */
 struct OnboardingFlow: View {
-    var startAt: Step = .name
+    var startAt: Step = .promise
+    /** open straight on the poster the film ends on */
+    var skipsFilm = false
     var startAtNudgeTimes = false
     let onDone: (Int?) -> Void
 
-    enum Step: Int, CaseIterable { case name, promise, yourName, birthday, hello, intro, nudges, committed, moment, done }
+    enum Step: Int, CaseIterable { case promise, yourName, birthday, hello, intro, nudges, committed, moment, done }
 
-    @State private var step: Step = .name
+    @State private var step: Step = .promise
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var forward = true
-    @State private var fromSplash = false
     @State private var choosingNudgeTimes = false
 
     var body: some View {
@@ -38,8 +39,7 @@ struct OnboardingFlow: View {
             Light.paper.ignoresSafeArea()
             Group {
                 switch step {
-                case .name: NameSplash { go(.promise) }
-                case .promise: Promise { go(.yourName) }
+                case .promise: WelcomeFilm(showPoster: skipsFilm || !forward) { go(.yourName) }
                 case .yourName: YourName { go(.birthday) }
                 case .birthday: Birthday { go(.hello) }
                 case .hello: Hello { go(.intro) }.grayscale(1)
@@ -52,12 +52,10 @@ struct OnboardingFlow: View {
             }
             .id(step)
             .transition(pageTransition)
-            // the splash stays on top as it scales away, so the welcome shows through it
-            .zIndex(step == .name ? 2 : 1)
         }
         .overlay(alignment: .top) {
-            // Temporary for previewing the full flow, including the splash.
-            if step != .name {
+            // Temporary for previewing the full flow.
+            if step != .promise {
                 HStack {
                     Button { back() } label: {
                         Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)).frame(width: 30, height: 30)
@@ -80,15 +78,7 @@ struct OnboardingFlow: View {
     }
 
     private var pageTransition: AnyTransition {
-        // the splash leaves by scaling up and fading, as if you're moving through it
-        if step == .name {
-            return .asymmetric(insertion: .opacity,
-                               removal: reduceMotion ? .opacity : .scale(scale: 2.4).combined(with: .opacity))
-        }
         if reduceMotion { return .opacity }
-        // the welcome simply appears underneath the splash as it goes
-        if step == .promise && fromSplash { return .asymmetric(insertion: .opacity, removal: .opacity) }
-
         let insertion = AnyTransition.move(edge: forward ? .trailing : .leading).combined(with: .opacity)
         let removal = AnyTransition.move(edge: forward ? .leading : .trailing).combined(with: .opacity)
         return .asymmetric(insertion: insertion, removal: removal)
@@ -96,9 +86,7 @@ struct OnboardingFlow: View {
 
     private func go(_ next: Step) {
         forward = true
-        fromSplash = step == .name && next == .promise
-        let duration = fromSplash && !reduceMotion ? 0.6 : 0.5
-        withAnimation(.easeInOut(duration: duration)) { step = next }
+        withAnimation(.easeInOut(duration: 0.5)) { step = next }
     }
 
     private func back() {
@@ -109,13 +97,8 @@ struct OnboardingFlow: View {
         }
         if previous == .nudges { choosingNudgeTimes = true }
         forward = false
-        fromSplash = false
         withAnimation(.smooth(duration: 0.5)) { step = previous }
     }
-}
-
-extension OnboardingFlow.Step {
-    var isLight: Bool { rawValue >= Self.yourName.rawValue }
 }
 
 extension GushStore {
@@ -206,120 +189,16 @@ private struct InkButton: View {
     }
 }
 
-// MARK: - 1. the name
-
-/**
- * 1. The splash: the app icon as a whole screen, its pale sky edge to edge and the
- * jelly ring in the middle, exactly where the launch screen put them, so nothing jumps. It rests for
- * a moment, then scales up and fades into the welcome.
- */
-private struct NameSplash: View {
-    let onDone: () -> Void
-
-    var body: some View {
-        ZStack {
-            Color(.splashSky)
-            Image(.splashRing)
-                .accessibilityLabel("Gush")
-        }
-        .ignoresSafeArea()
-        .task {
-            try? await Task.sleep(for: .milliseconds(900))
-            guard !Task.isCancelled else { return }
-            onDone()
-        }
-    }
-}
-
 // MARK: - 2. welcome
 
-private struct Promise: View {
-    let onContinue: () -> Void
-
-    @State private var showingPrivacy = false
-    @State private var acceptedPrivacy = false
-    private let navy = Color(red: 0.02, green: 0.07, blue: 0.15)
-
-    var body: some View {
-        JournalPages {
-            photograph
-        } secondary: {
-            JournalPage { invitation.padding(.vertical, 20) }
-        } compact: {
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                invitation
-            }
-            .background {
-                photograph.overlay {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0.45),
-                            .init(color: navy.opacity(0.55), location: 0.68),
-                            .init(color: navy.opacity(0.95), location: 1),
-                        ],
-                        startPoint: .top, endPoint: .bottom
-                    )
-                    .ignoresSafeArea()
-                }
-            }
-        }
-        .background(navy.ignoresSafeArea())
-        .sheet(isPresented: $showingPrivacy, onDismiss: { if acceptedPrivacy { onContinue() } }) {
-            PrivacySheet {
-                acceptedPrivacy = true
-                showingPrivacy = false
-            }
-            .presentationDetents([.height(375), .large])
-            .presentationDragIndicator(.visible)
-        }
-    }
-
-    private var photograph: some View {
-        Color.clear
-            .overlay { Image(.welcomeWindow).resizable().scaledToFill() }
-            .clipped()
-            .ignoresSafeArea()
-            .accessibilityLabel("A woman leaning out of a car window, laughing at the sky")
-    }
-
-    private var invitation: some View {
-        VStack(spacing: 28) {
-            VStack(spacing: 0) {
-                Text("for the days")
-                    .font(.system(size: 28, weight: .bold))
-                Text("you'll want back.")
-                    .font(.system(size: 36, weight: .black))
-            }
-            .tracking(-0.4)
-            .multilineTextAlignment(.center)
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .accessibilityElement(children: .combine)
-
-            Button { showingPrivacy = true } label: {
-                Text("let's begin")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(Light.ink)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 17)
-                    .background(.white, in: Capsule())
-            }
-            .padding(.horizontal, 28)
-            .padding(.bottom, 12)
-        }
-        .opacity(showingPrivacy ? 0 : 1)
-        .animation(.easeOut(duration: 0.25), value: showingPrivacy)
-    }
-}
-
-private struct PrivacySheet: View {
+struct PrivacySheet: View {
     let onContinue: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
                 OnboardingHeadline(text: "yours,\nand only yours.", size: 32)
+                    .accessibilityLabel("yours, and only yours.")
                     .padding(.top, 30)
                 Text("Your recordings \(Text("stay on this iPhone").fontWeight(.black).foregroundStyle(Light.ink)). Apple’s on-device models transcribe your voice and make your stickers. Gush doesn’t upload your journal.")
                     .font(.system(size: 17, weight: .semibold))
@@ -981,7 +860,7 @@ private struct NudgeFrequency: View {
                     .monospacedDigit()
                     .tracking(-6)
                     .contentTransition(.numericText(value: Double(count)))
-                    // the seal's ring: orange at the top running into amber
+                    // the seal's headline colour: orange at the top running into amber
                     .foregroundStyle(LinearGradient(colors: [SealColour.ringTop.color, SealColour.ringBottom.color],
                                                     startPoint: .top, endPoint: .bottom))
                     .accessibilityHidden(true)
@@ -1117,7 +996,7 @@ private struct NudgeFrequency: View {
     }
 }
 
-/// A promise to yourself. The first Gem still comes from saving a recording.
+/// A promise to yourself. The first sticker still comes from saving a recording.
 private struct CommitmentConfirmation: View {
     @AppStorage(GushStore.dailyTalkGoalKey) private var goal = GushStore.defaultDailyTalkGoal
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1216,8 +1095,8 @@ private struct HoldHint: View {
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
-            // the mic is centred under this, TalkPill.micSize.width wide
-            let pillLeft = w / 2 - TalkPill.micSize.width / 2
+            // the mic is centred under this, GreenMic.size.width wide
+            let pillLeft = w / 2 - GreenMic.size.width / 2
             ZStack(alignment: .topLeading) {
                 Text("press and hold\nit to talk")
                     .font(.custom("BradleyHandITCTT-Bold", size: 25, relativeTo: .title3))

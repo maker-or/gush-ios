@@ -40,129 +40,6 @@ final class SealFeedback {
     func stop() { output.silence() }
 }
 
-// MARK: - The coin moment's sound
-
-/**
- * The coin moment's sound track (`CoinSound.kt`). One-shots fire as playback crosses their
- * moment. The loops (charge, pour, burn or churn) follow the timeline every frame.
- */
-final class CoinSound {
-    private let output: any FeedbackOutput
-    var podium = true { didSet { if podium != oldValue { stop() } } }
-    var enabled = true { didSet { if !enabled { stop() } } }
-
-    private var pouring = false
-    private var pourSound = ""
-    private var pourVolume = 0.0
-    private var pourRate = 1.0
-
-    init(output: any FeedbackOutput) { self.output = output }
-
-    /// Playback moved forward from `prev` to `t` (coin time): fire every cue it crossed.
-    func onAdvance(_ prev: Double, _ t: Double, look: CoinLook = .flow) {
-        guard enabled, t > prev else { return }
-        if look.smoke, !Cues.crossed([CoinCues.launch], at: \.t, from: prev, to: t).isEmpty {
-            output.play(CoinCues.launch.sound, volume: CoinCues.launch.volume, rate: 1)
-        }
-        let cues = look.isBlast ? CoinCues.blast : (look.podium ? CoinCues.podium : CoinCues.lake)
-        for cue in Cues.crossed(cues, at: \.t, from: prev, to: t) {
-            output.play(cue.sound, volume: cue.volume, rate: 1)
-        }
-    }
-
-    /**
-     * Once per frame: keep the loops in step with the timeline. `advancing` is false while
-     * paused, in a beat pause, or scrubbing. `out` is seconds since Continue (nil without clouds).
-     */
-    func update(_ t: Double, speed: Double, advancing: Bool, space: Bool, out: Double? = nil) {
-        let live = enabled && advancing
-        let energy = out.map { Flow.charge($0) } ?? 0
-        let fillGain = out == nil || out! >= Flow.charge ? 0 : 0.08 * CM.easeInOutQuad(CM.remap(out!, 0.25, Flow.charge))
-        // Feather a brief breathless dip just before release, matching the 130 ms haptic hold.
-        let breath = out.map { 1 - 0.42 * CM.easeInOutQuad(CM.remap($0, Flow.release - 0.13, Flow.release - 0.04)) } ?? 1
-        let fade = out.map { CM.easeInOutQuad(CM.remap($0, Flow.release, Flow.release + 0.12)) } ?? 1
-        let chargeGain = CM.easeOutCubic(energy) * (0.22 + 0.55 * energy) * breath
-        let gain = (fillGain + chargeGain) * (1 - fade)
-        let rate = if let out, out < Flow.charge { CM.lerp(0.62, 0.82, CM.remap(out, 0.25, Flow.charge)) }
-        else { CM.lerp(0.82, 1.68, energy * (0.45 + 0.55 * energy)) + (out.map { 0.28 * Flow.compression($0) - 0.36 * Flow.launch($0) } ?? 0) }
-        output.loop("charge", sound: "sfx_charge_loop", on: live && gain > 0, volume: gain, rate: rate)
-
-        let visibleStart = out != nil ? Flow.entry : CMTime.pourStart
-        let pour = live && t >= visibleStart && t < CMTime.impact
-        let u = CM.easeInQuad(CM.remap(t, CMTime.pourStart, CMTime.impact))
-        let sound = space ? "sfx_pour_space_loop" : "sfx_pour_loop"
-        if sound != pourSound && pouring {
-            output.loop("pour", sound: pourSound, on: false, volume: 0, rate: 1) // the beam changed material mid-pour
-            pouring = false
-        }
-        pourSound = sound
-        if pouring && !pour && pourSound == "sfx_pour_space_loop" {
-            // the pour stopped (it hit the ground, or a beat pause): let the space ring on from where it was
-            output.play("sfx_pour_space_tail", volume: pourVolume, rate: pourRate)
-        }
-        pourVolume = CM.lerp(0.12, 0.7, u)
-        pourRate = min(2, max(0.5, CM.lerp(0.85, 1.35, u) * slow(speed)))
-        output.loop("pour", sound: sound, on: pour, volume: pourVolume, rate: pourRate)
-        pouring = pour
-
-        // the churn: heavier and higher as the intensity builds, cut dead at the pour's end
-        let churning = live && t >= CMTime.impact && t < CMTime.pourEnd
-        let i = CMTime.intensity(t)
-        if podium {
-            output.loop("churn", sound: "sfx_podium_burn_loop", on: churning, volume: CM.lerp(0.36, 0.68, i), rate: CM.lerp(0.86, 1.24, i))
-        } else {
-            output.loop("churn", sound: "sfx_churn_loop", on: churning, volume: CM.lerp(0.3, 0.75, i), rate: CM.lerp(0.9, 1.45, i) * slow(speed))
-        }
-    }
-
-    /// Slow motion lowers the loops a little, like a slowed recording, without turning them to mud.
-    private func slow(_ speed: Double) -> Double { min(2, max(0.5, CM.lerp(0.8, 1, speed))) }
-
-    /// Paused, scrubbed or replayed: silence at once (no reverb tail).
-    func stop() {
-        pouring = false
-        output.silence()
-    }
-}
-
-// MARK: - The coin moment's haptics
-
-/**
- * The coin moment's haptic track (`CoinHaptics.kt`). The single hits are transients; on
- * iPhone the pulse trains play as one smooth continuous curve (`CoinCues.rumble`).
- */
-final class CoinHaptics {
-    private let output: any FeedbackOutput
-    var enabled = true { didSet { if !enabled { stop() } } }
-
-    init(output: any FeedbackOutput) { self.output = output }
-
-    private static let chargeHits = CoinCues.charging.filter { !$0.train }
-    private static let trackHits = CoinCues.track.filter { !$0.train }
-
-    /// The cloud charge moved forward from `prev` to `now` (seconds since Continue).
-    func charge(_ prev: Double, _ now: Double) { play(Self.chargeHits, prev, now) }
-
-    /// The coin moment moved forward from `prev` to `t` during normal playback.
-    func onAdvance(_ prev: Double, _ t: Double, look: CoinLook = .flow) {
-        // Only the alternative lab scenes have a coin landing after the beam cuts off.
-        play(Self.trackHits, prev, look.isBlast ? min(t, CMTime.pourEnd) : t)
-    }
-
-    /// Once per frame: the continuous curve. Quiet unless playback is moving forward.
-    func update(out: Double?, t: Double?, advancing: Bool) {
-        output.rumble(enabled && advancing ? CoinCues.rumble(out: out, t: t) : nil)
-    }
-
-    private func play(_ events: [HapticCue], _ prev: Double, _ t: Double) {
-        guard enabled, let cue = Cues.strongest(events, from: prev, to: t) else { return }
-        output.haptic(cue)
-    }
-
-    /// Paused, scrubbed or replayed: let go at once.
-    func stop() { output.rumble(nil) }
-}
-
 // MARK: - The real output
 
 /**
@@ -188,12 +65,13 @@ final class TickFlowRig: FeedbackOutput {
     private var rumblePlayer: (any CHHapticAdvancedPatternPlayer)?
     private var rumbling = false
 
-    init(chestOnly: Bool = false) {
+    /// `only`: just these sounds, with no loops or rumble.
+    init(chestOnly: Bool = false, only: Set<String>? = nil) {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: Bundle.main.bundlePath))?
             .filter { $0.hasPrefix("sfx_") && $0.hasSuffix(".wav") } ?? []
         for name in names {
             let isChest = name.hasPrefix("sfx_chest_")
-            guard isChest == chestOnly || name == "sfx_seal_lock.wav" else { continue }
+            guard only?.contains(String(name.dropLast(4))) ?? (isChest == chestOnly || name == "sfx_seal_lock.wav") else { continue }
             let url = Bundle.main.bundleURL.appending(path: name)
             guard let file = try? AVAudioFile(forReading: url),
                   let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))
@@ -203,12 +81,12 @@ final class TickFlowRig: FeedbackOutput {
         }
         format = buffers.values.first?.format
         // every sound is mono 44.1 kHz, so one format serves every voice
-        for _ in 0..<(chestOnly ? 4 : 14) { voices.append(attach()) }
-        if chestOnly {
+        for _ in 0..<(only != nil ? 6 : chestOnly ? 4 : 14) { voices.append(attach()) }
+        if chestOnly || only != nil {
             engine.prepare()
             return
         }
-        for key in ["charge", "pour", "churn"] { loops[key] = (attach(), "") }
+        for key in ["power", "hold"] { loops[key] = (attach(), "") }
         engine.prepare()
 
         if CHHapticEngine.capabilitiesForHardware().supportsHaptics {
@@ -245,6 +123,9 @@ final class TickFlowRig: FeedbackOutput {
             return false
         }
     }
+
+    /// Rests the engine; the next sound starts it again.
+    func pause() { engine.pause() }
 
     func play(_ sound: String, volume: Double, rate: Double) {
         guard let buffer = buffers[sound], running() else { return }

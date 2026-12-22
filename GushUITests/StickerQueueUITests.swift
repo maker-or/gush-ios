@@ -57,7 +57,8 @@ final class StickerQueueUITests: XCTestCase {
         front.tap()
         let landed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "crayon:sun's|out")).firstMatch
         XCTAssertTrue(landed.waitForExistence(timeout: 8))
-        XCTAssertEqual(stickers.count, 8) // Seven sample stickers plus the one just placed.
+        // the samples are still there under it; the list only builds the rows near the screen
+        XCTAssertTrue(app.buttons["daySticker-7"].exists)
         // newest first: the new sticker takes the first row
         let topSticker = stickers.allElementsBoundByIndex.min { a, b in
             (a.frame.minY, a.frame.minX) < (b.frame.minY, b.frame.minX)

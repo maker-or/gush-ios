@@ -51,17 +51,6 @@ final class ChestFlowUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["sticker tray"].exists)
     }
 
-    func testCloseSealLabReturnsHome() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString, "-screen", "seal-lab"]
-        app.launch()
-        let close = app.buttons["Close"]
-        XCTAssertTrue(close.waitForExistence(timeout: 8))
-        close.tap()
-        XCTAssertTrue(app.buttons["pendingStickerQueue"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Replay"].exists)
-    }
-
     func testTapPeelLandsOnHome() {
         let app = XCUIApplication()
         app.launchArguments = ["-test-journal", "-test-profile", UUID().uuidString, "-screen", "chest-flow"]

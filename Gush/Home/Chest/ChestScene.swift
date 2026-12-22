@@ -19,7 +19,7 @@ nonisolated struct ChestScene {
         let exit = reduced ? 0 : p.exit
         let drop = width * 0.95 * exit * exit
         let openDrop = CM.clamp01(p.lid / 1.82) * 26
-        let actualWidth = CM.lerp(34, width, p.scale) * (1 - 0.48 * exit)
+        let actualWidth = CM.lerp(ChestRenderer.homeWidth, width, p.scale) * (1 - 0.48 * exit)
         context.drawLayer { layer in
             var sky = layer
             sky.opacity = p.travel
@@ -61,13 +61,13 @@ nonisolated struct ChestScene {
         let a = 1 - p.exit * p.exit
         shadow(
             0.46 * w, w * (1.36 - 0.24 * p.jump) * (1 - 0.18 * p.squash), 0.36 * w,
-            [ARGB(0xffff_be7d).alpha(a * 0.24), ARGB(0xffff_dbba).alpha(a * 0.14), ARGB(0x00ff_dbba)])
+            [ARGB(0xff7d_b4f0).alpha(a * 0.28), ARGB(0xffba_d9ff).alpha(a * 0.16), ARGB(0x00ba_d9ff)])
         if p.exit > 0.05 {
             let bob = sin(motion.ambient * 2.1)
             let opacity = p.exit * (0.20 - 0.03 * bob)
             shadow(
                 0.72 * w, w * (0.94 - 0.06 * bob), 0.22 * w,
-                [ARGB(0xff52_2202).alpha(opacity), ARGB(0xffb8_6524).alpha(opacity * 0.45), ARGB(0x00b8_6524)])
+                [ARGB(0xff0b_2c5c).alpha(opacity), ARGB(0xff2f_6db8).alpha(opacity * 0.45), ARGB(0x002f_6db8)])
         }
     }
 }
