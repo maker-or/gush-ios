@@ -13,3 +13,12 @@ __pycache__/
 
 # Android exploration stays local, never on GitHub
 /android-exploration/
+
+# Videos stay out of git, except the welcome film the app plays
+*.mp4
+*.mov
+*.gif
+!/Gush/Onboarding/Welcome.mp4
+
+# The welcome film's source pictures: kept on the Mac that renders it
+/Scripts/WelcomeFilm/**/*.png
